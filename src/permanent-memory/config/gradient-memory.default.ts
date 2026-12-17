@@ -1,7 +1,7 @@
 import type { GradientMemoryConfig } from '../types/gradient-memory.types.js';
 
 export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
-  // ========== 全局通用配置（跨层级生效） ==========
+ // ========== 全局通用配置（跨层级生效） ==========
   /** 单次召回最大条目数 */
   recall_top_n: 5,
   /** 最终召回最低相关度总分阈值 */
@@ -14,7 +14,7 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
   weight: {
     base_score: 50,
     active_mention_bonus: 20,
-    // 情绪标签对应加分
+ // 情绪标签对应加分
     emotion_score_map: {
       neutral: 0,
       positive: 10,
@@ -23,14 +23,14 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
       excited: 20,
     },
     confirm_boost: 10,
-    // [2026-12-16 AI 新增] 权重三档与更新增量
+ // 权重三档与更新增量
     optimistic_add_weight: 30,
     fallback_add_weight: 20,
     update_boost: 10, // [说明] 预留：adjust_memory 当前走 adjust_weight_options(+10/-10/0)，此值未启用
     adjust_weight_options: [10, -10, 0],
   },
 
-  // ========== 梯度层级配置（每个层级完整对应GradientLayerConfig） ==========
+ // ========== 梯度层级配置（每个层级完整对应GradientLayerConfig） ==========
   layers: [
     {
       layer_id: 'l1',
@@ -40,15 +40,15 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
       weight_decay_rate: 0.8,
       fidelity_level: 2,
       match_threshold: 0.3,
-      // 三维度加权匹配：内容 60% / 实体 30% / 分类 10%
+ // 三维度加权匹配：内容 60% / 实体 30% / 分类 10%
       match_dim_weights: { 
         content: 0.6, 
         entity: 0.3, 
         category: 0.1 
       },
-      // 同源去重开关（核心实体集合 + 内容指纹双判定）
+ // 同源去重开关（核心实体集合 + 内容指纹双判定）
       match_dedup_enable: true,
-      // 排序因子优先级：匹配得分 > 保真等级 > 记忆权重
+ // 排序因子优先级：匹配得分 > 保真等级 > 记忆权重
       sort_priority: { 
         score: 1, 
         fidelity: 2, 
@@ -76,15 +76,15 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
       weight_decay_rate: 0.8,
       fidelity_level: 3,
       match_threshold: 0.25,
-      // 三维度加权匹配：内容 60% / 实体 30% / 分类 10%
+ // 三维度加权匹配：内容 60% / 实体 30% / 分类 10%
       match_dim_weights: { 
         content: 0.6, 
         entity: 0.3, 
         category: 0.1 
       },
-      // 同源去重开关（核心实体集合 + 内容指纹双判定）
+ // 同源去重开关（核心实体集合 + 内容指纹双判定）
       match_dedup_enable: true,
-      // 排序因子优先级：匹配得分 > 保真等级 > 记忆权重
+ // 排序因子优先级：匹配得分 > 保真等级 > 记忆权重
       sort_priority: { 
         score: 1, 
         fidelity: 2, 
@@ -112,15 +112,15 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
       weight_decay_rate: 0.8,
       fidelity_level: 3,
       match_threshold: 0.25,
-      // 三维度加权匹配：内容 60% / 实体 30% / 分类 10%
+ // 三维度加权匹配：内容 60% / 实体 30% / 分类 10%
       match_dim_weights: { 
         content: 0.6, 
         entity: 0.3, 
         category: 0.1 
       },
-      // 同源去重开关（核心实体集合 + 内容指纹双判定）
+ // 同源去重开关（核心实体集合 + 内容指纹双判定）
       match_dedup_enable: true,
-      // 排序因子优先级：匹配得分 > 保真等级 > 记忆权重
+ // 排序因子优先级：匹配得分 > 保真等级 > 记忆权重
       sort_priority: { 
         score: 1, 
         fidelity: 2, 
@@ -142,7 +142,7 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
     },
   ],
 
-  // [2026-12-09 AI 新增] Day8 任务一：调度、置信度、修正模块默认配置
+ // 调度、置信度、修正模块默认配置
   scheduler: {
     enable_conflict_filter: true,
     default_recall_top_n: 5,
@@ -198,7 +198,7 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
     default_recall_count: 5,
   },
   max_content_length: 500,
-  // [2026-12-15 AI 新增] 冲突与去重配置
+ // 冲突与去重配置
   conflict_detection: {
     enable: true,
     similarity_threshold: 0.85,
@@ -209,15 +209,15 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
       '有': ['没有', '无'],
     },
   },
-  // [2026-12-16 AI 新增] 迁移锁与自动触发
+ // 迁移锁与自动触发
   migration: {
     enable_auto_trigger: false,
   },
-  // [2026-12-16 AI 新增] 内部审计日志（默认关闭）
+ // 内部审计日志（默认关闭）
   audit_log: {
     enable: false,
   },
-  // [2026-12-16 AI 新增] 技能记忆域路由配置（AI 未显式指定 domain 时的规则兜底）
+ // 技能记忆域路由配置（AI 未显式指定 domain 时的规则兜底）
   skill_domain: {
     route_keywords: [
       '步骤', '操作', '怎么做', '如何做', '流程', '方法', '教程',
@@ -226,7 +226,7 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
       'API', '接口', '参数', '语法',
     ],
   },
-  // [2026-12-16 AI 新增] 目标三任务四：异步合并增强默认配置（默认关闭定时器）
+ // 异步合并增强默认配置（默认关闭定时器）
   merge_enhance: {
     enable: false,
     scan_interval_ms: 300000,      // 5 分钟

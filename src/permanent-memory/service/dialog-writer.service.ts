@@ -1,4 +1,4 @@
-// [2026-12-10 AI 新增] Day9 对话式自动写入服务
+// 对话式自动写入服务
 // 独立入口模块，负责对话内容的触发判定、去重校验与自动写入，仅操作梯度记忆
 import type { DialogTurn, WriteResult } from '../types/dialog-writer.types.js';
 import type { GradientMemoryService } from './gradient-memory.service.js';
@@ -11,8 +11,8 @@ export class DialogWriterService {
   }
 
   /**
-   * 判定单轮对话是否需要写入记忆
-   */
+ * 判定单轮对话是否需要写入记忆
+ */
   private needWrite(content: string): boolean {
     const config = this.gradientService.getConfig().dialog_writer;
     const text = content.trim();
@@ -36,9 +36,9 @@ export class DialogWriterService {
   }
 
   /**
-   * 重复校验：24小时内完全相同内容不重复写入
-   * [修改] 改为遍历所有配置层级，不再调用已移除的 getL1List / getL2List
-   */
+ * 重复校验：24小时内完全相同内容不重复写入
+ * [修改] 改为遍历所有配置层级，不再调用已移除的 getL1List / getL2List
+ */
   private isDuplicate(content: string): boolean {
     const config = this.gradientService.getConfig();
     const dialogCfg = config.dialog_writer;
@@ -57,31 +57,31 @@ export class DialogWriterService {
   }
 
   /**
-   * 单轮对话写入入口
-   */
+ * 单轮对话写入入口
+ */
   writeSingle(turn: DialogTurn): WriteResult {
     const content = turn.content.trim();
     const timestamp = turn.timestamp || Date.now();
 
-    // 1. 触发判定
+ // 1. 触发判定
     if (!this.needWrite(content)) {
       return { success: false, reason: 'filtered' };
     }
 
-    // 2. 超长文本自动截断
+ // 2. 超长文本自动截断
     const maxLen = this.gradientService.getConfig().max_content_length;
     const finalContent = content.length > maxLen
       ? content.slice(0, maxLen) + '...'
       : content;
 
-    // 3. 重复校验（使用截断后的内容比对）
+ // 3. 重复校验（使用截断后的内容比对）
     if (this.isDuplicate(finalContent)) {
       return { success: false, reason: 'duplicate' };
     }
 
     try {
-      // 4. 执行写入
-      // [修改] source_dialog_id 已不在 addMemory 入参类型中，改为调试日志输出
+ // 4. 执行写入
+ // [修改] source_dialog_id 已不在 addMemory 入参类型中，改为调试日志输出
       const memoryId = this.gradientService.addMemory({
         content: finalContent,
         role: turn.role,
@@ -98,8 +98,8 @@ export class DialogWriterService {
   }
 
   /**
-   * 批量写入多轮对话
-   */
+ * 批量写入多轮对话
+ */
   writeBatch(turns: DialogTurn[]): {
     total: number;
     success_count: number;

@@ -1,7 +1,7 @@
-// [2026-12-05 AI 新增] Day3 任务三：L1→L2 提纯 Prompt 模板与输出解析
-// [2026-12-05 AI 修改] 规则参数化：压缩比、必留项、必删项、情绪标签全部来自配置，L1→L2 与 L2→L3 共用同一模板
-// [2026-12-05 AI 修改] Day3 任务三：全量配置化提纯规则，压缩比与Prompt规则统一由配置驱动
-// [2026-12-05 AI 修改] 刚性原则（只减不增、三行格式）写死在模板底层，可变参数全部走配置；L1→L2与L2→L3复用同一套模板
+// L1→L2 提纯 Prompt 模板与输出解析
+// 规则参数化：压缩比、必留项、必删项、情绪标签全部来自配置，L1→L2 与 L2→L3 共用同一模板
+// 全量配置化提纯规则，压缩比与Prompt规则统一由配置驱动
+// 刚性原则（只减不增、三行格式）写死在模板底层，可变参数全部走配置；L1→L2与L2→L3复用同一套模板
 import type { PurifyRulesConfig, GradientLayerItem } from '../types/gradient-layer.types.js'
 
 
@@ -12,22 +12,22 @@ export type PurifyStage = 'l1_to_l2' | 'l2_to_l3';
  * 刚性规则（只减不增、三行输出格式）不属于可配置项，固化在模板底层
  */
 // export interface PurifyRulesConfig {
-//   /** 展示用档位名，会写进 Prompt 正文 */
-//   stage: string;
-//   /** 压缩比下限，如 0.3 表示原文的 30% */
-//   min_ratio: number;
-//   /** 压缩比上限，如 0.5 表示原文的 50% */
-//   max_ratio: number;
-//   /** 分句覆盖率阈值：低于该值判定为新增内容 */
-//   min_clause_coverage: number;
-//   /** 必须保留的信息类别 */
-//   required_facts: string[];
-//   /** 必须删除的信息类别 */
-//   forbidden_content: string[];
-//   /** 情绪标签候选值枚举 */
-//   emotion_labels: string[];
-//   /** 原文无有效信息时的固定输出 */
-//   empty_output: string;
+// /** 展示用档位名，会写进 Prompt 正文 */
+// stage: string;
+// /** 压缩比下限，如 0.3 表示原文的 30% */
+// min_ratio: number;
+// /** 压缩比上限，如 0.5 表示原文的 50% */
+// max_ratio: number;
+// /** 分句覆盖率阈值：低于该值判定为新增内容 */
+// min_clause_coverage: number;
+// /** 必须保留的信息类别 */
+// required_facts: string[];
+// /** 必须删除的信息类别 */
+// forbidden_content: string[];
+// /** 情绪标签候选值枚举 */
+// emotion_labels: string[];
+// /** 原文无有效信息时的固定输出 */
+// empty_output: string;
 // }
 
 // 公共基础规则，两档共用，仅比例不同

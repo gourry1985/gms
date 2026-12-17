@@ -1,5 +1,5 @@
 /**
- * [2026-12-17 AI 新增] 目标五：监控指标类型定义
+ * 监控指标类型定义
  */
 
 export interface LayerMetrics {
@@ -15,34 +15,34 @@ export interface StorageMetrics {
 }
 
 export interface OperationMetrics {
-  // 写入
+ // 写入
   add_normal: number;
   add_optimistic: number;
   add_dedup: number;
   add_fallback: number;
-  // 更新
+ // 更新
   update_success: number;
   update_failed: number;
-  // 调整
+ // 调整
   adjust_success: number;
   adjust_fallback: number;
-  // 其他操作
+ // 其他操作
   boost: number;
   merge: number;
   forget: number;
-  // 检索（按域）
+ // 检索（按域）
   search_general: number;
   search_skill: number;
   search_permanent: number;
-  // 迁移
+ // 迁移
   migrate_triggered: number;
   migrate_skipped: number;
   migrate_migrated_count: number;
   migrate_evicted_count: number;
-  // 合并增强
+ // 合并增强
   merge_enhance_scanned: number;
   merge_enhance_merged: number;
-  // 异常
+ // 异常
   internal_error: number;
 }
 

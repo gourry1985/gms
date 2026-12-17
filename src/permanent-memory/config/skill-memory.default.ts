@@ -2,7 +2,7 @@ import type { GradientMemoryConfig } from '../types/gradient-memory.types.js';
 import { DEFAULT_GRADIENT_CONFIG } from './gradient-memory.default.js';
 
 /**
- * [2026-12-16 AI 新增] 技能记忆域默认配置
+ * 技能记忆域默认配置
  * 定位：操作类 / 步骤类内容的分层沉淀，与通用梯度记忆物理隔离
  * 两层结构：sl1（短期操作记录）→ sl2（中期经验沉淀）
  */

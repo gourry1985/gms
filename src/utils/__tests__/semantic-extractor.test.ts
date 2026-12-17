@@ -33,7 +33,7 @@ async function startMockServer(): Promise<{
         let content: string;
 
         if (systemPrompt.includes('标签提取器')) {
-          // 根据输入内容返回匹配的模拟标签
+ // 根据输入内容返回匹配的模拟标签
           if (userContent.includes('杭州')) {
             content = JSON.stringify({
               entity_tags: ['杭州', '出差', '航班'],
@@ -217,13 +217,13 @@ async function testFullExtract(extractor: SemanticExtractor) {
 
 // ===== 测试8：服务不可用时的降级逻辑 =====
 async function testServiceUnavailableFallback() {
-  // 启动并立刻关闭一个临时服务，确保该端口拒绝连接
+ // 启动并立刻关闭一个临时服务，确保该端口拒绝连接
   const dead = await startMockServer();
   await dead.close();
 
   const offlineExtractor = new SemanticExtractor(buildMockConfig(dead.baseUrl));
 
-  // 模型不可用时，extractTags 应降级返回初始标签，不抛异常
+ // 模型不可用时，extractTags 应降级返回初始标签，不抛异常
   const tags = await offlineExtractor.extractTags('用户对海鲜过敏', {
     entity_tags: ['原始实体'],
   });
@@ -231,7 +231,7 @@ async function testServiceUnavailableFallback() {
   assert.deepEqual(tags.category_tags, [], '服务不可用时分类标签为空');
   assert.deepEqual(tags.emotion_tags, [], '服务不可用时情绪标签为空');
 
-  // expandQuery 应降级为原始查询词
+ // expandQuery 应降级为原始查询词
   const expanded = await offlineExtractor.expandQuery('海鲜过敏');
   assert.deepEqual(expanded.core_keywords, ['海鲜过敏'], '服务不可用时降级使用原始查询');
   assert.deepEqual(expanded.synonyms, [], '服务不可用时同义词为空');

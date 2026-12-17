@@ -7,7 +7,7 @@ import { GradientMemoryService } from '../service/gradient-memory.service.js';
 import { DEFAULT_GRADIENT_CONFIG } from '../config/gradient-memory.default.js';
 import type { GradientLayerConfig, GradientLayerItem } from '../types/gradient-layer.types.js';
 import { GradientLayerStore } from '../store/gradient-layer.store.js';
-// [2026-12-05 AI 新增] Day3 任务三：提纯 Prompt、规则校验与样例
+// 提纯 Prompt、规则校验与样例
 import {
   PURIFY_RULES,
   PURIFY_SYSTEM_PROMPT,
@@ -17,13 +17,13 @@ import {
 } from '../prompt/gradient-memory-purify.prompt.js';
 import { checkPurified, checkPurifiedByRules } from '../prompt/gradient-memory-purify.check.js';
 import { PURIFY_SAMPLES } from '../prompt/purify-samples.js';
-// [2026-12-14 AI 新增] 任务六：语义召回与降级验证所需
+// 语义召回与降级验证所需
 import { SemanticExtractor } from '../../utils/semantic-extractor.js';
 import { DEFAULT_SEMANTIC_CONFIG } from '../../utils/config/semantic-extractor.default.js';
-// [2026-12-16 AI 新增] 目标三补充测试
+// 补充测试
 import { DEFAULT_SKILL_CONFIG } from '../config/skill-memory.default.js';
 import type { MemoryDomain } from '../types/gradient-memory.types.js';
-// [2026-12-16 AI 新增] 目标四 跨域记忆上下文编排
+// 跨域记忆上下文编排
 import { MemoryContextBuilder } from '../service/memory-context.builder.js';
 import type { PermanentContextProvider } from '../service/memory-context.builder.js';
 
@@ -112,7 +112,7 @@ function testUselessContentFiltered() {
   console.log('✅ 测试5通过：无效内容自动过滤');
 }
 
-// ===== [2026-12-05 AI 新增] Day2 任务四「基础检索服务实现」补充用例：测试6~8 =====
+// ===== 「基础检索服务实现」补充用例：测试6~8 =====
 // 测试6：同源两层去重，优先返回高保真版本
 function testDedupPreferL1() {
   const store = new GradientMemoryStore();
@@ -122,7 +122,7 @@ function testDedupPreferL1() {
     role: 'user',
     entity_tags: ['海鲜过敏'],
   });
-  // 手动构造同源 L2 摘要，模拟迁移后的产物
+ // 手动构造同源 L2 摘要，模拟迁移后的产物
   store.getLayerStore('l2')!.addItem({
     memory_id: 'mem_l2_mock_1',
     content: '用户对海鲜类食物过敏，不能吃虾蟹',
@@ -173,7 +173,7 @@ function testEmptyQuery() {
   console.log('✅ 测试8通过：空查询返回空结果');
 }
 
-// ===== [2026-12-05 AI 新增] Day3 任务二「容量监控与迁移触发逻辑」补充用例：测试9~12 =====
+// ===== 「容量监控与迁移触发逻辑」补充用例：测试9~12 =====
 // 测试9：达到 80% 阈值才触发迁移
 function testUsageTriggerThreshold() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
@@ -268,7 +268,7 @@ function testMigrateWithPurifyHook() {
   console.log('✅ 测试12通过：提纯钩子生效，权重衰减正确');
 }
 
-// ===== [2026-12-05 AI 新增] Day3 任务三「提纯 Prompt」补充用例：测试13~16 =====
+// ===== 「提纯 Prompt」补充用例：测试13~16 =====
 // 测试13：提纯输出可解析为固定三行结构
 function testParsePurifyOutput() {
   const raw = '核心事件：您对海鲜过敏，推荐餐厅要避开海鲜。\n关键实体：海鲜、虾、螃蟹\n情绪标签：neutral';
@@ -372,7 +372,7 @@ function testPurifyRulesConfigurable() {
   assert.ok(l2ToL3.includes('15%~30%'), 'L2→L3 档位应为 15%~30%');
   assert.ok(l2ToL3.includes('L2→L3'), '档位名应写入 Prompt');
   assert.notEqual(l1ToL2, l2ToL3, '两档 Prompt 不应相同');
-  // 自定义档位：只改配置，Prompt 与校验同步变化
+ // 自定义档位：只改配置，Prompt 与校验同步变化
   const custom = { ...PURIFY_RULES.l1_to_l2, stage: 'L1→L2 实验档', min_ratio: 0.2, max_ratio: 0.4 };
   const customPrompt = buildPurifySystemPrompt(custom);
   assert.ok(customPrompt.includes('20%~40%'));
@@ -415,14 +415,14 @@ function testMigrateWithCustomRules() {
       weight: i * 10,
     });
   }
-  // 默认档位：原始权重10 → 提纯不自定义 → 乘衰减0.8 → 8
+ // 默认档位：原始权重10 → 提纯不自定义 → 乘衰减0.8 → 8
   const defaultResult = service.migrateUp();
   assert.equal(defaultResult.migrated, 1, '默认档位应成功迁移1条');
   assert.equal(defaultResult.stopped_reason, 'reach_stop_threshold', '默认档位停止原因应为达到停止阈值');
   const defaultL2Weight = store.getLayerStore('l2')!.getList()[0]!.weight;
   assert.equal(defaultL2Weight, 8, '默认档位权重按 0.8 衰减：10 → 8');
   
-  // 清空后用自定义配置重试：原始权重10 → 提纯自定义乘0.5 → 再乘衰减0.8 → 4
+ // 清空后用自定义配置重试：原始权重10 → 提纯自定义乘0.5 → 再乘衰减0.8 → 4
   store.clearAll();
   for (let i = 1; i <= 8; i++) {
     service.addMemory({
@@ -444,11 +444,11 @@ function testMigrateWithCustomRules() {
 function testL2ToL3RuleReuse() {
   const l3Sample = PURIFY_SAMPLES.find(s => s.stage === 'l2_to_l3');
   assert.ok(l3Sample, '应存在 L2→L3 档位样例');
-  // 按 L2→L3 自身配置校验通过
+ // 按 L2→L3 自身配置校验通过
   const passResult = checkPurifiedByRules(l3Sample.original, l3Sample.purified, PURIFY_RULES.l2_to_l3);
   assert.equal(passResult.ok, true, `L2→L3 档位按自身规则应通过：${passResult.issues.join('、')}`);
   assert.ok(passResult.ratio >= 0.15 && passResult.ratio <= 0.3, '压缩比落在 15%~30% 区间');
-  // 同一份输出按 L1→L2 配置校验不通过（压缩比过低）
+ // 同一份输出按 L1→L2 配置校验不通过（压缩比过低）
   const failResult = checkPurifiedByRules(l3Sample.original, l3Sample.purified, PURIFY_RULES.l1_to_l2);
   assert.equal(failResult.ok, false, '同一份输出按 L1→L2 规则应判失败');
   assert.ok(failResult.issues.some(i => i.includes('压缩比')), '失败原因应为压缩比低于下限');
@@ -471,7 +471,7 @@ function testCustomStageConfig() {
   assert.ok(customPrompt.includes('20%~40%'), '自定义压缩比写入 Prompt');
   assert.ok(customPrompt.includes('自定义测试档'), '自定义档位名写入 Prompt');
   assert.ok(customPrompt.includes('neutral / positive'), '自定义情绪标签写入 Prompt');
-  // 校验器同步适配自定义比例与覆盖率阈值
+ // 校验器同步适配自定义比例与覆盖率阈值
   const testOriginal = '这是一段测试原文，总共有三十个字左右，用来验证自定义配置';
   const testPurified = '核心事件：验证自定义配置。关键实体：无。情绪标签：neutral';
   const checkResult = checkPurifiedByRules(testOriginal, testPurified, customRules);
@@ -479,7 +479,7 @@ function testCustomStageConfig() {
   console.log('✅ 测试21通过：新增自定义档位仅需加配置，Prompt与校验自动适配');
 }
 
-// ===== [2026-12-05 AI 新增] Day3 任务四：基础权重公式测试：测试22~24 =====
+// ===== 基础权重公式测试：测试22~24 =====
 // 测试22：默认初始权重计算符合公式，用户主动陈述自动加分
 function testInitialWeightCalc() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
@@ -487,21 +487,21 @@ function testInitialWeightCalc() {
   
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
-  // 用户主动发言：基础50 + 主动20 + 情绪neutral 0 = 70
+ // 用户主动发言：基础50 + 主动20 + 情绪neutral 0 = 70
   const id1 = service.addMemory({
     content: '用户主动说的内容',
     role: 'user',
   });
   const item1 = store.getLayerStore('l1')!.getList().find(i => i.memory_id === id1)!;
   assert.equal(item1.weight, 70, '用户主动陈述默认权重：50+20=70');
-  // AI回复：基础50 + 非主动0 + 情绪neutral 0 = 50
+ // AI回复：基础50 + 非主动0 + 情绪neutral 0 = 50
   const id2 = service.addMemory({
     content: 'AI的应答内容',
     role: 'assistant',
   });
   const item2 = store.getLayerStore('l1')!.getList().find(i => i.memory_id === id2)!;
   assert.equal(item2.weight, 50, 'AI应答默认权重：50');
-  // 带负面情绪的用户内容：50+20+15=85
+ // 带负面情绪的用户内容：50+20+15=85
   const id3 = service.addMemory({
     content: '今天很生气',
     role: 'user',
@@ -542,12 +542,12 @@ function testWeightResetOnCorrect() {
     content: '原始内容',
     role: 'user',
   });
-  // 先加固两次，把权重拉高
+ // 先加固两次，把权重拉高
   service.boostMemoryWeight(id);
   service.boostMemoryWeight(id);
   const boosted = store.getLayerStore('l1')!.getList().find(i => i.memory_id === id)!.weight;
   assert.equal(boosted, 90, '两次加固后权重：70+20=90');
-  // 用户纠正，重置权重
+ // 用户纠正，重置权重
   service.resetMemoryWeight(id, '纠正后的新内容');
   const reset = store.getLayerStore('l1')!.getList().find(i => i.memory_id === id)!.weight;
   assert.equal(reset, 70, '纠正后重置为用户初始权重70');
@@ -555,8 +555,8 @@ function testWeightResetOnCorrect() {
   console.log('✅ 测试24通过：用户纠正后权重重置、内容更新生效');
 }
 
-// ===== [2026-12-05 AI 新增] 权重测试结束 =====
-// ===== [2026-12-07 AI 新增] Day4 边界场景补充测试：测试25~27 =====
+// ===== 权重测试结束 =====
+// ===== 边界场景补充测试：测试25~27 =====
 // 测试25：同权重记忆排序规则（迁移按时间升序，检索高保真优先）
 function testSameWeightSortRule() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
@@ -565,7 +565,7 @@ function testSameWeightSortRule() {
   
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
-  // 构造两条权重相同、创建时间不同的记忆
+ // 构造两条权重相同、创建时间不同的记忆
   const oldTime = Date.now() - 1000 * 60 * 60;
   const newTime = Date.now();
   store.getLayerStore('l1')!.addItem({
@@ -588,11 +588,11 @@ function testSameWeightSortRule() {
     weight: 50,
     create_time: newTime,
   });
-  // 1. 迁移排序验证：同权重优先迁创建时间更早的
+ // 1. 迁移排序验证：同权重优先迁创建时间更早的
   const result = service.migrateUp();
   assert.equal(result.migrated, 1, '应成功迁移1条');
   assert.equal(result.migrated_ids[0], 'mem_old', '同权重迁移应优先迁出创建时间更早的记忆');
-  // 2. 检索排序验证：同相关度下，高保真条目优先于低保真
+ // 2. 检索排序验证：同相关度下，高保真条目优先于低保真
   const searchResult = service.search('测试');
   assert.equal(searchResult.total, 2, '应命中两条测试记忆（两层各一条）');
   assert.equal(searchResult.items[0]!.fidelity_level, 2, '同相关度下高保真条目排在前面');
@@ -615,23 +615,23 @@ function testPurifyFailDegrade() {
       weight: i * 10,
     });
   }
-  // 提纯钩子返回 null，模拟提纯失败场景
+ // 提纯钩子返回 null，模拟提纯失败场景
   const result = service.migrateUp({
     purify: () => null,
   });
   assert.equal(result.migrated, 1, '提纯失败仍应完成迁移，不中断流程');
   const l2Item = store.getLayerStore('l2')!.getList()[0]!;
-  // 低权重优先迁移，权重10的「测试记忆1」最先被迁出
+ // 低权重优先迁移，权重10的「测试记忆1」最先被迁出
   assert.equal(l2Item.content, '测试记忆1', '提纯失败应使用原文降级迁入，而非空内容');
   console.log('✅ 测试26通过：提纯失败自动降级迁移，流程不中断');
 }
 
 // 测试27：双层满时，触发迁移会先淘汰上层最低权重条目腾空间，总容量不超限
 function testDoubleFullOverride() {
-  // L1上限10，触发阈值0.8（8条触发），停止阈值0.7（7条停止）；L2上限5，构造双满场景
+ // L1上限10，触发阈值0.8（8条触发），停止阈值0.7（7条停止）；L2上限5，构造双满场景
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
   
-  // [修复] 删掉 L3，恢复双层测试环境，让 L2 重新变成最高层
+ // [修复] 删掉 L3，恢复双层测试环境，让 L2 重新变成最高层
   customConfig.layers = customConfig.layers.filter(l => l.layer_id !== 'l3');
   
   const l1Config = customConfig.layers.find(l => l.layer_id === 'l1')!;
@@ -647,7 +647,7 @@ function testDoubleFullOverride() {
   
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
-  // 填满L1：10条，权重10~100
+ // 填满L1：10条，权重10~100
   for (let i = 1; i <= 10; i++) {
     store.getLayerStore('l1')!.addItem({
       memory_id: `l1_${i}`,
@@ -660,7 +660,7 @@ function testDoubleFullOverride() {
       create_time: Date.now(),
     });
   }
-  // 填满L2：5条，权重10~50
+ // 填满L2：5条，权重10~50
   for (let i = 1; i <= 5; i++) {
     store.getLayerStore('l2')!.addItem({
       memory_id: `l2_${i}`,
@@ -674,12 +674,12 @@ function testDoubleFullOverride() {
     });
   }
   assert.equal(store.getLayerStore('l2')!.getList().length, 5, '测试前L2应为5条，已满');
-  // 触发迁移：10条→7条停止，共迁出3条；L2每迁入1条淘汰1条最低权重，总数保持5
+ // 触发迁移：10条→7条停止，共迁出3条；L2每迁入1条淘汰1条最低权重，总数保持5
   const result = service.migrateUp();
-  // 1. L1从10降到7，共迁移3条，符合70%停止阈值
+ // 1. L1从10降到7，共迁移3条，符合70%停止阈值
   assert.equal(result.migrated, 3, '应迁出3条，L1从10降到7，达到70%停止阈值');
   assert.equal(store.getLayerStore('l1')!.getList().length, 7, '迁移后L1剩余7条');
-  // 2. L2总数不变，淘汰3条最低权重、迁入3条新的，容量不超限
+ // 2. L2总数不变，淘汰3条最低权重、迁入3条新的，容量不超限
   assert.equal(store.getLayerStore('l2')!.getList().length, 5, 'L2总数保持5条，淘汰1条迁入1条，容量严格封顶');
   assert.ok(
     !store.getLayerStore('l2')!.getList().some(i => i.weight === 10),
@@ -688,9 +688,9 @@ function testDoubleFullOverride() {
   console.log('✅ 测试27通过：双满场景下最高层淘汰本级最低权重，容量严格封顶');
 }
 
-// [2026-12-12 AI 新增] 目标一 补充：通用存储基类溢出能力专项测试
+// 补充：通用存储基类溢出能力专项测试
 function testLayerStoreEvict() {
-  // 构造10条权重10~100的条目
+ // 构造10条权重10~100的条目
   const config: GradientLayerConfig = DEFAULT_GRADIENT_CONFIG.layers.find(l => l.layer_id === 'l1')!;
   const store = new GradientLayerStore(config);
   
@@ -705,19 +705,19 @@ function testLayerStoreEvict() {
     });
   }
 
-  // 1. 正常淘汰3条：淘汰权重最低的3条（10/20/30）
+ // 1. 正常淘汰3条：淘汰权重最低的3条（10/20/30）
   const evicted1 = store.evictLowest(3);
   assert.equal(evicted1, 3, '应成功淘汰3条');
   assert.equal(store.getList().length, 7, '剩余7条');
   const weights = store.getList().map(i => i.weight).sort((a,b) => a-b);
   assert.deepEqual(weights, [40, 50, 60, 70, 80, 90, 100], '权重最低的3条已被淘汰');
 
-  // 2. 淘汰数量超过总数：全部清空
+ // 2. 淘汰数量超过总数：全部清空
   const evicted2 = store.evictLowest(10);
   assert.equal(evicted2, 7, '实际只有7条，返回实际淘汰数');
   assert.equal(store.getList().length, 0, '全部淘汰完毕');
 
-  // 3. 淘汰数量≤0：不操作
+ // 3. 淘汰数量≤0：不操作
   const evicted3 = store.evictLowest(0);
   assert.equal(evicted3, 0, '淘汰0条返回0');
   const evicted4 = store.evictLowest(-1);
@@ -727,12 +727,12 @@ function testLayerStoreEvict() {
 }
 // ===== 补充测试结束 =====
 
-// ===== [2026-12-14 AI 新增] 目标二-任务四：检索匹配机制升级专项测试 29~44 =====
+// ===== 检索匹配机制升级专项测试 29~44 =====
 // 覆盖：三维度加权打分 / 分层阈值 / 三因子排序 / 双指纹去重 / 降级兼容 / TopN 与阈值边界
 // 说明：数据直接注入 GradientLayerStore，绕过 addMemory 过滤逻辑，保证输入可控
 // 依赖：GradientLayerStore.searchByDimensions / GradientMemoryService.search(features) 已实现
 
-// [2026-12-14 AI 新增] 三维度加权得分浮点比较辅助
+// 三维度加权得分浮点比较辅助
 const approxEqual = (actual: number, expected: number, tol = 1e-4): boolean =>
   Math.abs(actual - expected) < tol;
 
@@ -859,7 +859,7 @@ function testSynonymNotInContentMatch() {
     create_time: Date.now(),
   });
 
-  // 查询核心词「登山」，同义词「爬山」；内容里只有「爬山」——若实现正确，内容维度不命中 → 应被过滤
+ // 查询核心词「登山」，同义词「爬山」；内容里只有「爬山」——若实现正确，内容维度不命中 → 应被过滤
   const res = store.getLayerStore('l1')!.searchByDimensions({
     raw_keyword: '登山',
     core_keywords: ['登山'],
@@ -896,7 +896,7 @@ function testLayerThresholdFilter() {
   customConfig.layers.find(l => l.layer_id === 'l2')!.match_threshold = 0.2;
 
   const store = new GradientMemoryStore(customConfig);
-  // 两层各放一条仅实体命中的记忆（total=0.3，落在 0.2~0.4 之间）
+ // 两层各放一条仅实体命中的记忆（total=0.3，落在 0.2~0.4 之间）
   store.getLayerStore('l1')!.addItem({
     memory_id: 'mem_thr_l1',
     content: '无关内容A',
@@ -957,7 +957,7 @@ function testDefaultL1ThresholdFiltersCategoryOnly() {
 // 测试37：三因子排序-第一优先级：匹配得分高的在前
 function testSortByScoreFirst() {
   const store = new GradientMemoryStore();
-  // A: 内容+实体 → total=0.9
+ // A: 内容+实体 → total=0.9
   store.getLayerStore('l1')!.addItem({
     memory_id: 'mem_sort_score_high',
     content: '周末爬山',
@@ -968,7 +968,7 @@ function testSortByScoreFirst() {
     weight: 50,
     create_time: Date.now(),
   });
-  // B: 仅内容 → total=0.6
+ // B: 仅内容 → total=0.6
   store.getLayerStore('l1')!.addItem({
     memory_id: 'mem_sort_score_low',
     content: '爬山',
@@ -992,7 +992,7 @@ function testSortByScoreFirst() {
 // 测试38：三因子排序-第二优先级：同分时保真等级高的（L1）在前
 function testSortByFidelitySecond() {
   const store = new GradientMemoryStore();
-  // 两条内容不同（避免触发去重），得分均为 0.6
+ // 两条内容不同（避免触发去重），得分均为 0.6
   store.getLayerStore('l1')!.addItem({
     memory_id: 'mem_fid_l1',
     content: '爬山真好',
@@ -1027,7 +1027,7 @@ function testSortByFidelitySecond() {
 // 测试39：三因子排序-第三优先级：同分同保真时权重高的在前
 function testSortByWeightThird() {
   const store = new GradientMemoryStore();
-  // 同层、同分（0.6）、权重不同
+ // 同层、同分（0.6）、权重不同
   store.getLayerStore('l1')!.addItem({
     memory_id: 'mem_w_low',
     content: '爬山A',
@@ -1150,7 +1150,7 @@ function testFallbackWithoutFeatures() {
   });
 
   const service = new GradientMemoryService(store);
-  // 不传 features，退化为纯字面匹配（与升级前 search('爬山') 行为一致）
+ // 不传 features，退化为纯字面匹配（与升级前 search('爬山') 行为一致）
   const result = service.search('爬山');
   assert.equal(result.total, 1, '不传 features 应退化为纯字面匹配，命中1条');
   assert.ok(result.items[0]!.content.includes('爬山'));
@@ -1188,7 +1188,7 @@ function testGlobalMinScoreFilter() {
   customConfig.min_relevance_score = 40; // 全局阈值40
 
   const store = new GradientMemoryStore(customConfig);
-  // 60分（内容命中）应保留
+ // 60分（内容命中）应保留
   store.getLayerStore('l1')!.addItem({
     memory_id: 'mem_min_60',
     content: '周末爬山',
@@ -1199,7 +1199,7 @@ function testGlobalMinScoreFilter() {
     weight: 50,
     create_time: Date.now(),
   });
-  // 30分（仅实体命中）应被过滤（L2 阈值0.25，30分能过 store 层，但被 service 兜底过滤）
+ // 30分（仅实体命中）应被过滤（L2 阈值0.25，30分能过 store 层，但被 service 兜底过滤）
   store.getLayerStore('l2')!.addItem({
     memory_id: 'mem_min_30',
     content: '无关文本',
@@ -1220,9 +1220,9 @@ function testGlobalMinScoreFilter() {
   console.log('✅ 测试44通过：全局 min_relevance_score 兜底过滤生效');
 }
 
-// ===== [2026-12-14 AI 新增] 目标二-任务四专项测试结束 =====
+// ===== 专项测试结束 =====
 
-// ===== [2026-12-14 AI 新增] 目标二-任务五：记忆写入与更新权重机制升级专项测试 45~52 =====
+// ===== 记忆写入与更新权重机制升级专项测试 45~52 =====
 // 覆盖：初始权重截断 / assistant 角色加固 / 加固上限 / 全层级同步 / 情绪取首命中 / 时间刷新 / assistant 重置
 
 // 测试45：显式传入 weight 时也做 0-100 截断
@@ -1233,12 +1233,12 @@ function testExplicitWeightClamp() {
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
   
-  // 上限截断：150 → 100
+ // 上限截断：150 → 100
   const id1 = service.addMemory({ content: '超上限权重', role: 'user', weight: 150 });
   const w1 = store.getLayerStore('l1')!.getList().find(i => i.memory_id === id1)!.weight;
   assert.equal(w1, 100, '显式传入 150 应截断为 100');
   
-  // 下限截断：-10 → 0
+ // 下限截断：-10 → 0
   const id2 = service.addMemory({ content: '超下限权重', role: 'user', weight: -10 });
   const w2 = store.getLayerStore('l1')!.getList().find(i => i.memory_id === id2)!.weight;
   assert.equal(w2, 0, '显式传入 -10 应截断为 0');
@@ -1271,10 +1271,10 @@ function testBoostCap() {
   
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
-  // 构造一条权重 95 的记忆
+ // 构造一条权重 95 的记忆
   const id = service.addMemory({ content: '接近上限的权重', role: 'user', weight: 95 });
   
-  // 连加固 3 次，期望卡在 100
+ // 连加固 3 次，期望卡在 100
   service.boostMemoryWeight(id);
   service.boostMemoryWeight(id);
   service.boostMemoryWeight(id);
@@ -1293,7 +1293,7 @@ function testBoostAllLayers() {
   
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
-  // 同一条 memory_id 在两层都存在
+ // 同一条 memory_id 在两层都存在
   store.getLayerStore('l1')!.addItem({
     memory_id: 'mem_sync_boost',
     content: '同源记忆',
@@ -1333,7 +1333,7 @@ function testResetAllLayers() {
   
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
-  // 同一条记忆在两层都有，权重被拉高到 90
+ // 同一条记忆在两层都有，权重被拉高到 90
   store.getLayerStore('l1')!.addItem({
     memory_id: 'mem_sync_reset',
     content: '原始内容',
@@ -1359,7 +1359,7 @@ function testResetAllLayers() {
   
   const i1 = store.getLayerStore('l1')!.getList().find(i => i.memory_id === 'mem_sync_reset')!;
   const i2 = store.getLayerStore('l2')!.getList().find(i => i.memory_id === 'mem_sync_reset')!;
-  // user + neutral 初始权重 = 50+20+0 = 70
+ // user + neutral 初始权重 = 50+20+0 = 70
   assert.equal(i1.weight, 70, 'L1 权重重置为初始值 70');
   assert.equal(i2.weight, 70, 'L2 权重重置为初始值 70');
   assert.equal(i1.content, '纠正后内容', 'L1 内容同步更新');
@@ -1375,14 +1375,14 @@ function testEmotionFirstMatchOnly() {
   
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
-  // 传入两个情绪标签：negative(15) + anxious(20)，按设计取首个命中 negative
+ // 传入两个情绪标签：negative(15) + anxious(20)，按设计取首个命中 negative
   const id = service.addMemory({
     content: '同时带多个情绪标签的内容',
     role: 'user',
     emotion_tags: ['negative', 'anxious'],
   });
   const w = store.getLayerStore('l1')!.getList().find(i => i.memory_id === id)!.weight;
-  // 50 + 20 + 15 = 85，若误叠加则为 50+20+15+20=105（超100会被截断为100）
+ // 50 + 20 + 15 = 85，若误叠加则为 50+20+15+20=105（超100会被截断为100）
   assert.equal(w, 85, '情绪标签取首个命中，不叠加');
   
   console.log('✅ 测试50通过：多情绪标签只取首个命中，不叠加');
@@ -1397,7 +1397,7 @@ function testResetRefreshUpdateTime() {
   const service = new GradientMemoryService(store);
   const id = service.addMemory({ content: '原始内容', role: 'user' });
   
-  // 手动把 update_time 拨到 10 秒前，方便断言刷新
+ // 手动把 update_time 拨到 10 秒前，方便断言刷新
   const item = store.getLayerStore('l1')!.getItemById(id)!;
   item.update_time = Date.now() - 10000;
   const oldUpdate = item.update_time;
@@ -1421,7 +1421,7 @@ function testResetAssistantRole() {
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
   const id = service.addMemory({ content: 'AI 原始应答', role: 'assistant' });
-  // assistant 初始 50，加固两次 → 70
+ // assistant 初始 50，加固两次 → 70
   service.boostMemoryWeight(id);
   service.boostMemoryWeight(id);
   const boosted = store.getLayerStore('l1')!.getList().find(i => i.memory_id === id)!.weight;
@@ -1434,9 +1434,9 @@ function testResetAssistantRole() {
   console.log('✅ 测试52通过：assistant 角色纠正后重置为对应初始值');
 }
 
-// ===== [2026-12-14 AI 新增] 目标二-任务五专项测试结束 =====
+// ===== 专项测试结束 =====
 
-// ===== [2026-12-14 AI 新增] 任务六：语义召回验证与降级场景验证 53~59 =====
+// ===== 语义召回验证与降级场景验证 53~59 =====
 // 53~55：语义召回链路（不依赖真实模型，固定 features 喂 search）
 // 56：长文本 memory 流程不中断
 // 57~59：模型异常降级（假 config，无需真 Ollama）
@@ -1444,7 +1444,7 @@ function testResetAssistantRole() {
 // 测试53：同义表述语义召回——字面匹配为0，语义扩展后召回≥1
 function testSemanticRecallBySynonym() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
-  // 降 L1 阈值到 0.1，使「实体维度部分命中」能过阈值，专注验证召回链路而非阈值
+ // 降 L1 阈值到 0.1，使「实体维度部分命中」能过阈值，专注验证召回链路而非阈值
   customConfig.layers.find(l => l.layer_id === 'l1')!.match_threshold = 0.1;
 
   const store = new GradientMemoryStore(customConfig);
@@ -1461,11 +1461,11 @@ function testSemanticRecallBySynonym() {
 
   const service = new GradientMemoryService(store);
 
-  // 对照：纯字面匹配「登山」，记忆里是「爬山」，字面不命中
+ // 对照：纯字面匹配「登山」，记忆里是「爬山」，字面不命中
   const literal = service.search('登山');
   assert.equal(literal.total, 0, '纯字面匹配不应召回（登山≠爬山）');
 
-  // 语义扩展：extractor 产出 synonyms=['爬山']
+ // 语义扩展：extractor 产出 synonyms=['爬山']
   const semantic = service.search('登山', {
     features: {
       raw_keyword: '登山',
@@ -1498,11 +1498,11 @@ function testSemanticRecallByRelatedEntity() {
 
   const service = new GradientMemoryService(store);
 
-  // 对照：查询「贝类」，字面在记忆里找不到
+ // 对照：查询「贝类」，字面在记忆里找不到
   const literal = service.search('贝类');
   assert.equal(literal.total, 0, '字面匹配「贝类」不应召回');
 
-  // 语义扩展：extractor 产出 related_entities=['虾蟹']（下位关联）
+ // 语义扩展：extractor 产出 related_entities=['虾蟹']（下位关联）
   const semantic = service.search('贝类', {
     features: {
       raw_keyword: '贝类',
@@ -1521,7 +1521,7 @@ function testLabelSupplementRecall() {
   const store = new GradientMemoryStore();
   const service = new GradientMemoryService(store);
 
-  // 模拟 extractor 补全：原文只说「下周三去杭州出差」，extractor 补出杭州、出差
+ // 模拟 extractor 补全：原文只说「下周三去杭州出差」，extractor 补出杭州、出差
   const id = service.addMemory({
     content: '下周三去杭州出差',
     role: 'user',
@@ -1530,7 +1530,7 @@ function testLabelSupplementRecall() {
     emotion_tags: ['neutral'],
   });
 
-  // 用补全的标签检索，应命中
+ // 用补全的标签检索，应命中
   const byEntity = service.search('杭州', {
     features: { raw_keyword: '杭州', core_keywords: ['杭州'] },
   });
@@ -1545,11 +1545,11 @@ function testLongTextMemoryFlow() {
   const store = new GradientMemoryStore();
   const service = new GradientMemoryService(store);
 
-  // 超过 semantic.max_chars(700) 的文本，extractor 会跳过提炼返回空标签
+ // 超过 semantic.max_chars(700) 的文本，extractor 会跳过提炼返回空标签
   const longText = '超长内容'.repeat(200);
   assert.ok(longText.length > 700, '测试文本应超过 700 字');
 
-  // 模拟 extractor 超长跳过 → 调用方拿到空标签后仍正常 addMemory
+ // 模拟 extractor 超长跳过 → 调用方拿到空标签后仍正常 addMemory
   const id = service.addMemory({
     content: longText,
     role: 'user',
@@ -1566,7 +1566,7 @@ function testLongTextMemoryFlow() {
 
 // 测试57：模型不可用（Ollama 未启动）自动降级
 async function testModelUnavailableDegrade() {
-  // 指向一个不存在服务的端口，必定连接失败
+ // 指向一个不存在服务的端口，必定连接失败
   const badConfig = {
     ...DEFAULT_SEMANTIC_CONFIG,
     base_url: 'http://127.0.0.1:59999/v1',
@@ -1574,12 +1574,12 @@ async function testModelUnavailableDegrade() {
   };
   const extractor = new SemanticExtractor(badConfig);
 
-  // 标签提取降级：返回空标签，不抛错
+ // 标签提取降级：返回空标签，不抛错
   const tags = await extractor.extractTags('测试内容');
   assert.deepEqual(tags, { entity_tags: [], category_tags: [], emotion_tags: [] },
     '模型不可用应返回空标签，不抛错');
 
-  // 查询扩展降级：核心词退回原查询，同义/关联为空
+ // 查询扩展降级：核心词退回原查询，同义/关联为空
   const query = await extractor.expandQuery('测试查询');
   assert.deepEqual(query.core_keywords, ['测试查询'], '模型不可用核心词应退回原查询');
   assert.deepEqual(query.synonyms, [], '模型不可用同义词应为空');
@@ -1590,7 +1590,7 @@ async function testModelUnavailableDegrade() {
 
 // 测试58：超时场景自动降级
 async function testTimeoutDegrade() {
-  // timeout_ms=1，请求必定在建立连接前被中断
+ // timeout_ms=1，请求必定在建立连接前被中断
   const badConfig = { ...DEFAULT_SEMANTIC_CONFIG, timeout_ms: 1 };
   const extractor = new SemanticExtractor(badConfig);
 
@@ -1604,7 +1604,7 @@ async function testTimeoutDegrade() {
 // 测试59：模型返回格式异常自动降级
 async function testFormatErrorDegrade() {
   const http = await import('node:http');
-  // 起一个假 server，返回非法 JSON 内容
+ // 起一个假 server，返回非法 JSON 内容
   const server = http.createServer((_req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ choices: [{ message: { content: 'this-is-not-json' } }] }));
@@ -1625,9 +1625,9 @@ async function testFormatErrorDegrade() {
   }
 }
 
-// ===== [2026-12-14 AI 新增] 任务六专项测试结束 =====
+// ===== 专项测试结束 =====
 
-// ===== [2026-12-14 AI 新增] 目标三-任务二：时序冲突与去重防膨胀 60~62 =====
+// ===== 时序冲突与去重防膨胀 60~62 =====
 
 // 测试60：高度重复内容自动提权且不新增条目
 function testDeduplicationAndBoost() {
@@ -1644,7 +1644,7 @@ function testDeduplicationAndBoost() {
   assert.equal(list1.length, 1, '首次应正常写入 1 条');
   assert.equal(list1[0]!.weight, 70, '初始权重 70 (基础50+主动20)');
 
-  // 用户反复提及
+ // 用户反复提及
   const id2 = service.addMemoryWithDeduplication({
     content: '张三喜欢吃辣椒',
     role: 'user',
@@ -1664,14 +1664,14 @@ function testConflictDowngrade() {
   const store = new GradientMemoryStore();
   const service = new GradientMemoryService(store);
 
-  // 先记录偏好
+ // 先记录偏好
   const id1 = service.addMemoryWithDeduplication({
     content: '张三喜欢吃辣椒',
     role: 'user',
     entity_tags: ['张三', '辣椒'],
   });
   
-  // 用户偏好改变，说出相反内容
+ // 用户偏好改变，说出相反内容
   const id2 = service.addMemoryWithDeduplication({
     content: '张三不喜欢吃辣椒',
     role: 'user',
@@ -1698,7 +1698,7 @@ function testFormatMemoriesForPrompt() {
   const now = Date.now();
   const dateStr = new Date(now).toISOString().split('T')[0];
 
-  // 手动构造不同保真度的记忆
+ // 手动构造不同保真度的记忆
   store.getLayerStore('l2')!.addItem({
     memory_id: 'mem_time_1',
     content: '张三喜欢吃辣椒',
@@ -1719,9 +1719,9 @@ function testFormatMemoriesForPrompt() {
   console.log('✅ 测试62通过：Prompt 组装带时间戳与模糊前缀');
 }
 
-// ===== [2026-12-14 AI 新增] 目标三-任务二：时序冲突与去重防膨胀测试结束 =====
+// ===== 时序冲突与去重防膨胀测试结束 =====
 
-// ===== [2026-12-16 AI 新增] 目标三专项测试 63~71 =====
+// ===== 专项测试 63~71 =====
 
 // 测试63：合并规则——高层优先 + 最高权重，L1 30 + L2 50 → L1 50
 function testMergeHighLayerHighWeight() {
@@ -1808,16 +1808,16 @@ function testAdjustMemoryAndFallback() {
   const service = new GradientMemoryService(store);
   const id = service.addMemory({ content: '原内容', role: 'user', weight: 70 });
 
-  // 非法增量
+ // 非法增量
   const bad = service.adjustMemory({ memory_id: id, weight_delta: 50 });
   assert.equal(bad.status, 'failed');
 
-  // 合法增量
+ // 合法增量
   const ok = service.adjustMemory({ memory_id: id, weight_delta: 10 });
   assert.equal(ok.status, 'success');
   assert.equal(store.getLayerStore('l1')!.getItemById(id)!.weight, 80);
 
-  // 失败兜底：ID 不存在 + new_content
+ // 失败兜底：ID 不存在 + new_content
   const fallback = service.adjustMemory({
     memory_id: 'no_such_id',
     new_content: '兜底新内容',
@@ -1837,7 +1837,7 @@ function testBoostMemory() {
   const store = new GradientMemoryStore();
   const service = new GradientMemoryService(store);
 
-  // 旧记忆放 L2，权重 50
+ // 旧记忆放 L2，权重 50
   store.getLayerStore('l2')!.addItem({
     memory_id: 'boost_old',
     content: '张三喜欢辣椒',
@@ -1934,7 +1934,7 @@ async function testMigrationLockAsync() {
   const l2 = customConfig.layers.find(l => l.layer_id === 'l2')!;
   l2.max_count = 100;
   l2.upper_layer = null; // [修复] 删掉 L3 后，L2 应成为最高层，否则配置校验找不到 upper_layer===null
-  // customConfig.layers.find(l => l.layer_id === 'l2')!.max_count = 100;
+ // customConfig.layers.find(l => l.layer_id === 'l2')!.max_count = 100;
 
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
@@ -1947,7 +1947,7 @@ async function testMigrationLockAsync() {
   assert.equal(first, true, '首次触发成功持锁');
   assert.equal(second, false, '锁占用期间第二次触发应跳过');
 
-  // 等待异步迁移完成
+ // 等待异步迁移完成
   await new Promise(r => setTimeout(r, 50));
   assert.equal(store.getLayerStore('l1')!.getList().length, 7, '异步迁移后 L1 应降到 7 条');
 
@@ -1976,9 +1976,9 @@ function testTopLayerEvict() {
 
   const service = new GradientMemoryService(store);
   const res = service.migrateUp(); // 触发锁入口，但底层不触发，不会影响 L3
-  // 手动触发异步迁移会检查顶层超容
+ // 手动触发异步迁移会检查顶层超容
   service.triggerMigrationAsync();
-  // 同步等待异步完成（因为 tick 需要）
+ // 同步等待异步完成（因为 tick 需要）
   return new Promise<void>(resolve => setTimeout(() => {
     assert.equal(store.getLayerStore('l3')!.getList().length, 2, 'L3 应淘汰最低权重，保持 2 条');
     assert.ok(!store.getLayerStore('l3')!.getItemById('l3_1'), '权重最低的 l3_1 应被淘汰');
@@ -1986,9 +1986,9 @@ function testTopLayerEvict() {
     resolve();
   }, 50));
 }
-// ===== [2026-12-16 AI 新增] 目标三专项测试 63~71测试结束 =====
+// ===== 专项测试 63~71测试结束 =====
 
-// ===== [2026-12-16 AI 新增] 目标三补充测试 72~80 =====
+// ===== 补充测试 72~80 =====
 // 测试72：L1→L2→L3 级联迁移，三层贯通，总条数守恒
 async function testCascadeMigrationL2ToL3() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
@@ -2005,7 +2005,7 @@ async function testCascadeMigrationL2ToL3() {
   customConfig.layers.find(l => l.layer_id === 'l3')!.max_count = 10;
 
   const store = new GradientMemoryStore(customConfig);
-  // L1 放满 4 条
+ // L1 放满 4 条
   for (let i = 1; i <= 4; i++) {
     store.getLayerStore('l1')!.addItem({
       memory_id: `casc_l1_${i}`,
@@ -2018,7 +2018,7 @@ async function testCascadeMigrationL2ToL3() {
       create_time: Date.now(),
     });
   }
-  // L2 也预填满 4 条
+ // L2 也预填满 4 条
   for (let i = 1; i <= 4; i++) {
     store.getLayerStore('l2')!.addItem({
       memory_id: `casc_l2_${i}`,
@@ -2055,7 +2055,7 @@ function testForgetMemory() {
   const service = new GradientMemoryService(store);
   const id = service.addMemory({ content: '待删除记忆', role: 'user', weight: 60 });
 
-  // 构造同 ID 在 L2 也存在的场景
+ // 构造同 ID 在 L2 也存在的场景
   store.getLayerStore('l2')!.addItem({
     memory_id: id,
     content: '待删除记忆',
@@ -2073,7 +2073,7 @@ function testForgetMemory() {
   assert.equal(store.getLayerStore('l1')!.getItemById(id), null);
   assert.equal(store.getLayerStore('l2')!.getItemById(id), null);
 
-  // 不存在返回 false
+ // 不存在返回 false
   const missing = service.forgetMemory('not_exist_id');
   assert.equal(missing, false, '不存在返回 false');
 
@@ -2086,12 +2086,12 @@ function testUpdateMemoryEmptyAndInvalid() {
   const service = new GradientMemoryService(store);
   const id = service.addMemory({ content: '测试', role: 'user', weight: 60 });
 
-  // 空参：什么都不传
+ // 空参：什么都不传
   const r1 = service.updateMemory({ memory_id: id });
   assert.equal(r1.status, 'failed');
   assert.equal(r1.reason, 'empty_update');
 
-  // 非法 delta：NaN
+ // 非法 delta：NaN
   const r2 = service.updateMemory({ memory_id: id, weight_delta: NaN });
   assert.equal(r2.status, 'failed');
   assert.equal(r2.reason, 'invalid_delta');
@@ -2186,17 +2186,17 @@ function testMergeMemoriesEdgeCases() {
   const store = new GradientMemoryStore();
   const service = new GradientMemoryService(store);
 
-  // 1. same_id
+ // 1. same_id
   const same = service.mergeMemories('a', 'a');
   assert.equal(same.status, 'failed');
   assert.equal(same.reason, 'same_id');
 
-  // 2. ID 不存在
+ // 2. ID 不存在
   const notFound = service.mergeMemories('no_a', 'no_b');
   assert.equal(notFound.status, 'failed');
   assert.equal(notFound.reason, 'id_not_found');
 
-  // 3. 同层高权重优先
+ // 3. 同层高权重优先
   store.getLayerStore('l1')!.addItem({
     memory_id: 'merge_low',
     content: '低权重内容',
@@ -2249,9 +2249,9 @@ async function testMigrateUpDuringLocked() {
     service.addMemory({ content: `锁测${i}`, role: 'user', weight: i * 10 });
   }
 
-  // 触发异步迁移持锁
+ // 触发异步迁移持锁
   service.triggerMigrationAsync();
-  // 立刻同步调用 migrateUp，应被锁挡住
+ // 立刻同步调用 migrateUp，应被锁挡住
   const res = service.migrateUp();
   assert.equal(res.stopped_reason, 'not_triggered', '持锁期间 migrateUp 应返回 not_triggered');
   assert.equal(res.migrated, 0, '不应迁移任何条目');
@@ -2280,7 +2280,7 @@ async function testAutoTriggerMigration() {
   for (let i = 1; i <= 7; i++) {
     service.addMemory({ content: `自动触发${i}`, role: 'user', weight: i * 10 });
   }
-  // 第 8 条触达 80%，_executeAddMemory 内部自动触发异步迁移
+ // 第 8 条触达 80%，_executeAddMemory 内部自动触发异步迁移
   service.addMemory({ content: '自动触发8', role: 'user', weight: 80 });
 
   await new Promise(r => setTimeout(r, 100));
@@ -2290,9 +2290,9 @@ async function testAutoTriggerMigration() {
 
   console.log('✅ 测试80通过：enable_auto_trigger=true 写入自动触发迁移');
 }
-// ===== [2026-12-16 AI 新增] 目标三补充测试 72~80测试结束 ===== 
+// ===== 补充测试 72~80测试结束 =====
 
-// ===== [2026-12-16 AI 新增] 目标四：技能记忆域独立落地 81~88 =====
+// ===== 技能记忆域独立落地 81~88 =====
 
 // 辅助：构造带技能域的 Service
 function createDualDomainService(generalConfig?: any, skillConfig?: any) {
@@ -2323,9 +2323,9 @@ function testSkillDomainIsolation() {
   assert.equal(gStore.getLayerStore('l1')!.getList().length, 1, '通用域只有 1 条');
   assert.equal(sStore.getLayerStore('sl1')!.getList().length, 1, '技能域只有 1 条');
 
-  // 通用域检索不到技能内容
+ // 通用域检索不到技能内容
   assert.equal(service.search('部署步骤').total, 0, '通用域检索不到技能内容');
-  // 技能域检索不到通用内容
+ // 技能域检索不到通用内容
   assert.equal(service.searchSkill('日常对话').total, 0, '技能域检索不到通用内容');
 
   console.log('✅ 测试81通过：技能域与通用域物理隔离');
@@ -2335,13 +2335,13 @@ function testSkillDomainIsolation() {
 function testRouteDomainExplicit() {
   const { service } = createDualDomainService();
 
-  // 内容含关键词「部署」，但 AI 显式指定 general → 走 general
+ // 内容含关键词「部署」，但 AI 显式指定 general → 走 general
   assert.equal(
     service.routeDomain('部署步骤', 'general'),
     'general',
     'AI 显式传 general 应覆盖关键词规则'
   );
-  // 内容不含关键词，但 AI 显式指定 skill → 走 skill
+ // 内容不含关键词，但 AI 显式指定 skill → 走 skill
   assert.equal(
     service.routeDomain('随便聊聊', 'skill'),
     'skill',
@@ -2368,7 +2368,7 @@ function testRouteDomainRuleFallback() {
 function testAddMemoryByDomain() {
   const { service, gStore, sStore } = createDualDomainService();
 
-  // 无 domain + 命中关键词 → 写 skill
+ // 无 domain + 命中关键词 → 写 skill
   const sId = service.addMemoryByDomain({
     content: '配置步骤：修改配置文件后重启服务',
     role: 'user',
@@ -2376,7 +2376,7 @@ function testAddMemoryByDomain() {
   assert.ok(sId.startsWith('skill_sl1_'), '命中关键词应写入 skill 域');
   assert.equal(sStore.getLayerStore('sl1')!.getList().length, 1);
 
-  // 无 domain + 无关键词 → 写 general
+ // 无 domain + 无关键词 → 写 general
   const gId = service.addMemoryByDomain({
     content: '今天心情不错',
     role: 'user',
@@ -2384,7 +2384,7 @@ function testAddMemoryByDomain() {
   assert.ok(gId.startsWith('mem_l1_'), '无关键词应写入 general 域');
   assert.equal(gStore.getLayerStore('l1')!.getList().length, 1);
 
-  // 显式传 general 即使内容含关键词也走 general
+ // 显式传 general 即使内容含关键词也走 general
   const gId2 = service.addMemoryByDomain(
     { content: '部署时我心情很好', role: 'user' },
     'general'
@@ -2406,17 +2406,17 @@ function testSearchByDomain() {
     entity_tags: ['爬山'],
   });
 
-  // 命中关键词「步骤」→ 走 skill
+ // 命中关键词「步骤」→ 走 skill
   const skillRes = service.searchByDomain('爬山的步骤是什么');
   assert.ok(skillRes.total >= 1, '命中技能关键词应召回技能域');
   assert.equal(skillRes.items[0]!.layer_id, 'sl1');
 
-  // 无关键词 → 走 general
+ // 无关键词 → 走 general
   const generalRes = service.searchByDomain('我喜欢');
   assert.ok(generalRes.total >= 1, '无技能关键词应召回通用域');
   assert.equal(generalRes.items[0]!.layer_id, 'l1');
 
-  // 显式传 skill → 即使无关键词也走 skill
+ // 显式传 skill → 即使无关键词也走 skill
   const explicitSkill = service.searchByDomain('爬山', { domain: 'skill' });
   assert.ok(explicitSkill.total >= 1, '显式传 skill 应检索技能域');
 
@@ -2480,20 +2480,20 @@ async function testSkillMigrationLockIndependent() {
 
   const { service, gStore, sStore } = createDualDomainService(customGeneral, customSkill);
 
-  // 填满通用域 L1
+ // 填满通用域 L1
   for (let i = 1; i <= 8; i++) {
     service.addMemory({ content: `通用${i}`, role: 'user', weight: i * 10 });
   }
-  // 填满技能域 sl1
+ // 填满技能域 sl1
   for (let i = 1; i <= 8; i++) {
     service.addSkillMemory({ content: `技能${i}`, role: 'user', weight: i * 10 });
   }
 
-  // 通用域持锁
+ // 通用域持锁
   const generalFirst = service.triggerMigrationAsync();
   assert.equal(generalFirst, true, '通用域首次触发成功');
 
-  // 技能域仍可独立触发（不影响通用域锁）
+ // 技能域仍可独立触发（不影响通用域锁）
   const skillFirst = service.getSkillService()!.triggerMigrationAsync();
   assert.equal(skillFirst, true, '技能域触发不受通用域锁影响');
 
@@ -2517,7 +2517,7 @@ function testSkillDomainIndependentConfig() {
 
   const { service, sStore } = createDualDomainService(undefined, customSkill);
 
-  // 技能域容量独立生效
+ // 技能域容量独立生效
   for (let i = 1; i <= 5; i++) {
     service.addSkillMemory({ content: `技能${i}`, role: 'user', weight: i * 10 });
   }
@@ -2526,26 +2526,26 @@ function testSkillDomainIndependentConfig() {
   assert.equal(usage!.layers['sl1']!.capacity, 5, 'sl1 容量为 5');
   assert.equal(usage!.layers['sl2']!.capacity, 50, 'sl2 容量为 50');
 
-  // 技能域权重衰减按独立配置（0.3）
+ // 技能域权重衰减按独立配置（0.3）
   sStore.getLayerStore('sl1')!.setWeight(
     sStore.getLayerStore('sl1')!.getList()[0]!.memory_id,
     80
   );
-  // 手动触发迁移
+ // 手动触发迁移
   sl1.trigger_threshold = 0.8;
   sl1.stop_threshold = 0.6;
   const res = service.migrateSkillUp();
   assert.ok(res && res.migrated >= 1, '应成功迁移');
   const sl2Item = sStore.getLayerStore('sl2')!.getList()[0]!;
-  // 被迁出的条目（权重 10/20/30/40 中最低的一个）权重 ×0.3
+ // 被迁出的条目（权重 10/20/30/40 中最低的一个）权重 ×0.3
   assert.ok(sl2Item.weight <= 30, 'sl2 迁入权重应经 0.3 衰减');
 
   console.log('✅ 测试88通过：技能域独立配置（容量 / 衰减）生效');
 }
-// ==== [2026-12-16 AI 新增] 目标四：技能记忆域独立落地 81~88测试结束 =====
+// ==== 技能记忆域独立落地 81~88测试结束 =====
 
 
-// ===== [2026-12-16 AI 新增] 目标三任务四：异步合并增强 89~96 =====
+// ===== 异步合并增强 89~96 =====
 
 // 测试89：同层低权乐观记忆与高权同源记忆合并
 function testMergeEnhanceSameLayer() {
@@ -2748,9 +2748,9 @@ function testMergeEnhanceCrossLayer() {
 
   console.log('✅ 测试96通过：跨层合并保留高层 ID、权重取最高、内容拼接');
 }
-// ===== [2026-12-16 AI 新增] 目标三任务四：异步合并增强 89~96 测试结束=====
+// ===== 异步合并增强 89~96 测试结束=====
 
-// ===== [2026-12-16 AI 新增] 目标四补充：跨域记忆上下文编排 97~102 =====
+// ===== 补充：跨域记忆上下文编排 97~102 =====
 // 验证：永久记忆基底恒定（永远最前）、梯度/技能按需召回、三域隔离不交叉、空 query 兜底
 
 // 辅助：构造永久记忆 provider（最小接口 mock，避免依赖 PermanentMemoryStore 构造签名）
@@ -2794,13 +2794,13 @@ function testContextBuilderPermanentFirst() {
 
   const ctx = builder.build({ query: '爬山' });
 
-  // 永久记忆段在前
+ // 永久记忆段在前
   const permIndex = ctx.prompt.indexOf('【永久记忆');
   const gradIndex = ctx.prompt.indexOf('【系统记忆档案');
   assert.ok(permIndex >= 0, 'Prompt 应包含永久记忆段');
   assert.ok(permIndex < gradIndex, '永久记忆段应在梯度记忆段之前');
 
-  // 永久段内容完整
+ // 永久段内容完整
   assert.ok(ctx.prompt.includes('仿生助手身份'));
   assert.ok(ctx.prompt.includes('原则A'));
   assert.ok(ctx.prompt.includes('原则B'));
@@ -2820,7 +2820,7 @@ function testContextBuilderBasisAlwaysPresent() {
   });
   const builder = new MemoryContextBuilder(provider, service);
 
-  // query 完全不命中任何实体
+ // query 完全不命中任何实体
   const ctx = builder.build({ query: '今天天气怎么样' });
 
   assert.ok(ctx.prompt.includes('身份设定内容'), '身份设定必须始终存在');
@@ -2855,7 +2855,7 @@ function testContextBuilderMatchedEntities() {
   assert.equal(ctx.permanent.matched_entities[0], '用户叫张三');
   assert.ok(ctx.prompt.includes('匹配实体：'));
   assert.ok(ctx.prompt.includes('- 用户叫张三'));
-  // 顺序：身份 → 规则 → 匹配实体
+ // 顺序：身份 → 规则 → 匹配实体
   const idxIdentity = ctx.prompt.indexOf('身份设定');
   const idxRules = ctx.prompt.indexOf('生效规则：');
   const idxEntities = ctx.prompt.indexOf('匹配实体：');
@@ -2884,7 +2884,7 @@ function testContextBuilderDomainRouting() {
   });
   const builder = new MemoryContextBuilder(provider, service);
 
-  // 关键词命中「部署」→ 走 skill 域
+ // 关键词命中「部署」→ 走 skill 域
   const ctx = builder.build({ query: '怎么部署项目' });
 
   assert.equal(ctx.meta.domain, 'skill', '路由应判定为 skill 域');
@@ -2914,14 +2914,14 @@ function testContextBuilderDomainIsolation() {
 
   const ctx = builder.build({ query: '张三' });
 
-  // 永久记忆段有张三，但没有梯度域内容
+ // 永久记忆段有张三，但没有梯度域内容
   assert.ok(ctx.prompt.includes('用户叫张三'), '永久域应命中张三');
   assert.ok(
     !ctx.prompt.includes('梯度域内容'),
     '永久域不应包含梯度域内容（三域隔离）'
   );
-  // 梯度域召回有「爬山」相关（如果 query 命中的话）
-  // 单独查一次确认梯度域独立工作
+ // 梯度域召回有「爬山」相关（如果 query 命中的话）
+ // 单独查一次确认梯度域独立工作
   const gradCtx = builder.build({ query: '爬山' });
   assert.ok(gradCtx.prompt.includes('梯度域内容'), '梯度域查询应命中梯度域内容');
   assert.ok(
@@ -2954,14 +2954,14 @@ function testContextBuilderEmptyQuery() {
   console.log('✅ 测试102通过：空 query 兜底，永久记忆基底恒定');
 }
 
-//=== [2026-12-16 AI 新增] 目标四补充：跨域记忆上下文编排 97~102 测试结束 =====
+//=== 补充：跨域记忆上下文编排 97~102 测试结束 =====
 
-// ===== [2026-12-17 AI 新增] 目标五：全链路稳定性与性能 103~116 =====
+// ===== 全链路稳定性与性能 103~116 =====
 // 测试103：写入入口异常兜底 —— 配置缺 layers 时 addMemory 返回空字符串不抛错
 function testWriteErrorFallback() {
   const store = new GradientMemoryStore();
   const service = new GradientMemoryService(store);
-  // 破坏配置：把 layers 清空（强行使 getBottomStore 抛错）
+ // 破坏配置：把 layers 清空（强行使 getBottomStore 抛错）
   const cfg = store.getConfig();
   const backup = cfg.layers;
   (cfg as any).layers = [];
@@ -3009,7 +3009,7 @@ function testUpdateErrorFallback() {
   const store = new GradientMemoryStore();
   const service = new GradientMemoryService(store);
   const id = service.addMemory({ content: '内容', role: 'user' });
-  // 强行让内部抛错：删掉层配置
+ // 强行让内部抛错：删掉层配置
   const cfg = store.getConfig();
   const backup = cfg.layers;
   (cfg as any).layers = [];
@@ -3083,12 +3083,12 @@ function testLongContentAndExtremeWeight() {
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
 
-  // 超长内容写入不崩溃
+ // 超长内容写入不崩溃
   const longText = '测试内容'.repeat(5000);
   const id = service.addMemory({ content: longText, role: 'user', weight: 50 });
   assert.ok(id, '超长内容可正常写入');
 
-  // 极端权重：负数、超大数、NaN
+ // 极端权重：负数、超大数、NaN
   const id2 = service.addMemory({ content: '负权重', role: 'user', weight: -100 });
   const w2 = store.getLayerStore('l1')!.getItemById(id2)!.weight;
   assert.equal(w2, 0, '负权重截断为 0');
@@ -3110,15 +3110,15 @@ function testConfigMissingBoundary() {
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
 
-  // 1. merge_enhance 缺失 → runMergeEnhanceOnce 走默认兜底不崩溃
+ // 1. merge_enhance 缺失 → runMergeEnhanceOnce 走默认兜底不崩溃
   const mergeRes = service.runMergeEnhanceOnce();
   assert.ok(mergeRes, 'merge_enhance 缺失时 runMergeEnhanceOnce 正常返回');
   assert.equal(mergeRes.scanned, 0);
 
-  // 2. migration 缺失 → 写入时不自动触发
+ // 2. migration 缺失 → 写入时不自动触发
   service.addMemory({ content: '配置缺失测试', role: 'user' });
 
-  // 3. skill_domain 缺失 → GradientMemoryStore 构造时与默认配置展开合并，实际仍走默认关键词兜底
+ // 3. skill_domain 缺失 → GradientMemoryStore 构造时与默认配置展开合并，实际仍走默认关键词兜底
   assert.equal(service.routeDomain('怎么部署'), 'skill', 'skill_domain 缺失时走默认关键词兜底（部署→skill）');
   assert.equal(service.routeDomain('今天天气'), 'general', '默认关键词未命中时走 general');
   
@@ -3143,21 +3143,21 @@ async function testMigrationLockCrossScenario() {
     service.addMemory({ content: `并发测试${i}`, role: 'user', weight: i * 10 });
   }
 
-  // 触发异步迁移持锁
+ // 触发异步迁移持锁
   const first = service.triggerMigrationAsync();
   assert.equal(first, true);
 
-  // 持锁期间 merge_enhance 应跳过
+ // 持锁期间 merge_enhance 应跳过
   const mergeRes = service.runMergeEnhanceOnce();
   assert.equal(mergeRes.scanned, 0, '持锁期间合并增强跳过');
 
-  // 持锁期间重复 trigger 应返回 false
+ // 持锁期间重复 trigger 应返回 false
   const second = service.triggerMigrationAsync();
   assert.equal(second, false, '持锁期间重复触发跳过');
 
   await new Promise(r => setTimeout(r, 100));
 
-  // 释放锁后可以再次触发
+ // 释放锁后可以再次触发
   const third = service.triggerMigrationAsync();
   assert.equal(third, true, '锁释放后可再次触发');
 
@@ -3176,7 +3176,7 @@ function testPerformanceSearchP95() {
   const store = new GradientMemoryStore(customConfig);
   const service = new GradientMemoryService(store);
 
-  // 填入 1000 条记忆
+ // 填入 1000 条记忆
   for (let i = 0; i < 1000; i++) {
     store.getLayerStore('l1')!.addItem({
       memory_id: `perf_${i}`,
@@ -3190,7 +3190,7 @@ function testPerformanceSearchP95() {
     });
   }
 
-  // 重复检索 100 次，取 P95
+ // 重复检索 100 次，取 P95
   const durations: number[] = [];
   for (let i = 0; i < 100; i++) {
     const start = performance.now();
@@ -3223,7 +3223,7 @@ async function testAsyncMigrationNonBlocking() {
     service.addMemory({ content: `触发前${i}`, role: 'user', weight: i * 10 });
   }
 
-  // 第 8 条触发自动迁移，写入调用应立即返回
+ // 第 8 条触发自动迁移，写入调用应立即返回
   const start = performance.now();
   const id = service.addMemory({ content: '触发第8条', role: 'user', weight: 80 });
   const writeDuration = performance.now() - start;
@@ -3305,7 +3305,7 @@ function testMetricsReset() {
 
   console.log('✅ 测试116通过：resetMetrics 清零生效');
 }
-// === [2026-12-17 AI 新增] 目标五：全链路稳定性与性能 103~116 测试结束 =====
+// === 全链路稳定性与性能 103~116 测试结束 =====
 
 // 执行所有测试
 async function runAllTests() {
@@ -3317,34 +3317,34 @@ async function runAllTests() {
   testDedupPreferL1();
   testMinScoreFilter();
   testEmptyQuery();
-  // [2026-12-05 AI 新增] Day3 任务二迁移用例
+ // 迁移用例
   testUsageTriggerThreshold();
   testMigrateLowWeightFirst();
   testMigrateStopThreshold();
   testMigrateWithPurifyHook();
-  // [2026-12-05 AI 新增] Day3 任务三提纯 Prompt 用例
+ // 提纯 Prompt 用例
   testParsePurifyOutput();
   testPurifySamples();
   testPurifyCheckCatchesBadOutput();
   testPurifyHookIntoMigration();
-  // [2026-12-05 AI 新增] 提纯规则可配置用例
+ // 提纯规则可配置用例
   testPurifyRulesConfigurable();
   testPurifyCheckFollowsStage();
-  // [2026-12-05 AI 新增] 配置化全链路验证用例
+ // 配置化全链路验证用例
   testMigrateWithCustomRules();
   testL2ToL3RuleReuse();
   testCustomStageConfig();
-  // [2026-12-05 AI 新增] Day3 任务四基础权重公式测试
+ // 基础权重公式测试
   testInitialWeightCalc();
   testWeightBoostOnConfirm();
   testWeightResetOnCorrect();
-  // [2026-12-07 AI 新增] Day4 边界场景补充测试
+ // 边界场景补充测试
   testSameWeightSortRule();
   testPurifyFailDegrade();
   testDoubleFullOverride();
-  // [2026-12-12 AI 新增] 目标一 补充：通用存储基类溢出能力专项测试
+ // 补充：通用存储基类溢出能力专项测试
   testLayerStoreEvict();
-  // [2026-12-14 AI 新增] 目标二-任务四：多维度匹配与分层排序机制升级专项测试
+ // 多维度匹配与分层排序机制升级专项测试
   testDimensionScoreContentOnly();
   testDimensionScoreEntityOnly();
   testDimensionScoreCategoryOnly();
@@ -3361,7 +3361,7 @@ async function runAllTests() {
   testFallbackWithoutFeatures();
   testTopNTruncate();
   testGlobalMinScoreFilter();
-  // [2026-12-14 AI 新增] 目标二-任务五：记忆写入与更新权重机制升级专项测试
+ // 记忆写入与更新权重机制升级专项测试
   testExplicitWeightClamp();
   testBoostAssistantRole();
   testBoostCap();
@@ -3370,7 +3370,7 @@ async function runAllTests() {
   testEmotionFirstMatchOnly();
   testResetRefreshUpdateTime();
   testResetAssistantRole();
-  // [2026-12-14 AI 新增] 任务六：语义召回验证与降级场景验证
+ // 语义召回验证与降级场景验证
   testSemanticRecallBySynonym();
   testSemanticRecallByRelatedEntity();
   testLabelSupplementRecall();
@@ -3378,11 +3378,11 @@ async function runAllTests() {
   await testModelUnavailableDegrade();
   await testTimeoutDegrade();
   await testFormatErrorDegrade();
-  // [2026-12-14 AI 新增] 目标三-任务二：时序冲突与去重防膨胀
+ // 时序冲突与去重防膨胀
   testDeduplicationAndBoost();
   testConflictDowngrade();
   testFormatMemoriesForPrompt();
-  // [2026-12-16 AI 新增] 目标三专项测试
+ // 专项测试
   testMergeHighLayerHighWeight();
   testUpdateMemoryHardCheck();
   testUpdateMemoryAppendAndDelta();
@@ -3392,7 +3392,7 @@ async function runAllTests() {
   testFormatMemoriesPrompt();
   await testMigrationLockAsync();
   await testTopLayerEvict();
-  // [2026-12-16 AI 新增] 目标三补充测试
+ // 补充测试
   await testCascadeMigrationL2ToL3();
   testForgetMemory();
   testUpdateMemoryEmptyAndInvalid();
@@ -3402,7 +3402,7 @@ async function runAllTests() {
   testMergeMemoriesEdgeCases();
   await testMigrateUpDuringLocked();
   await testAutoTriggerMigration();
-  // [2026-12-16 AI 新增] 目标四：技能记忆域独立落地
+ // 技能记忆域独立落地
   testSkillDomainIsolation();
   testRouteDomainExplicit();
   testRouteDomainRuleFallback();
@@ -3411,7 +3411,7 @@ async function runAllTests() {
   testSkillMigrateUp();
   await testSkillMigrationLockIndependent();
   testSkillDomainIndependentConfig();
-  // [2026-12-16 AI 新增] 目标三任务四：异步合并增强
+ // 异步合并增强
   testMergeEnhanceSameLayer();
   testMergeEnhanceSkipUnmatched();
   testMergeEnhanceEntityOverlap();
@@ -3420,14 +3420,14 @@ async function runAllTests() {
   testMergeEnhanceStartStop();
   await testMergeEnhanceAutoTimer();
   testMergeEnhanceCrossLayer();
-  // [2026-12-16 AI 新增] 目标四补充：跨域记忆上下文编排
+ // 补充：跨域记忆上下文编排
   testContextBuilderPermanentFirst();
   testContextBuilderBasisAlwaysPresent();
   testContextBuilderMatchedEntities();
   testContextBuilderDomainRouting();
   testContextBuilderDomainIsolation();
   testContextBuilderEmptyQuery();
-  // [2026-12-17 AI 新增] 目标五：全链路稳定性与性能
+ // 全链路稳定性与性能
   testWriteErrorFallback();
   testSearchErrorFallback();
   testUpdateErrorFallback();

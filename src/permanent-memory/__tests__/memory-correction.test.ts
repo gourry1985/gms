@@ -1,4 +1,4 @@
-// [2026-12-08 AI 新增] Day7 对话式记忆修正专项测试
+// 对话式记忆修正专项测试
 // 验证意图识别、三类操作生效、对话式一键处理
 import assert from 'node:assert/strict';
 import { GradientMemoryStore } from '../store/gradient-memory.store.js';
@@ -21,7 +21,7 @@ function testRecognizeCorrectIntent() {
 
   assert.equal(result.intent, 'correct');
   assert.ok(result.new_content?.includes('下周三交付'), '应提取到修正后的新内容');
-  // 只验证匹配到了关键词，不强制具体是哪一个
+ // 只验证匹配到了关键词，不强制具体是哪一个
   assert.ok(result.matched_keyword !== undefined);
 
   console.log('✅ 修正测试1通过：修正意图识别准确');
@@ -34,7 +34,7 @@ function testRecognizeBoostIntent() {
   const result = correctionService.recognizeIntent('对就是这个，记牢一点');
 
   assert.equal(result.intent, 'boost');
-  // 只验证匹配到了关键词，不强制具体是哪一个
+ // 只验证匹配到了关键词，不强制具体是哪一个
   assert.ok(result.matched_keyword !== undefined);
 
   console.log('✅ 修正测试2通过：加固意图识别准确');
@@ -77,10 +77,10 @@ function testCorrectMemoryAction() {
   assert.equal(result.action, 'correct');
   assert.ok(result.reply.length > 0);
 
-  // 验证内容已更新
+ // 验证内容已更新
   const updated = gradientService.getMemoryById(memoryId)!;
   assert.equal(updated.content, '修正后内容：项目下周三交付');
-  // 验证权重按标准公式重置为初始值（用户主动陈述：基础分+主动加分=70）
+ // 验证权重按标准公式重置为初始值（用户主动陈述：基础分+主动加分=70）
   assert.equal(updated.weight, 70, '修正后权重按标准公式重置为初始值');
 
   console.log('✅ 修正测试5通过：记忆修正操作生效，内容与权重同步更新');
@@ -137,7 +137,7 @@ function testFullConversationHandle() {
     weight: 50,
   });
 
-  // 显式指定类型，source 字段严格匹配 MemorySource 枚举
+ // 显式指定类型，source 字段严格匹配 MemorySource 枚举
   const targetItem: UnifiedMemoryItem = {
     item_id: memoryId,
     content: '原记忆内容',
@@ -148,7 +148,7 @@ function testFullConversationHandle() {
     original_pointer: memoryId,
   };
 
-  // 传入修正指令，自动识别并执行
+ // 传入修正指令，自动识别并执行
   const result = correctionService.handleConversation('不对，应该是新的内容', targetItem);
   assert.equal(result.success, true);
   assert.equal(result.action, 'correct');

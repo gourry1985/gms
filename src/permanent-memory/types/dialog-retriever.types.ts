@@ -1,4 +1,4 @@
-// [2026-12-10 AI 新增] Day10 对话自动检索类型定义
+// 对话自动检索类型定义
 export interface MemoryContextResult {
   /** 是否触发了检索 */
   triggered: boolean;

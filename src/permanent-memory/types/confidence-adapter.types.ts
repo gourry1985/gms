@@ -1,4 +1,4 @@
-// [2026-12-08 AI 新增] Day6 置信度适配层类型定义
+// 置信度适配层类型定义
 import type { UnifiedSearchResult, UnifiedMemoryItem } from './memory-scheduler.types.js';
 
 /** 置信等级枚举，与保真层级一一对应 */

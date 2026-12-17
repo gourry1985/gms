@@ -1,7 +1,7 @@
-// [2026-12-17 AI 新增] 目标七：GMS 插件入口
+// GMS 插件入口
 // 职责：初始化梯度域/技能域 Service，注册 DSH 记忆工具
 // 说明：永久域（PermanentMemoryService）与 MemoryContextBuilder 接入留到下一步，
-//       本步先跑通梯度域 + 技能域的 5 个基础工具
+// 本步先跑通梯度域 + 技能域的 5 个基础工具
 import type { Context } from '@deepseek-ai/cordis';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { GradientMemoryStore } from './permanent-memory/store/gradient-memory.store.js';
@@ -12,7 +12,7 @@ export const name = 'gms';
 export const inject = ['tools'];
 
 export function apply(ctx: Context) {
-  // 初始化梯度域 + 技能域 Service
+ // 初始化梯度域 + 技能域 Service
   const gStore = new GradientMemoryStore();
   const sStore = new GradientMemoryStore(structuredClone(DEFAULT_SKILL_CONFIG));
   const service = new GradientMemoryService(gStore, sStore);
@@ -20,7 +20,7 @@ export function apply(ctx: Context) {
   const splitTags = (s?: string): string[] =>
     s ? s.split(',').map(t => t.trim()).filter(Boolean) : [];
 
-  // ---------- 1. search_memory ----------
+ // ---------- 1. search_memory ----------
   ctx.tools.register(defineTool({
     name: 'search_memory',
     description:
@@ -53,7 +53,7 @@ export function apply(ctx: Context) {
     },
   }));
 
-  // ---------- 2. add_memory ----------
+ // ---------- 2. add_memory ----------
   ctx.tools.register(defineTool({
     name: 'add_memory',
     description:
@@ -86,7 +86,7 @@ export function apply(ctx: Context) {
     },
   }));
 
-  // ---------- 3. adjust_memory ----------
+ // ---------- 3. adjust_memory ----------
   ctx.tools.register(defineTool({
     name: 'adjust_memory',
     description:
@@ -123,7 +123,7 @@ export function apply(ctx: Context) {
     },
   }));
 
-  // ---------- 4. boost_memory ----------
+ // ---------- 4. boost_memory ----------
   ctx.tools.register(defineTool({
     name: 'boost_memory',
     description:
@@ -150,7 +150,7 @@ export function apply(ctx: Context) {
     },
   }));
 
-  // ---------- 5. forget_memory ----------
+ // ---------- 5. forget_memory ----------
   ctx.tools.register(defineTool({
     name: 'forget_memory',
     description:

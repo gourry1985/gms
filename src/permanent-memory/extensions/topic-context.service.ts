@@ -1,4 +1,4 @@
-// [2026-12-09 AI 新增] Day8 任务二：话题上下文扩展服务预留
+// 话题上下文扩展服务预留
 // 仅占位，不实现业务逻辑，阶段二迭代时完善
 import type { TopicContext } from '../types/extension.types.js';
 

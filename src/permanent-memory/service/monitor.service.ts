@@ -1,4 +1,4 @@
-// [2026-12-10 AI 新增] Day11 任务二：基础监控仪表服务
+// 基础监控仪表服务
 // 轻量化实现，统一聚合存储与操作核心指标，提供基线数据读取接口
 import type { GradientMemoryService } from './gradient-memory.service.js';
 import type { PermanentMemoryService } from './permanent-memory.service.js';
@@ -23,7 +23,7 @@ export class MonitorService {
   private gradientService: GradientMemoryService;
   private permanentService: PermanentMemoryService;
 
-  // 操作类计数器
+ // 操作类计数器
   private writeCount = 0;
   private searchCount = 0;
   private migrateCount = 0;
@@ -49,9 +49,9 @@ export class MonitorService {
   }
 
   /**
-   * 获取全量监控指标
-   * 阶段一验收基线数据统一从该接口读取
-   */
+ * 获取全量监控指标
+ * 验收基线数据统一从该接口读取
+ */
   getMetrics(): MonitorMetrics {
     const usage = this.gradientService.getUsage();
     const permanentList = this.permanentService.getAllEntities();
@@ -77,8 +77,8 @@ export class MonitorService {
   }
 
   /**
-   * 输出格式化的控制台报表，用于快速查看状态
-   */
+ * 输出格式化的控制台报表，用于快速查看状态
+ */
   printReport(): void {
     const metrics = this.getMetrics();
     console.log('\n📊 记忆系统监控基线报表');

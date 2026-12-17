@@ -19,7 +19,7 @@ export interface CoreEntity {
   confirm_context: string;
   create_time: number;
   update_time: number;
-  // 可选：历史版本留痕，修改时自动追加
+ // 可选：历史版本留痕，修改时自动追加
   history?: Array<{
     version: number;
     content_snapshot: string;

@@ -1,4 +1,4 @@
-// [2026-12-08 AI 新增] Day7 对话式记忆修正类型定义
+// 对话式记忆修正类型定义
 import type { UnifiedMemoryItem } from './memory-scheduler.types.js';
 
 /** 操作意图枚举 */

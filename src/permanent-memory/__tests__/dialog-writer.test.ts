@@ -1,4 +1,4 @@
-// [2026-12-10 AI 新增] Day9 对话式自动写入专项测试
+// 对话式自动写入专项测试
 // 验证触发规则、排除规则、去重逻辑、批量写入四项核心能力
 import assert from 'node:assert/strict';
 import { GradientMemoryStore } from '../store/gradient-memory.store.js';
@@ -73,11 +73,11 @@ function testDuplicateBlocked() {
   const { writer } = buildTestEnv();
   const content = '我喜欢喝咖啡';
 
-  // 第一次写入成功
+ // 第一次写入成功
   const r1 = writer.writeSingle({ content, role: 'user' });
   assert.equal(r1.success, true);
 
-  // 第二次相同内容写入失败
+ // 第二次相同内容写入失败
   const r2 = writer.writeSingle({ content, role: 'user' });
   assert.equal(r2.success, false);
   assert.equal(r2.reason, 'duplicate');

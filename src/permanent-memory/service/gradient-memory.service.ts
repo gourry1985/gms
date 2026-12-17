@@ -3,7 +3,6 @@ import type {
   UsageSnapshot,
   MigrationResult,
   PurifyHook,
-  // [2026-12-16 AI 新增]
   UpdateMemoryResult,
   AdjustMemoryResult,
   BoostMemoryResult,
@@ -32,25 +31,25 @@ type LayeredScoredItem = {
 export class GradientMemoryService {
   private store: GradientMemoryStore;
   private migrationLocked = false;
-  // [2026-12-16 AI 新增] 目标三任务四：异步合并增强定时器
+ // 异步合并增强定时器
   private mergeEnhanceTimer: ReturnType<typeof setInterval> | null = null;
-  // [2026-12-16 AI 新增] 技能记忆域：独立的 Service 实例，复用全部现有逻辑
+ // 技能记忆域：独立的 Service 实例，复用全部现有逻辑
   private skillService: GradientMemoryService | null = null;
-  // [2026-12-17 AI 新增] 目标五：内存监控指标收集器
+ // 内存监控指标收集器
   private metrics: MemoryMetrics = new MemoryMetrics();
 
   constructor(store: GradientMemoryStore, skillStore?: GradientMemoryStore) {
     this.store = store;
-    // [2026-12-16 AI 新增] 传入 skillStore 时自动挂载技能记忆域
+ // 传入 skillStore 时自动挂载技能记忆域
     if (skillStore) {
       this.skillService = new GradientMemoryService(skillStore);
     }
   }
 
-  // ========== 内部辅助：层级定位 ==========
+ // ========== 内部辅助：层级定位 ==========
   /**
-   * 获取最底层存储实例（默认写入层，lower_layer 为 null）
-   */
+ * 获取最底层存储实例（默认写入层，lower_layer 为 null）
+ */
   private getBottomStore(): GradientLayerStore {
     const config = this.store.getConfig();
     const bottomLayer = config.layers.find(l => l.lower_layer === null);
@@ -61,8 +60,8 @@ export class GradientMemoryService {
   }
 
   /**
-   * 获取最高层存储实例（upper_layer 为 null）
-   */
+ * 获取最高层存储实例（upper_layer 为 null）
+ */
   private getTopStore(): GradientLayerStore {
     const config = this.store.getConfig();
     const topLayer = config.layers.find(l => l.upper_layer === null);
@@ -73,8 +72,8 @@ export class GradientMemoryService {
   }
 
   /**
-   * 遍历所有层级存储实例
-   */
+ * 遍历所有层级存储实例
+ */
   private forEachStore(callback: (store: GradientLayerStore, config: GradientLayerConfig) => void): void {
     const config = this.store.getConfig();
     for (const layerConfig of config.layers) {
@@ -83,7 +82,7 @@ export class GradientMemoryService {
     }
   }
 
-    // ========== 目标五：异常兜底辅助 ==========
+ // ========== 异常兜底辅助 ==========
 
   private emptySearchResult(): SearchResult {
     return { total: 0, items: [], layer_counts: {} };
@@ -93,12 +92,12 @@ export class GradientMemoryService {
     return { layers: {}, total_count: 0, total_capacity: 0, should_trigger_purge: false };
   }
 
-  // ========== 目标五：监控指标读取 ==========
+ // ========== 监控指标读取 ==========
 
   /**
-   * [2026-12-17 AI 新增] 获取本 Service 的监控快照
-   * storage 部分实时从 getUsage 汇总；operations / performance 来自内存收集器
-   */
+ * 获取本 Service 的监控快照
+ * storage 部分实时从 getUsage 汇总；operations / performance 来自内存收集器
+ */
   getMetrics(): MetricsSnapshot {
     let storage: StorageMetrics = { total_count: 0, total_capacity: 0, layers: {} };
     try {
@@ -120,17 +119,17 @@ export class GradientMemoryService {
   }
 
   /**
-   * [2026-12-17 AI 新增] 重置本 Service 的监控指标（测试与运维用）
-   */
+ * 重置本 Service 的监控指标（测试与运维用）
+ */
   resetMetrics(): void {
     this.metrics.reset();
   }
 
-  // ========== 写入入口 ==========
+ // ========== 写入入口 ==========
   /**
-   * 新增一条记忆，默认写入最底层（活跃入口层）
-   * [修改] 委托 _executeAddMemory，统一过滤与 auto_trigger 行为
-   */
+ * 新增一条记忆，默认写入最底层（活跃入口层）
+ * [修改] 委托 _executeAddMemory，统一过滤与 auto_trigger 行为
+ */
   addMemory(params: {
     content: string;
     role: 'user' | 'assistant';
@@ -157,15 +156,15 @@ export class GradientMemoryService {
     }
   }
 
-  // ========== 检索逻辑 ==========
+ // ========== 检索逻辑 ==========
   /**
-   * 全层级三维度加权检索
-   * 流程：分层打分 → 阈值/角色过滤 → 双指纹去重 → 三因子排序 → TopN 截断
-   * @param query 原始查询文本
-   * @param options.features 语义提炼产出的扩展特征，缺省时退化为纯字面匹配
-   */
-  // [修改] 返回值结构保持不变，内部算法升级
-    // ========== 检索逻辑 ==========
+ * 全层级三维度加权检索
+ * 流程：分层打分 → 阈值/角色过滤 → 双指纹去重 → 三因子排序 → TopN 截断
+ * @param query 原始查询文本
+ * @param options.features 语义提炼产出的扩展特征，缺省时退化为纯字面匹配
+ */
+ // [修改] 返回值结构保持不变，内部算法升级
+ // ========== 检索逻辑 ==========
   search(query: string, options?: {
     top_n?: number;
     only_bottom?: boolean;
@@ -185,7 +184,7 @@ export class GradientMemoryService {
     }
   }
 
-  // [2026-12-17 AI 新增] 原 search 方法体迁入，逻辑不变
+ // 原 search 方法体迁入，逻辑不变
   private _searchInternal(query: string, options?: {
     top_n?: number;
     only_bottom?: boolean;
@@ -243,12 +242,12 @@ export class GradientMemoryService {
     };
   }
 
-  // ========== 检索辅助方法（任务四新增） ==========
+ // ========== 检索辅助方法==========
 
   /**
-   * 构造检索特征：未传扩展特征时退化为纯字面匹配
-   */
-  // [新增]
+ * 构造检索特征：未传扩展特征时退化为纯字面匹配
+ */
+ // [新增]
   private buildQueryFeatures(
     query: string,
     features?: MatchQueryFeatures
@@ -264,10 +263,10 @@ export class GradientMemoryService {
   }
 
   /**
-   * 双指纹去重：核心实体集合 + 内容语义指纹
-   * 同源条目仅保留保真等级最高版本；同保真保留得分更高版本
-   */
-  // [新增]
+ * 双指纹去重：核心实体集合 + 内容语义指纹
+ * 同源条目仅保留保真等级最高版本；同保真保留得分更高版本
+ */
+ // [新增]
   private dedupByFingerprint(items: LayeredScoredItem[]): LayeredScoredItem[] {
     const enable = this.store.getConfig().layers[0]?.match_dedup_enable ?? true;
     if (!enable) return items;
@@ -280,7 +279,7 @@ export class GradientMemoryService {
         map.set(key, item);
         continue;
       }
-      // 保真等级数字越小等级越高，优先保留
+ // 保真等级数字越小等级越高，优先保留
       if (
         item.fidelity_level < existing.fidelity_level ||
         (item.fidelity_level === existing.fidelity_level && item.score > existing.score)
@@ -292,10 +291,10 @@ export class GradientMemoryService {
   }
 
   /**
-   * 构造双指纹：核心实体集合（排序拼接） + 内容前 50 字
-   * 实体为空时退化为纯内容指纹
-   */
-  // [新增]
+ * 构造双指纹：核心实体集合（排序拼接） + 内容前 50 字
+ * 实体为空时退化为纯内容指纹
+ */
+ // [新增]
   private buildDedupKey(memory: GradientLayerItem): string {
     const entityKey = [...memory.entity_tags]
       .map(t => t.toLowerCase())
@@ -306,10 +305,10 @@ export class GradientMemoryService {
   }
 
   /**
-   * 三因子排序：匹配得分 → 保真等级 → 记忆权重
-   * 优先级由层级配置 sort_priority 决定，数值越小越优先
-   */
-  // [新增]
+ * 三因子排序：匹配得分 → 保真等级 → 记忆权重
+ * 优先级由层级配置 sort_priority 决定，数值越小越优先
+ */
+ // [新增]
   private sortByPriority(
     items: LayeredScoredItem[],
     priority: { score: number; fidelity: number; weight: number }
@@ -318,11 +317,11 @@ export class GradientMemoryService {
       keyof typeof priority,
       (a: LayeredScoredItem, b: LayeredScoredItem) => number
     > = {
-      // 匹配得分降序
+ // 匹配得分降序
       score: (a, b) => b.score - a.score,
-      // 保真等级升序（数字小优先）
+ // 保真等级升序（数字小优先）
       fidelity: (a, b) => a.fidelity_level - b.fidelity_level,
-      // 记忆权重降序
+ // 记忆权重降序
       weight: (a, b) => b.memory.weight - a.memory.weight,
     };
     const order = (Object.keys(priority) as Array<keyof typeof priority>)
@@ -336,10 +335,10 @@ export class GradientMemoryService {
       return 0;
     });
   }
-  // ========== 容量监控 ==========
+ // ========== 容量监控 ==========
   /**
-   * 检查最底层容量状态，达到阈值提示迁移
-   */
+ * 检查最底层容量状态，达到阈值提示迁移
+ */
   checkBottomCapacity(): {
     current: number;
     max: number;
@@ -358,8 +357,8 @@ export class GradientMemoryService {
   }
 
   /**
-   * 全量容量快照：动态统计所有层级状态
-   */
+ * 全量容量快照：动态统计所有层级状态
+ */
   getUsage(): UsageSnapshot {
     const config = this.store.getConfig();
     const layers: UsageSnapshot['layers'] = {};
@@ -379,7 +378,7 @@ export class GradientMemoryService {
       totalCount += usage.count;
       totalCapacity += layerConfig.max_count;
 
-      // 最底层满容触发淘汰
+ // 最底层满容触发淘汰
       if (config.enable_purge && layerConfig.lower_layer === null) {
         if (usage.usage_ratio >= layerConfig.trigger_threshold) {
           shouldTriggerPurge = true;
@@ -395,111 +394,111 @@ export class GradientMemoryService {
     };
   }
 
-  // ========== 迁移逻辑 ==========
+ // ========== 迁移逻辑 ==========
   /**
-   * 最底层向上一层迁移：低权重优先，自动按目标层规则提纯
-   */
-  // migrateUp(options?: { 
-  //   purify?: PurifyHook;
-  // }): MigrationResult {
-  //   const config = this.store.getConfig();
-  //   const sourceStore = this.getBottomStore();
-  //   const sourceConfig = sourceStore.getConfig();
-  //   const targetLayerId = sourceConfig.upper_layer;
+ * 最底层向上一层迁移：低权重优先，自动按目标层规则提纯
+ */
+ // migrateUp(options?: {
+ // purify?: PurifyHook;
+ // }): MigrationResult {
+ // const config = this.store.getConfig();
+ // const sourceStore = this.getBottomStore();
+ // const sourceConfig = sourceStore.getConfig();
+ // const targetLayerId = sourceConfig.upper_layer;
 
-  //   // 最顶层无法向上迁移
-  //   if (!targetLayerId) {
-  //     const before = this.getUsage();
-  //     return {
-  //       migrated: 0,
-  //       migrated_ids: [],
-  //       source_layer: sourceConfig.layer_id,
-  //       target_layer: '',
-  //       before,
-  //       after: before,
-  //       stopped_reason: 'not_triggered',
-  //     };
-  //   }
+ // // 最顶层无法向上迁移
+ // if (!targetLayerId) {
+ // const before = this.getUsage();
+ // return {
+ // migrated: 0,
+ // migrated_ids: [],
+ // source_layer: sourceConfig.layer_id,
+ // target_layer: '',
+ // before,
+ // after: before,
+ // stopped_reason: 'not_triggered',
+ // };
+ // }
 
-  //   const targetStore = this.store.getLayerStore(targetLayerId);
-  //   if (!targetStore) throw new Error(`[配置错误] 目标层级「${targetLayerId}」不存在`);
-  //   const targetConfig = targetStore.getConfig();
-  //   const purifyRules = targetConfig.purify_rules;
+ // const targetStore = this.store.getLayerStore(targetLayerId);
+ // if (!targetStore) throw new Error(`[配置错误] 目标层级「${targetLayerId}」不存在`);
+ // const targetConfig = targetStore.getConfig();
+ // const purifyRules = targetConfig.purify_rules;
 
-  //   const before = this.getUsage();
-  //   const migratedIds: string[] = [];
+ // const before = this.getUsage();
+ // const migratedIds: string[] = [];
 
-  //   if (!before.layers[sourceConfig.layer_id]?.should_trigger_migration) {
-  //     return {
-  //       migrated: 0,
-  //       migrated_ids: [],
-  //       source_layer: sourceConfig.layer_id,
-  //       target_layer: targetLayerId,
-  //       before,
-  //       after: before,
-  //       stopped_reason: 'not_triggered',
-  //     };
-  //   }
+ // if (!before.layers[sourceConfig.layer_id]?.should_trigger_migration) {
+ // return {
+ // migrated: 0,
+ // migrated_ids: [],
+ // source_layer: sourceConfig.layer_id,
+ // target_layer: targetLayerId,
+ // before,
+ // after: before,
+ // stopped_reason: 'not_triggered',
+ // };
+ // }
 
-  //   // 低权重优先：权重升序，同权重先迁更早创建的
-  //   const candidates = sourceStore.getSortedByWeight();
-  //   let stoppedReason: MigrationResult['stopped_reason'] = 'reach_stop_threshold';
+ // // 低权重优先：权重升序，同权重先迁更早创建的
+ // const candidates = sourceStore.getSortedByWeight();
+ // let stoppedReason: MigrationResult['stopped_reason'] = 'reach_stop_threshold';
 
-  //   for (const item of candidates) {
-  //     if (sourceStore.getUsage().usage_ratio <= sourceConfig.stop_threshold) {
-  //       stoppedReason = 'reach_stop_threshold';
-  //       break;
-  //     }
+ // for (const item of candidates) {
+ // if (sourceStore.getUsage().usage_ratio <= sourceConfig.stop_threshold) {
+ // stoppedReason = 'reach_stop_threshold';
+ // break;
+ // }
 
-  //     const purified = options?.purify?.(item, purifyRules) ?? null;
+ // const purified = options?.purify?.(item, purifyRules) ?? null;
 
-  //     // 写入目标层
-  //     targetStore.addItem({
-  //       content: purified?.content?.trim() || item.content,
-  //       role: item.role,
-  //       entity_tags: item.entity_tags,
-  //       category_tags: purified?.category_tags ?? item.category_tags,
-  //       emotion_tags: item.emotion_tags,
-  //       weight: Math.round((purified?.weight ?? item.weight) * targetConfig.weight_decay_rate),
-  //     });
+ // // 写入目标层
+ // targetStore.addItem({
+ // content: purified?.content?.trim() || item.content,
+ // role: item.role,
+ // entity_tags: item.entity_tags,
+ // category_tags: purified?.category_tags ?? item.category_tags,
+ // emotion_tags: item.emotion_tags,
+ // weight: Math.round((purified?.weight ?? item.weight) * targetConfig.weight_decay_rate),
+ // });
 
-  //     sourceStore.removeItem(item.memory_id);
-  //     migratedIds.push(item.memory_id);
-  //   }
+ // sourceStore.removeItem(item.memory_id);
+ // migratedIds.push(item.memory_id);
+ // }
 
-  //   if (migratedIds.length === candidates.length) {
-  //     stoppedReason = 'all_migrated';
-  //   }
+ // if (migratedIds.length === candidates.length) {
+ // stoppedReason = 'all_migrated';
+ // }
 
-  //   // 目标层为最高层时，超容自动淘汰
-  //   if (targetConfig.upper_layer === null) {
-  //     const targetUsage = targetStore.getUsage();
-  //     if (targetUsage.count > targetConfig.max_count) {
-  //       const overflowCount = targetUsage.count - targetConfig.max_count;
-  //       targetStore.evictLowest(overflowCount);
-  //       console.debug(`[GradientMemory] ${targetLayerId} 层溢出，淘汰 ${overflowCount} 条最低权重记忆`);
-  //       stoppedReason = 'target_full';
-  //     }
-  //   }
+ // // 目标层为最高层时，超容自动淘汰
+ // if (targetConfig.upper_layer === null) {
+ // const targetUsage = targetStore.getUsage();
+ // if (targetUsage.count > targetConfig.max_count) {
+ // const overflowCount = targetUsage.count - targetConfig.max_count;
+ // targetStore.evictLowest(overflowCount);
+ // console.debug(`[GradientMemory] ${targetLayerId} 层溢出，淘汰 ${overflowCount} 条最低权重记忆`);
+ // stoppedReason = 'target_full';
+ // }
+ // }
 
-  //   console.debug(
-  //     `[GradientMemory] 迁移完成：${migratedIds.length} 条，停止原因 ${stoppedReason}，档位 ${purifyRules.stage}`
-  //   );
+ // console.debug(
+ // `[GradientMemory] 迁移完成：${migratedIds.length} 条，停止原因 ${stoppedReason}，档位 ${purifyRules.stage}`
+ // );
 
-  //   return {
-  //     migrated: migratedIds.length,
-  //     migrated_ids: migratedIds,
-  //     source_layer: sourceConfig.layer_id,
-  //     target_layer: targetLayerId,
-  //     before,
-  //     after: this.getUsage(),
-  //     stopped_reason: stoppedReason,
-  //   };
-  // }
+ // return {
+ // migrated: migratedIds.length,
+ // migrated_ids: migratedIds,
+ // source_layer: sourceConfig.layer_id,
+ // target_layer: targetLayerId,
+ // before,
+ // after: this.getUsage(),
+ // stopped_reason: stoppedReason,
+ // };
+ // }
 
   /**
-   * 无效内容过滤规则
-   */
+ * 无效内容过滤规则
+ */
   private isUselessContent(content: string): boolean {
     const trimmed = content.trim();
     if (trimmed.length < 2) return true;
@@ -507,14 +506,14 @@ export class GradientMemoryService {
     return uselessPatterns.some(p => trimmed === p);
   }
 
-  // ========== 权重操作方法 ==========
+ // ========== 权重操作方法 ==========
     /**
-   * 计算单条记忆的初始权重
-   * 公式：基础分 + 角色加成 + 情绪加成，结果做 0-100 截断
-   * 显式传入 weight 时优先使用传入值（同样做 0-100 截断）
-   * 情绪标签取首个命中项，不叠加多标签
-   */
-  // [修改] 显式传入值也做截断；情绪分数判断改用 !== undefined
+ * 计算单条记忆的初始权重
+ * 公式：基础分 + 角色加成 + 情绪加成，结果做 0-100 截断
+ * 显式传入 weight 时优先使用传入值（同样做 0-100 截断）
+ * 情绪标签取首个命中项，不叠加多标签
+ */
+ // [修改] 显式传入值也做截断；情绪分数判断改用 !== undefined
   private calcInitialWeight(params: {
     weight: number | undefined;
     emotion_tags: string[] | undefined;
@@ -523,7 +522,7 @@ export class GradientMemoryService {
     const config = this.store.getConfig();
     const weightConfig = config.weight;
 
-    // 显式传了权重就直接用，兼容测试与手动指定场景
+ // 显式传了权重就直接用，兼容测试与手动指定场景
     if (params.weight !== undefined && params.weight !== null) {
       return Math.max(0, Math.min(100, params.weight));
     }
@@ -533,7 +532,7 @@ export class GradientMemoryService {
       weight += weightConfig.active_mention_bonus;
     }
 
-    // 情绪标签匹配加分：取首个命中的情绪标签，避免多标签叠加
+ // 情绪标签匹配加分：取首个命中的情绪标签，避免多标签叠加
     const emotionTags = params.emotion_tags ?? [];
     for (const tag of emotionTags) {
       const emotionScore = weightConfig.emotion_score_map[tag as keyof typeof weightConfig.emotion_score_map];
@@ -548,11 +547,11 @@ export class GradientMemoryService {
 
 
   /**
-   * 正向加固：记忆被召回且用户确认正确，全层级提升权重
-   * 加固值取 weight.confirm_boost，默认 +10；权重上限 100
-   * 不区分记忆归属角色——确认语义是「内容正确」，与谁说的无关
-   */
-  // [修改] 移除「仅 user 角色加固」限制，改为无条件全层级加固
+ * 正向加固：记忆被召回且用户确认正确，全层级提升权重
+ * 加固值取 weight.confirm_boost，默认 +10；权重上限 100
+ * 不区分记忆归属角色——确认语义是「内容正确」，与谁说的无关
+ */
+ // [修改] 移除「仅 user 角色加固」限制，改为无条件全层级加固
   boostMemoryWeight(memoryId: string): void {
     const config = this.store.getConfig();
     const item = this.getMemoryById(memoryId);
@@ -569,12 +568,12 @@ export class GradientMemoryService {
   }
 
     /**
-   * 重置权重：用户纠正记忆后，全层级同步更新内容并按初始公式重置权重
-   * - 内容更新：全层级同步更新 content 字段（允许传空字符串清空内容）
-   * - 权重重置：按初始公式重算，覆盖原有值
-   * - 时间刷新：updateItemContent / setWeight 内部自动刷新 update_time
-   */
-  // [修改] 新内容判断改用 !== undefined，支持清空内容；单次遍历完成内容+权重更新
+ * 重置权重：用户纠正记忆后，全层级同步更新内容并按初始公式重置权重
+ * - 内容更新：全层级同步更新 content 字段（允许传空字符串清空内容）
+ * - 权重重置：按初始公式重算，覆盖原有值
+ * - 时间刷新：updateItemContent / setWeight 内部自动刷新 update_time
+ */
+ // [修改] 新内容判断改用 !== undefined，支持清空内容；单次遍历完成内容+权重更新
   resetMemoryWeight(memoryId: string, newContent?: string): void {
     const item = this.getMemoryById(memoryId);
     if (!item) {
@@ -598,10 +597,10 @@ export class GradientMemoryService {
     console.debug(`[GradientMemory] 记忆权重重置: ${memoryId} → ${newWeight}`);
   }
 
-  // ========== 基础操作方法 ==========
+ // ========== 基础操作方法 ==========
   /**
-   * 根据ID全层级查找记忆
-   */
+ * 根据ID全层级查找记忆
+ */
   getMemoryById(memoryId: string): GradientLayerItem | null {
     for (const layerConfig of this.store.getConfig().layers) {
       const store = this.store.getLayerStore(layerConfig.layer_id);
@@ -612,8 +611,8 @@ export class GradientMemoryService {
   }
 
   /**
-   * 全层级更新记忆内容
-   */
+ * 全层级更新记忆内容
+ */
   updateMemoryContent(memoryId: string, newContent: string): void {
     this.forEachStore(store => {
       store.updateItemContent(memoryId, newContent);
@@ -622,8 +621,8 @@ export class GradientMemoryService {
   }
 
   /**
-   * 全层级设置记忆权重
-   */
+ * 全层级设置记忆权重
+ */
   setMemoryWeight(memoryId: string, weight: number): void {
     this.forEachStore(store => {
       store.setWeight(memoryId, weight);
@@ -636,35 +635,35 @@ export class GradientMemoryService {
   }
 
   /**
-   * 按层级ID获取对应记忆列表
-   */
+ * 按层级ID获取对应记忆列表
+ */
   getLayerList(layerId: string): Readonly<GradientLayerItem[]> {
     return this.store.getLayerStore(layerId)?.getList() || [];
   }
 
-  // ========== 目标四：技能记忆域入口 ==========
+ // ========== 技能记忆域入口 ==========
 
   /**
-   * [2026-12-16 AI 新增] 挂载技能记忆域
-   * 未在构造函数传 skillStore 时，可手动挂载
-   */
+ * 挂载技能记忆域
+ * 未在构造函数传 skillStore 时，可手动挂载
+ */
   attachSkillStore(skillStore: GradientMemoryStore): void {
     this.skillService = new GradientMemoryService(skillStore);
   }
 
   /**
-   * [2026-12-16 AI 新增] 获取技能记忆域 Service
-   * 未挂载时返回 null
-   */
+ * 获取技能记忆域 Service
+ * 未挂载时返回 null
+ */
   getSkillService(): GradientMemoryService | null {
     return this.skillService;
   }
 
   /**
-   * [2026-12-16 AI 新增] 域路由判定
-   * - AI 显式传 domain → 直接用（语义判断优先）
-   * - 未传 → 关键词规则兜底
-   */
+ * 域路由判定
+ * - AI 显式传 domain → 直接用（语义判断优先）
+ * - 未传 → 关键词规则兜底
+ */
   routeDomain(query: string, explicitDomain?: MemoryDomain): MemoryDomain {
     if (explicitDomain) return explicitDomain;
     const config = this.store.getConfig();
@@ -677,9 +676,9 @@ export class GradientMemoryService {
   }
 
   /**
-   * [2026-12-16 AI 新增] 统一写入入口（按域路由）
-   * 供 AI tool 调用：AI 传入 domain 则直接用，否则走 routeDomain 兜底
-   */
+ * 统一写入入口（按域路由）
+ * 供 AI tool 调用：AI 传入 domain 则直接用，否则走 routeDomain 兜底
+ */
     addMemoryByDomain(
     params: {
       content: string;
@@ -709,8 +708,8 @@ export class GradientMemoryService {
   }
 
   /**
-   * [2026-12-16 AI 新增] 统一检索入口（按域路由）
-   */
+ * 统一检索入口（按域路由）
+ */
   searchByDomain(
     query: string,
     options?: {
@@ -735,7 +734,7 @@ export class GradientMemoryService {
     }
   }
 
-  // ========== 技能域直白入口（可选） ==========
+ // ========== 技能域直白入口（可选） ==========
 
     addSkillMemory(params: {
     content: string;
@@ -795,11 +794,11 @@ export class GradientMemoryService {
     }
   }
 
-  // ========== 写入入口（带查重与冲突降权） ==========
+ // ========== 写入入口（带查重与冲突降权） ==========
   /**
-   * [2026-12-14 AI 新增] 带查重与冲突降权的写入入口
-   * 负责在写入前进行去重提权与矛盾静默降权，防止记忆库无限膨胀
-   */
+ * 带查重与冲突降权的写入入口
+ * 负责在写入前进行去重提权与矛盾静默降权，防止记忆库无限膨胀
+ */
     addMemoryWithDeduplication(params: {
     content: string;
     role: 'user' | 'assistant';
@@ -818,7 +817,7 @@ export class GradientMemoryService {
         is_user_active: params.role === 'user',
       });
 
-      // 1. 寻找候选记忆
+ // 1. 寻找候选记忆
       if (conflictConfig.enable) {
         const searchKey = (params.entity_tags && params.entity_tags.length > 0 && params.entity_tags[0])
           ? params.entity_tags[0]
@@ -827,7 +826,7 @@ export class GradientMemoryService {
         const candidates = this.search(searchKey, { top_n: 5 }).items;
 
         for (const oldMem of candidates) {
-          // 【第一步：优先判断矛盾】
+ // 【第一步：优先判断矛盾】
           const hasConflict = this.checkOppositeWords(oldMem.content, params.content, conflictConfig.opposite_words_map);
           if (hasConflict) {
             console.debug(`[GradientMemory] 发现矛盾记忆，旧记忆静默降权：${oldMem.memory_id}`);
@@ -840,7 +839,7 @@ export class GradientMemoryService {
             break;
           }
 
-          // 【第二步：再判断相似度】
+ // 【第二步：再判断相似度】
           const similarity = this.calculateSimilarity(oldMem.content, params.content);
           if (similarity >= conflictConfig.similarity_threshold) {
             console.debug(`[GradientMemory] 高度重复记忆，提权刷新：${oldMem.memory_id}`);
@@ -854,7 +853,7 @@ export class GradientMemoryService {
         }
       }
 
-      // 4. 正常执行写入
+ // 4. 正常执行写入
       const bottomStore = this.getBottomStore();
       const memoryId = bottomStore.addItem({
         content: params.content,
@@ -880,12 +879,12 @@ export class GradientMemoryService {
     }
   }
 
-  // ========== 检索透传入口 ==========
+ // ========== 检索透传入口 ==========
 
-  // ========== 内部辅助方法 ==========
+ // ========== 内部辅助方法 ==========
   /**
-   * 简易文本相似度计算（Jaccard 系数，按字符去重比对）
-   */
+ * 简易文本相似度计算（Jaccard 系数，按字符去重比对）
+ */
   private calculateSimilarity(textA: string, textB: string): number {
     const setA = new Set(textA.split(''));
     const setB = new Set(textB.split(''));
@@ -895,8 +894,8 @@ export class GradientMemoryService {
   }
 
   /**
-   * 矛盾词库命中检测
-   */
+ * 矛盾词库命中检测
+ */
   private checkOppositeWords(oldContent: string, newContent: string, oppositeMap: Record<string, string[]>): boolean {
     for (const [word, opposites] of Object.entries(oppositeMap)) {
       const oldHasWord = oldContent.includes(word);
@@ -912,17 +911,17 @@ export class GradientMemoryService {
     return false;
   }
 
-    // ========== 目标三内部辅助 ==========
+ // ========== 内部辅助 ==========
   /**
-   * [2026-12-16 AI 新增] 归一化内容，用于一致性比对
-   */
+ * 归一化内容，用于一致性比对
+ */
   private normalizeContent(s: string): string {
     return (s || '').replace(/\s+/g, ' ').trim();
   }
 
   /**
-   * [2026-12-16 AI 新增] 内部审计日志（默认关闭）
-   */
+ * 内部审计日志（默认关闭）
+ */
   private logAudit(action: string, memoryId: string, detail?: unknown): void {
     const cfg = this.store.getConfig().audit_log;
     if (!cfg?.enable) return;
@@ -930,8 +929,8 @@ export class GradientMemoryService {
   }
 
   /**
-   * [2026-12-16 AI 新增] 按 ID 查找所有命中层
-   */
+ * 按 ID 查找所有命中层
+ */
   private findMemoryEntries(memoryId: string): Array<{
     store: GradientLayerStore;
     layerConfig: GradientLayerConfig;
@@ -946,17 +945,17 @@ export class GradientMemoryService {
   }
 
   /**
-   * [2026-12-16 AI 新增] 删除某 ID 在所有层级的条目
-   */
+ * 删除某 ID 在所有层级的条目
+ */
   private removeItemEverywhere(memoryId: string): void {
     this.forEachStore(store => store.removeItem(memoryId));
     this.logAudit('remove', memoryId);
   }
 
     /**
-   * [2026-12-16 AI 新增] 前置乐观写入：无判断，显式低权重
-   * 权重取 weight.optimistic_add_weight，默认 30
-   */
+ * 前置乐观写入：无判断，显式低权重
+ * 权重取 weight.optimistic_add_weight，默认 30
+ */
   addMemoryOptimistic(params: {
     content: string;
     role: 'user' | 'assistant';
@@ -1014,10 +1013,10 @@ export class GradientMemoryService {
   }
 
     /**
-   * [2026-12-16 AI 新增] 原子更新能力
-   * 原地修改（ID不变、层不变）：内容追加 + 权重增量
-   * 硬校验：ID存在 + old_content 归一化一致；失败直接返回，不兜底
-   */
+ * 原子更新能力
+ * 原地修改（ID不变、层不变）：内容追加 + 权重增量
+ * 硬校验：ID存在 + old_content 归一化一致；失败直接返回，不兜底
+ */
   updateMemory(params: {
     memory_id: string;
     old_content?: string | undefined;
@@ -1086,10 +1085,10 @@ export class GradientMemoryService {
   }
 
     /**
-   * [2026-12-16 AI 新增] 业务更新封装（给外部 AI 调用）
-   * 权重增量仅允许配置的档位（默认 +10/-10/0）
-   * 更新失败且带 new_content 时，走兜底低权重新增（权重 fallback_add_weight）
-   */
+ * 业务更新封装（给外部 AI 调用）
+ * 权重增量仅允许配置的档位（默认 +10/-10/0）
+ * 更新失败且带 new_content 时，走兜底低权重新增（权重 fallback_add_weight）
+ */
   adjustMemory(params: {
     memory_id: string;
     old_content?: string | undefined;
@@ -1147,10 +1146,10 @@ export class GradientMemoryService {
   }
 
     /**
-   * [2026-12-16 AI 新增] 合并两条记忆（原子能力）
-   * 规则：优先高层（fidelity_level 小），同层取高权重；ID 跟保留者走
-   * 权重取最高；内容按 create_time 升序用 ; 拼接；标签并集；删除另一条
-   */
+ * 合并两条记忆（原子能力）
+ * 规则：优先高层（fidelity_level 小），同层取高权重；ID 跟保留者走
+ * 权重取最高；内容按 create_time 升序用 ; 拼接；标签并集；删除另一条
+ */
   mergeMemories(idA: string, idB: string): MergeMemoryResult {
     try {
       if (idA === idB) {
@@ -1217,9 +1216,9 @@ export class GradientMemoryService {
   }
 
     /**
-   * [2026-12-16 AI 新增] 记忆加固业务封装
-   * 写新（L1，权重=旧+confirm_boost）→ 合并原子删旧
-   */
+ * 记忆加固业务封装
+ * 写新（L1，权重=旧+confirm_boost）→ 合并原子删旧
+ */
   boostMemory(params: {
     memory_id: string;
     new_content: string;
@@ -1274,8 +1273,8 @@ export class GradientMemoryService {
   }
 
     /**
-   * [2026-12-16 AI 新增] 将检索结果格式化为带时间线的记忆档案
-   */
+ * 将检索结果格式化为带时间线的记忆档案
+ */
   formatMemoriesForPrompt(items: Array<GradientLayerItem & { fidelity_level?: number }>): string {
     if (!items || items.length === 0) return '';
 
@@ -1295,8 +1294,8 @@ export class GradientMemoryService {
   }
 
     /**
-   * [2026-12-16 AI 新增] 全层级删除某条记忆（原子能力）
-   */
+ * 全层级删除某条记忆（原子能力）
+ */
   forgetMemory(memoryId: string): boolean {
     try {
       const entries = this.findMemoryEntries(memoryId);
@@ -1312,13 +1311,13 @@ export class GradientMemoryService {
     }
   }
 
-  // ========== 目标三任务四：异步合并增强（后期增强） ==========
+ // ========== 异步合并增强（后期增强） ==========
 
   /**
-   * [2026-12-16 AI 新增] 手动执行一次合并增强扫描
-   * 扫描最底层低权重记忆，匹配全层级中更高权重的同源记忆，调用 mergeMemories 合并
-   * 持锁期间跳过；不依赖定时器，便于测试与运维手动整理
-   */
+ * 手动执行一次合并增强扫描
+ * 扫描最底层低权重记忆，匹配全层级中更高权重的同源记忆，调用 mergeMemories 合并
+ * 持锁期间跳过；不依赖定时器，便于测试与运维手动整理
+ */
   runMergeEnhanceOnce(): MergeEnhanceResult {
     try {
       const empty: MergeEnhanceResult = {
@@ -1419,9 +1418,9 @@ export class GradientMemoryService {
   }
 
   /**
-   * [2026-12-16 AI 新增] 启动定时合并增强（受 merge_enhance.enable 控制）
-   * @returns true 表示已启动；false 表示配置未启用
-   */
+ * 启动定时合并增强（受 merge_enhance.enable 控制）
+ * @returns true 表示已启动；false 表示配置未启用
+ */
   startMergeEnhance(intervalMs?: number): boolean {
     try {
       const cfg = this.store.getConfig().merge_enhance;
@@ -1451,8 +1450,8 @@ export class GradientMemoryService {
   }
 
   /**
-   * [2026-12-16 AI 新增] 停止定时合并增强
-   */
+ * 停止定时合并增强
+ */
   stopMergeEnhance(): void {
     if (this.mergeEnhanceTimer) {
       clearInterval(this.mergeEnhanceTimer);
@@ -1461,12 +1460,12 @@ export class GradientMemoryService {
     }
   }
 
-  // ========== 迁移逻辑（目标三：迁移锁 + 按层） ==========
+ // ========== 迁移逻辑（迁移锁 + 按层） ==========
 
   /**
-   * [2026-12-16 AI 新增] 内部：迁移指定层到其上层
-   * 顶层（upper_layer===null）超容时执行 evictLowest
-   */
+ * 内部：迁移指定层到其上层
+ * 顶层（upper_layer===null）超容时执行 evictLowest
+ */
   private migrateLayerUpInternal(
     layerId: string,
     options?: { purify?: PurifyHook }
@@ -1479,7 +1478,7 @@ export class GradientMemoryService {
 
     const before = this.getUsage();
 
-    // 顶层：满容淘汰最低权重
+ // 顶层：满容淘汰最低权重
     if (!targetLayerId) {
       const usage = sourceStore.getUsage();
       const overflow = usage.count - sourceConfig.max_count;
@@ -1487,7 +1486,7 @@ export class GradientMemoryService {
       if (overflow > 0) {
         evicted = sourceStore.evictLowest(overflow);
         console.debug(`[GradientMemory] 顶层 ${layerId} 溢出，淘汰 ${evicted} 条最低权重记忆`);
-        // [2026-12-17 AI 新增] 顶层淘汰计数
+ // 顶层淘汰计数
         if (evicted > 0) this.metrics.inc('migrate_evicted_count', evicted);
       }
       return {
@@ -1547,12 +1546,12 @@ export class GradientMemoryService {
     if (migratedIds.length === candidates.length) {
       stoppedReason = 'all_migrated';
     }
-    // [2026-12-17 AI 新增] 迁移条数计数
+ // 迁移条数计数
     if (migratedIds.length > 0) {
       this.metrics.inc('migrate_migrated_count', migratedIds.length);
     }
 
-    // [2026-12-16 AI 修复] 目标层为最高层时，超容自动淘汰（旧 migrateUp 有此逻辑，重构时漏了）
+ // 目标层为最高层时，超容自动淘汰（旧 migrateUp 有此逻辑，重构时漏了）
     if (targetConfig.upper_layer === null) {
       const targetUsage = targetStore.getUsage();
       if (targetUsage.count > targetConfig.max_count) {
@@ -1578,8 +1577,8 @@ export class GradientMemoryService {
   }
 
   /**
-   * [2026-12-16 AI 新增] 异步触发迁移（全局锁、按层顺序、等锁跳过）
-   */
+ * 异步触发迁移（全局锁、按层顺序、等锁跳过）
+ */
     triggerMigrationAsync(): boolean {
     try {
       if (this.migrationLocked) {
@@ -1593,7 +1592,7 @@ export class GradientMemoryService {
       void (async () => {
         await Promise.resolve();
         try {
-          // ===== 多轮级联迁移逻辑（必须保留，不要用注释占位） =====
+ // ===== 多轮级联迁移逻辑（必须保留，不要用注释占位） =====
           const config = this.store.getConfig();
           const orderedLayers: GradientLayerConfig[] = [];
           let cursor = config.layers.find(l => l.lower_layer === null);
@@ -1627,7 +1626,7 @@ export class GradientMemoryService {
 
             if (!migratedAny) break;
           }
-          // ===== 多轮级联迁移逻辑结束 =====
+ // ===== 多轮级联迁移逻辑结束 =====
         } catch (err) {
           console.error('[GradientMemory] 异步迁移异常：', err);
         } finally {
@@ -1646,8 +1645,8 @@ export class GradientMemoryService {
   }
 
   /**
-   * [修改] 同步 migrateUp 保留兼容，底层迁移并尊重全局锁
-   */
+ * [修改] 同步 migrateUp 保留兼容，底层迁移并尊重全局锁
+ */
   migrateUp(options?: { purify?: PurifyHook }): MigrationResult {
     try {
       const start = performance.now();
@@ -1669,7 +1668,7 @@ export class GradientMemoryService {
     }
   }
 
-  // [2026-12-17 AI 新增] 原 migrateUp 方法体迁入，逻辑不变
+ // 原 migrateUp 方法体迁入，逻辑不变
   private _migrateUpInternal(options?: { purify?: PurifyHook }): MigrationResult {
     const bottomConfig = this.store.getConfig().layers.find(l => l.lower_layer === null);
     if (!bottomConfig) throw new Error('[配置错误] 未找到最底层配置');

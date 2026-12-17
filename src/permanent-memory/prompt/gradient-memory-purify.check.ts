@@ -1,6 +1,6 @@
-// [2026-12-05 AI 新增] Day3 任务三：提纯结果规则校验
+// 提纯结果规则校验
 // 三条硬指标：压缩比 30%~50%、关键事实零丢失、无原文之外的新增内容
-// [2026-12-05 AI 修改] Day3 任务三：校验阈值与配置文件对齐，默认值取自L1→L2档，避免两边硬编码不一致
+// 校验阈值与配置文件对齐，默认值取自L1→L2档，避免两边硬编码不一致
 // 三条硬指标：压缩比、关键事实零丢失、无原文之外的新增内容，全部支持按配置档位切换判定标准
 import { PURIFY_RULES } from './gradient-memory-purify.prompt.js';
 
@@ -89,7 +89,7 @@ export function checkPurified(
   purified: string,
   options?: { min_ratio?: number; max_ratio?: number; min_clause_coverage?: number }
 ): PurifyCheckResult {
-  // 默认值取自 L1→L2 档配置，保证与 Prompt 规则一致
+ // 默认值取自 L1→L2 档配置，保证与 Prompt 规则一致
   const minRatio = options?.min_ratio ?? PURIFY_RULES.l1_to_l2.min_ratio;
   const maxRatio = options?.max_ratio ?? PURIFY_RULES.l1_to_l2.max_ratio;
   const minClauseCoverage = options?.min_clause_coverage ?? PURIFY_RULES.l1_to_l2.min_clause_coverage;
@@ -128,7 +128,7 @@ export function checkPurified(
 }
 
 /**
- * [2026-12-05 AI 修改] 按档位配置校验：压缩比上下限直接取自配置，避免 Prompt 与校验两头硬编码
+ * 按档位配置校验：压缩比上下限直接取自配置，避免 Prompt 与校验两头硬编码
  */
 export function checkPurifiedByRules(
   original: string,

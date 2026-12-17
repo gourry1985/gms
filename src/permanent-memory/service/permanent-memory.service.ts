@@ -13,9 +13,9 @@ export class PermanentMemoryService {
   }
 
   /**
-   * 关键词检索核心实体（纯代码实现，无AI调用）
-   * 匹配范围：实体名称 + 实体内容，包含关键词即命中
-   */
+ * 关键词检索核心实体（纯代码实现，无AI调用）
+ * 匹配范围：实体名称 + 实体内容，包含关键词即命中
+ */
   searchEntities(keyword: string): Readonly<CoreEntity[]> {
     if (!keyword.trim()) return [];
 
@@ -34,19 +34,19 @@ export class PermanentMemoryService {
   }
 
   /**
-   * 新增核心实体
-   * 严格校验：必须带有用户确认标记，否则拒绝入库
-   */
+ * 新增核心实体
+ * 严格校验：必须带有用户确认标记，否则拒绝入库
+ */
   addEntity(entity: CoreEntity): void {
     const config = this.store.getModuleConfig();
 
-    // 强制校验：严格模式下无确认标记直接拒绝
+ // 强制校验：严格模式下无确认标记直接拒绝
     if (config.strict_confirm_mode && !entity.source_confirm_flag) {
       console.error('[PermanentMemory] 实体缺少用户确认标记，禁止写入永久记忆');
       throw new Error('核心实体入库失败：未经用户显式确认的内容不得写入永久记忆');
     }
 
-    // 必填字段校验
+ // 必填字段校验
     const requiredFields: Array<keyof CoreEntity> = [
       'entity_id', 'entity_type', 'entity_name', 'content',
       'source_confirm_flag', 'confirm_context', 'create_time', 'update_time'
@@ -63,8 +63,8 @@ export class PermanentMemoryService {
   }
 
   /**
-   * 修改核心实体内容，自动留存历史版本
-   */
+ * 修改核心实体内容，自动留存历史版本
+ */
   updateEntity(entityId: string, newContent: string, modifySource: 'manual' | 'dialog_confirm'): void {
     const list = [...this.store.getEntityList()];
     const index = list.findIndex(e => e.entity_id === entityId);
@@ -76,7 +76,7 @@ export class PermanentMemoryService {
     const target = { ...list[index] } as CoreEntity;
     const config = this.store.getModuleConfig();
 
-    // 历史留痕
+ // 历史留痕
     if (config.enable_history) {
       const history = target.history || [];
       target.history = [
@@ -98,8 +98,8 @@ export class PermanentMemoryService {
   }
 
   /**
-   * 删除核心实体
-   */
+ * 删除核心实体
+ */
   deleteEntity(entityId: string): void {
     const list = this.store.getEntityList().filter(e => e.entity_id !== entityId);
     this.store.setEntityList(list);
@@ -122,10 +122,10 @@ export class PermanentMemoryService {
       matched_entities: entities,
     };
   }
-  // [2026-12-10 AI 新增] Day11 监控服务调用：对外暴露全部实体列表读取
+ // 监控服务调用：对外暴露全部实体列表读取
   /**
-   * 获取全部永久记忆实体列表
-   */
+ * 获取全部永久记忆实体列表
+ */
   getAllEntities() {
     return this.store.getAllEntities();
   }

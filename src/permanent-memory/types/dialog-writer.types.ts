@@ -1,4 +1,4 @@
-// [2026-12-10 AI 新增] Day9 对话式自动写入类型定义
+// 对话式自动写入类型定义
 export interface DialogTurn {
   /** 对话内容 */
   content: string;

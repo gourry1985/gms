@@ -1,4 +1,4 @@
-// [2026-12-10 AI 新增] Day10 对话自动检索专项测试
+// 对话自动检索专项测试
 // 验证触发规则、结果格式化、空结果兜底三项核心能力
 import assert from 'node:assert/strict';
 import { PermanentMemoryStore } from '../store/permanent-memory.store.js';
@@ -20,7 +20,7 @@ function buildTestEnv() {
   const confidenceAdapter = new ConfidenceAdapterService(gradientService);
   const retriever = new DialogRetrieverService(gradientService, scheduler, confidenceAdapter);
 
-  // 预置一条测试记忆
+ // 预置一条测试记忆
   gradientService.addMemory({
     content: '项目A下周三交付',
     role: 'user',

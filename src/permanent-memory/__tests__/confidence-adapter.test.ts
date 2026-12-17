@@ -1,4 +1,4 @@
-// [2026-12-08 AI 新增] Day6 置信度适配层专项测试
+// 置信度适配层专项测试
 // 验证分级适配、空结果话术、合规校验三项核心能力
 import assert from 'node:assert/strict';
 import { GradientMemoryStore } from '../store/gradient-memory.store.js';
@@ -40,7 +40,7 @@ function testHighConfidenceAdapt() {
 
   assert.equal(result.total, 1);
   assert.equal(result.items[0]!.confidence_level, 'high');
-  // 高置信不加前缀，内容和原文一致
+ // 高置信不加前缀，内容和原文一致
   assert.equal(result.items[0]!.content_with_confidence, '张三是产品经理');
 
   console.log('✅ 置信度测试1通过：高置信记忆无额外前缀，原文输出');
@@ -58,7 +58,7 @@ function testMediumConfidenceAdapt() {
   });
 
   assert.equal(result.items[0]!.confidence_level, 'medium');
-  // 中置信必须带限定前缀
+ // 中置信必须带限定前缀
   assert.ok(result.items[0]!.content_with_confidence.startsWith('我记得，'));
   assert.ok(result.items[0]!.content_with_confidence.includes('上周聊过项目排期'));
 
@@ -93,7 +93,7 @@ function testNoResultAdapt() {
   });
 
   assert.equal(result.total, 0);
-  // 匹配实际话术：包含「记不太清」或「没什么印象」均视为合规
+ // 匹配实际话术：包含「记不太清」或「没什么印象」均视为合规
   assert.ok(
     result.no_result_reply.includes('记不太清') || result.no_result_reply.includes('印象'),
     '无结果场景应返回承认记不清的标准话术'
@@ -123,13 +123,13 @@ function testValidatePass() {
 function testValidateFail() {
   const { adapter } = buildTestEnv();
 
-  // 中置信不带任何限定前缀，应判定违规
+ // 中置信不带任何限定前缀，应判定违规
   const invalidMedium = '这件事上周已经定好了';
   const res1 = adapter.validate(invalidMedium, 'medium');
   assert.equal(res1.valid, false);
   assert.equal(res1.reason, '中置信输出缺少限定词前缀');
 
-  // 无结果场景不承认记不清，应判定违规
+ // 无结果场景不承认记不清，应判定违规
   const invalidNone = '这件事是这样的';
   const res2 = adapter.validate(invalidNone, 'none');
   assert.equal(res2.valid, false);

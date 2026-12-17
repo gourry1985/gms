@@ -1,6 +1,6 @@
-// [2026-12-08 AI 新增] Day5 任务一：统一检索调度层专项测试 (1~5)
-// [2026-12-08 AI 新增] Day5 任务二： 跨域冲突过滤专项测试 (6~7)
-// [2026-12-08 AI 新增] Day5 任务三： 结构一致性专项测试 (8)
+// 统一检索调度层专项测试 (1~5)
+// 跨域冲突过滤专项测试 (6~7)
+// 结构一致性专项测试 (8)
 // 验证统一入口、优先级排序、同源去重、数量上限四项核心能力
 import assert from 'node:assert/strict';
 import { PermanentMemoryStore } from '../store/permanent-memory.store.js';
@@ -91,7 +91,7 @@ function testOnlyGradientHit() {
   const gradientService = new GradientMemoryService(gradientStore);
   const scheduler = new MemorySchedulerService(permanentService, gradientService);
 
-  // 写入 L1
+ // 写入 L1
   gradientService.addMemory({
     content: '上周聊过项目进度',
     role: 'user',
@@ -99,8 +99,8 @@ function testOnlyGradientHit() {
     weight: 50,
   });
 
-  // 手动写入一条同源的 L2，模拟已迁移的记忆
-  // 新的同源去重基于「实体集合 + 内容前 50 字」指纹，所以这里保持内容与实体一致
+ // 手动写入一条同源的 L2，模拟已迁移的记忆
+ // 新的同源去重基于「实体集合 + 内容前 50 字」指纹，所以这里保持内容与实体一致
   gradientStore.getLayerStore('l2')!.addItem({
     memory_id: 'l2_test',
     content: '上周聊过项目进度',
@@ -113,7 +113,7 @@ function testOnlyGradientHit() {
   });
 
   const result = scheduler.search('项目');
-  // 同源去重后只返回 1 条，且是 L1 版本
+ // 同源去重后只返回 1 条，且是 L1 版本
   assert.equal(result.total, 1);
   assert.equal(result.items[0]!.source, 'l1');
   assert.equal(result.items[0]!.fidelity_level, 'medium_high');
@@ -130,7 +130,7 @@ function testPermanentPriority() {
   const scheduler = new MemorySchedulerService(permanentService, gradientService);
 
   permanentService.addEntity(buildTestEntity('e_lisi', '李四', '李四是开发工程师'));
-  // 梯度记忆内容含「李四」可被检索命中，但实体标签为「工作」，和永久实体不重名，不触发冲突过滤
+ // 梯度记忆内容含「李四」可被检索命中，但实体标签为「工作」，和永久实体不重名，不触发冲突过滤
   gradientService.addMemory({
     content: '李四昨天说项目要延期',
     role: 'user',
@@ -170,7 +170,7 @@ function testTopNLimit() {
   console.log('✅ 调度测试5通过：召回数量遵守top_n上限');
 }
 
-// [2026-12-08 AI 新增] Day5 任务二：跨域冲突过滤专项测试
+// 跨域冲突过滤专项测试
 // 测试6：梯度记忆与永久实体冲突时，自动过滤冲突的梯度条目
 function testConflictFilter() {
   const permanentStore = new PermanentMemoryStore();
@@ -181,7 +181,7 @@ function testConflictFilter() {
 
   permanentService.addEntity(buildTestEntity('e_wangwu', '王五', '王五是测试工程师'));
 
-  // 梯度记忆1：实体标签=王五，和永久实体重名，会触发冲突过滤
+ // 梯度记忆1：实体标签=王五，和永久实体重名，会触发冲突过滤
   gradientService.addMemory({
     content: '王五说下周提交测试报告',
     role: 'user',
@@ -189,7 +189,7 @@ function testConflictFilter() {
     weight: 60,
   });
 
-  // 梯度记忆2：实体标签=工作，和永久实体不重名，不会被过滤
+ // 梯度记忆2：实体标签=工作，和永久实体不重名，不会被过滤
   gradientService.addMemory({
     content: '王五负责项目测试工作',
     role: 'user',
@@ -233,7 +233,7 @@ function testNoConflictNormal() {
   console.log('✅ 调度测试7通过：无冲突场景下梯度记忆正常返回');
 }
 
-// [2026-12-08 AI 新增] Day5 任务三：结构一致性专项测试
+// 结构一致性专项测试
 // 测试8：所有来源返回的条目格式统一，字段完整
 function testUnifiedFormatConsistency() {
   const permanentStore = new PermanentMemoryStore();
@@ -242,10 +242,10 @@ function testUnifiedFormatConsistency() {
   const gradientService = new GradientMemoryService(gradientStore);
   const scheduler = new MemorySchedulerService(permanentService, gradientService);
 
-  // 构造永久记忆 1 条
+ // 构造永久记忆 1 条
   permanentService.addEntity(buildTestEntity('e_test', '测试实体', '测试实体内容'));
 
-  // L1 独立记忆 1 条
+ // L1 独立记忆 1 条
   gradientService.addMemory({
     content: 'L1测试记忆',
     role: 'user',
@@ -253,7 +253,7 @@ function testUnifiedFormatConsistency() {
     weight: 50,
   });
 
-  // L2 独立记忆 1 条（内容指纹与 L1 不同，不触发同源去重）
+ // L2 独立记忆 1 条（内容指纹与 L1 不同，不触发同源去重）
   gradientStore.getLayerStore('l2')!.addItem({
     memory_id: 'l2_format_test',
     content: 'L2测试记忆',

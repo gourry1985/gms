@@ -1,4 +1,4 @@
-// [2026-12-10 AI 新增] Day10 对话场景自动检索服务
+// 对话场景自动检索服务
 // 独立入口模块，负责触发判定、检索调用、置信适配、格式化注入全流程
 import type { MemoryContextResult } from '../types/dialog-retriever.types.js';
 import type { MemorySchedulerService } from './memory-scheduler.service.js';
@@ -21,14 +21,14 @@ export class DialogRetrieverService {
   }
 
   /**
-   * 判断用户输入是否需要触发记忆检索
-   */
+ * 判断用户输入是否需要触发记忆检索
+ */
   private shouldTrigger(input: string): boolean {
     const config = this.gradientService.getConfig().dialog_retriever;
     const text = input.trim();
     if (text.length < 2) return false;
 
-    // 先过反向排除：命中排除词直接不检索
+ // 先过反向排除：命中排除词直接不检索
     const allExclude = [
       ...config.exclude_keywords.statement,
       ...config.exclude_keywords.greeting,
@@ -38,7 +38,7 @@ export class DialogRetrieverService {
       return false;
     }
 
-    // 再过正向触发：命中任意触发词则检索
+ // 再过正向触发：命中任意触发词则检索
     const allTrigger = [
       ...config.trigger_keywords.question,
       ...config.trigger_keywords.recall,
@@ -48,8 +48,8 @@ export class DialogRetrieverService {
   }
 
   /**
-   * 将适配后的记忆格式化为可注入的文本
-   */
+ * 将适配后的记忆格式化为可注入的文本
+ */
   private formatContext(adaptedResult: any): string {
     if (adaptedResult.total === 0) {
       return `【记忆参考】
@@ -76,14 +76,14 @@ ${adaptedResult.usage_guideline}`;
   }
 
    /**
-   * 对话检索统一入口：输入用户文本，返回可直接使用的记忆上下文
-   * [2026-12-10 AI 新增] Day11 任务一：补全异常兜底，异常场景返回空上下文，不阻断主流程
-   */
+ * 对话检索统一入口：输入用户文本，返回可直接使用的记忆上下文
+ * 补全异常兜底，异常场景返回空上下文，不阻断主流程
+ */
   getContext(input: string): MemoryContextResult {
     try {
       const config = this.gradientService.getConfig().dialog_retriever;
 
-      // 1. 触发判定
+ // 1. 触发判定
       if (!this.shouldTrigger(input)) {
         return {
           triggered: false,
@@ -93,11 +93,11 @@ ${adaptedResult.usage_guideline}`;
         };
       }
 
-      // 2. 执行统一检索 + 置信度适配
+ // 2. 执行统一检索 + 置信度适配
       const searchResult = this.scheduler.search(input, config.default_recall_count);
       const adaptedResult = this.confidenceAdapter.adaptResult(searchResult);
 
-      // 3. 格式化输出
+ // 3. 格式化输出
       const formattedText = this.formatContext(adaptedResult);
 
       return {

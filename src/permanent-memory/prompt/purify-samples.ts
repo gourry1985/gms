@@ -1,5 +1,5 @@
-// [2026-12-05 AI 新增] Day3 任务三：提纯样例（按 Prompt 刚性规则人工执行，模型接入后可替换为实测）
-// [2026-12-05 AI 修改] 增加 stage 字段，L1→L2 与 L2→L3 各自成档，共用同一套模板与校验
+// 提纯样例（按 Prompt 刚性规则人工执行，模型接入后可替换为实测）
+// 增加 stage 字段，L1→L2 与 L2→L3 各自成档，共用同一套模板与校验
 // 提纯只做删减，摘要沿用原文用词，不引入原文之外的新说法
 import type { MemoryRole } from '../types/gradient-memory.types.js';
 import type { PurifyStage } from './gradient-memory-purify.prompt.js';

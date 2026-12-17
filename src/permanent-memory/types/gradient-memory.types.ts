@@ -145,27 +145,27 @@ export interface GradientMemoryConfig {
   audit_log: AuditLogConfig;
   /** 技能记忆域路由配置（可选；缺省时用默认关键词） */
   skill_domain?: SkillDomainConfig;
-  // [2026-12-16 AI 新增] 异步合并增强配置（可选，兼容旧配置）
+ // 异步合并增强配置（可选，兼容旧配置）
   merge_enhance?: MergeEnhanceConfig;
 }
 
 /**
  * 权重计算配置
- * [2026-12-16 AI 新增] 目标三：权重三档与迁移锁相关配置
+ * 权重三档与迁移锁相关配置
  */
 export interface WeightConfig {
   base_score: number;
   active_mention_bonus: number;
   emotion_score_map: Record<string, number>;
   confirm_boost: number;
-  // [新增] 权重三档与更新增量
+ // [新增] 权重三档与更新增量
   optimistic_add_weight: number;
   fallback_add_weight: number;
   update_boost: number;
   adjust_weight_options: number[];
 }
 
-// [2026-12-15 AI 新增] 冲突与去重配置
+// 冲突与去重配置
 export interface ConflictDetectionConfig {
   /** 是否启用冲突与去重检测 */
   enable: boolean;
@@ -185,7 +185,7 @@ export interface AuditLogConfig {
   enable: boolean;
 }
 
-// [2026-12-16 AI 新增] 更新/加固/合并结果类型
+// 更新/加固/合并结果类型
 export interface UpdateMemoryResult {
   status: 'success' | 'failed';
   reason?: 'id_not_found' | 'content_mismatch' | 'empty_update' | 'invalid_delta' | 'internal_error' | undefined;
@@ -219,16 +219,16 @@ export interface MergeMemoryResult {
   reason?: string | undefined;
 }
 
-// [2026-12-16 AI 新增] 目标四：记忆域类型
+// 记忆域类型
 export type MemoryDomain = 'general' | 'skill';
 
-// [2026-12-16 AI 新增] 技能域路由配置
+// 技能域路由配置
 export interface SkillDomainConfig {
   /** 域路由关键词：命中即判定为 skill 域（规则兜底，AI 显式传 domain 时以 AI 为准） */
   route_keywords: string[];
 }
 
-// [2026-12-16 AI 新增] 目标三任务四：异步合并增强配置
+// 异步合并增强配置
 export interface MergeEnhanceConfig {
   /** 总开关（控制定时器是否启动；手动 runMergeEnhanceOnce 不受此开关限制） */
   enable: boolean;
@@ -244,7 +244,7 @@ export interface MergeEnhanceConfig {
   candidate_top_n: number;
 }
 
-// [2026-12-16 AI 新增] 目标三任务四：异步合并增强结果
+// 异步合并增强结果
 export interface MergeEnhanceResult {
   scanned: number;
   merged: number;

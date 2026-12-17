@@ -1,5 +1,5 @@
 // src/permanent-memory/extensions/topic-context.ext.ts
-// 阶段一：仅占位，不实现具体逻辑
+// 仅占位，不实现具体逻辑
 
 import type { TopicContext } from './types/topic-context.types.ts';
 
