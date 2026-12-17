@@ -1,0 +1,254 @@
+import type { GradientLayerConfig, GradientLayerItem, PurifyRulesConfig } from './gradient-layer.types.js';
+
+export type MemoryRole = 'user' | 'assistant' | 'mixed';
+
+/**
+ * 检索结果
+ * 动态适配所有配置层级，不绑定具体层级数量与名称
+ */
+export interface SearchResult {
+  total: number;
+  items: (GradientLayerItem & { fidelity_level: number; layer_id: string })[];
+  /** 按层级ID统计的召回数量 */
+  layer_counts: Record<string, number>;
+}
+
+/**
+ * 全量容量快照
+ * 动态适配所有配置层级，自动统计每层状态
+ */
+export interface UsageSnapshot {
+  /** 各层级独立状态 */
+  layers: Record<string, {
+    count: number;
+    capacity: number;
+    usage_ratio: number;
+    should_trigger_migration: boolean;
+  }>;
+  /** 全局总计 */
+  total_count: number;
+  total_capacity: number;
+  /** 是否触发淘汰（保留全局开关判断） */
+  should_trigger_purge: boolean;
+}
+
+/**
+ * 提纯钩子函数
+ * 返回 null 表示提纯失败，按原文降级迁移
+ */
+export type PurifyHook = (
+  item: GradientLayerItem,
+  rules?: PurifyRulesConfig
+) => {
+  content: string;
+  category_tags?: string[];
+  weight?: number;
+} | null;
+
+/**
+ * 迁移执行结果
+ */
+export interface MigrationResult {
+  migrated: number;
+  migrated_ids: string[];
+  source_layer: string;
+  target_layer: string;
+  before: UsageSnapshot;
+  after: UsageSnapshot;
+  stopped_reason: 'not_triggered' | 'reach_stop_threshold' | 'target_full' | 'all_migrated';
+}
+
+/**
+ * 梯度记忆全局配置
+ * 仅保留跨层级通用规则，层级专属配置全部下沉到 layers 数组
+ */
+export interface GradientMemoryConfig {
+  /** 单次召回最大条目数 */
+  recall_top_n: number;
+  /** 最终召回最低相关度总分阈值 */
+  min_relevance_score: number;
+  /** 是否启用无效内容自动过滤 */
+  enable_filter: boolean;
+  /** 是否启用满容自动淘汰 */
+  enable_purge: boolean;
+  /** 初始权重计算公式参数（全局生效） */
+  weight: WeightConfig;
+  /** 梯度层级配置数组，新增层级仅需补充本数组 */
+  layers: GradientLayerConfig[];
+  scheduler: {
+    /** 是否开启永久-梯度记忆冲突过滤 */
+    enable_conflict_filter: boolean;
+    /** 统一检索默认召回数量 */
+    default_recall_top_n: number;
+    /** 梯度记忆最低召回权重，低于此阈值的记忆不进入结果（支撑遗忘逻辑） */
+    min_recall_weight: number;
+  };
+  confidence: {
+    /** 中置信限定词前缀列表 */
+    medium_prefixes: string[];
+    /** 无匹配结果默认兜底话术 */
+    no_result_reply: string;
+    /** 大模型侧记忆使用规则 */
+    usage_guideline: string;
+  };
+  correction: {
+    /** 三类意图识别关键词 */
+    intent_keywords: {
+      correct: string[];
+      boost: string[];
+      forget: string[];
+    };
+    /** 操作结果回复话术模板 */
+    reply_templates: {
+      correct: string;
+      boost: string;
+      forget: string;
+      fail: string;
+    };
+  };
+  dialog_writer: {
+    /** 正向触发关键词：命中则判定为可写入 */
+    trigger_keywords: {
+      fact: string[];
+      event: string[];
+      confirm: string[];
+    };
+    /** 反向排除关键词：命中则不写入 */
+    exclude_keywords: {
+      greeting: string[];
+      emotion: string[];
+      trivial: string[];
+    };
+    /** 重复内容去重时间窗口，单位毫秒 */
+    duplicate_window_ms: number;
+  };
+  dialog_retriever: {
+    /** 正向触发关键词：命中则触发检索 */
+    trigger_keywords: {
+      question: string[];
+      recall: string[];
+      confirm: string[];
+    };
+    /** 反向排除关键词：命中则不触发检索 */
+    exclude_keywords: {
+      statement: string[];
+      greeting: string[];
+      command: string[];
+    };
+    /** 触发检索时默认召回条数 */
+    default_recall_count: number;
+  };
+  /** 单条记忆最大字符长度，超长自动截断 */
+  max_content_length: number;
+  conflict_detection: ConflictDetectionConfig;
+  migration: MigrationConfig;
+  audit_log: AuditLogConfig;
+  /** 技能记忆域路由配置（可选；缺省时用默认关键词） */
+  skill_domain?: SkillDomainConfig;
+  // [2026-12-16 AI 新增] 异步合并增强配置（可选，兼容旧配置）
+  merge_enhance?: MergeEnhanceConfig;
+}
+
+/**
+ * 权重计算配置
+ * [2026-12-16 AI 新增] 目标三：权重三档与迁移锁相关配置
+ */
+export interface WeightConfig {
+  base_score: number;
+  active_mention_bonus: number;
+  emotion_score_map: Record<string, number>;
+  confirm_boost: number;
+  // [新增] 权重三档与更新增量
+  optimistic_add_weight: number;
+  fallback_add_weight: number;
+  update_boost: number;
+  adjust_weight_options: number[];
+}
+
+// [2026-12-15 AI 新增] 冲突与去重配置
+export interface ConflictDetectionConfig {
+  /** 是否启用冲突与去重检测 */
+  enable: boolean;
+  /** 判定为重复的相似度阈值 (0-1) */
+  similarity_threshold: number;
+  /** 矛盾词典（新老记忆命中相反词视为冲突） */
+  opposite_words_map: Record<string, string[]>;
+}
+
+export interface MigrationConfig {
+  /** 写入后是否自动异步触发迁移，默认 false 保持旧测试稳定 */
+  enable_auto_trigger: boolean;
+}
+
+export interface AuditLogConfig {
+  /** 内部操作流水日志开关，默认 false */
+  enable: boolean;
+}
+
+// [2026-12-16 AI 新增] 更新/加固/合并结果类型
+export interface UpdateMemoryResult {
+  status: 'success' | 'failed';
+  reason?: 'id_not_found' | 'content_mismatch' | 'empty_update' | 'invalid_delta' | 'internal_error' | undefined;
+  memory_id?: string;
+  layer_id?: string;
+  content?: string;
+  weight?: number;
+}
+
+export interface AdjustMemoryResult {
+  status: 'success' | 'failed_fallback_added' | 'failed';
+  memory_id?: string;
+  new_memory_id?: string;
+  reason?: string | undefined;
+}
+
+export interface BoostMemoryResult {
+  status: 'success' | 'failed';
+  new_memory_id?: string | undefined;
+  old_memory_id?: string | undefined;
+  reason?: string | undefined;
+}
+
+export interface MergeMemoryResult {
+  status: 'success' | 'failed';
+  kept_id?: string;
+  removed_id?: string;
+  layer_id?: string;
+  weight?: number;
+  content?: string;
+  reason?: string | undefined;
+}
+
+// [2026-12-16 AI 新增] 目标四：记忆域类型
+export type MemoryDomain = 'general' | 'skill';
+
+// [2026-12-16 AI 新增] 技能域路由配置
+export interface SkillDomainConfig {
+  /** 域路由关键词：命中即判定为 skill 域（规则兜底，AI 显式传 domain 时以 AI 为准） */
+  route_keywords: string[];
+}
+
+// [2026-12-16 AI 新增] 目标三任务四：异步合并增强配置
+export interface MergeEnhanceConfig {
+  /** 总开关（控制定时器是否启动；手动 runMergeEnhanceOnce 不受此开关限制） */
+  enable: boolean;
+  /** 定时扫描间隔，毫秒 */
+  scan_interval_ms: number;
+  /** 扫描对象权重上限（低于等于该值的底层记忆会被扫描） */
+  low_weight_threshold: number;
+  /** 内容相似度匹配阈值（0-1） */
+  similarity_threshold: number;
+  /** 单轮最多处理条数 */
+  max_batch: number;
+  /** 每条扫描对象的候选召回数量（预留） */
+  candidate_top_n: number;
+}
+
+// [2026-12-16 AI 新增] 目标三任务四：异步合并增强结果
+export interface MergeEnhanceResult {
+  scanned: number;
+  merged: number;
+  skipped: number;
+  failed: number;
+  merged_pairs: Array<{ kept_id: string; removed_id: string; layer_id: string }>;
+}

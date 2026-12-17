@@ -1,0 +1,20 @@
+// [2026-12-10 AI 新增] Day9 对话式自动写入类型定义
+export interface DialogTurn {
+  /** 对话内容 */
+  content: string;
+  /** 发言角色：user用户 / assistant助手 */
+  role: 'user' | 'assistant';
+  /** 对话时间戳，默认当前时间 */
+  timestamp?: number;
+  /** 可选实体标签，传入则直接附带，不传则默认空 */
+  entity_tags?: string[];
+}
+
+export interface WriteResult {
+  /** 是否成功写入 */
+  success: boolean;
+  /** 写入成功时返回记忆ID */
+  memory_id?: string;
+  /** 未写入时返回原因 */
+  reason?: 'filtered' | 'duplicate' | 'error';
+}

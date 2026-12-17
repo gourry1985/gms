@@ -1,0 +1,71 @@
+{
+  "description": "Gradient Memory System (GMS): a config-driven, stateless memory recorder plugin for DSH, with tiered storage, purification, migration and multi-dimension retrieval.",
+  "keywords": [
+    "dsh",
+  "deepseek",
+  "plugin",
+  "memory",
+  "gradient-memory",
+  "agent-memory",
+  "permanent-memory",
+  "typescript",
+  "esm"
+  ],
+  "author": "Gourry",
+  "repository": {
+  "type": "git",
+  "url": "https://github.com/sanyf1985/gms.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sanyf1985/gms/issues"
+  },
+  "homepage": "https://github.com/sanyf1985/gms#readme",
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "~4.0.5",
+    "@deepseek-ai/dsh-brand": "^0.1.7-rc.2",
+    "@deepseek-ai/dsh-llm": "^0.1.7-rc.2",
+    "@deepseek-ai/dsh-tools": "^0.1.7-rc.2",
+    "@types/node": "^26.6.11",
+    "typescript": "^5.7.0",
+    "tsx": "^4.19.0"
+  },
+  "name": "@gourry1985/gms",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    }
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('lib', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test src/**/__tests__/*.test.ts",
+    "prepublishOnly": "npm run build"
+  },
+  "license": "MIT",
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  },
+  "files": [
+  "lib",
+  "cordis.patch.yml",
+  "README.md",
+  "LICENSE",
+  "CHANGELOG.md"
+  ]
+}
