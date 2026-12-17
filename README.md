@@ -1,4 +1,5 @@
 # GMS — Gradient Memory System
+**早期预览版（0.1.x）**：核心功能可用，目录结构与 API 仍可能调整。
 
 类人梯度记忆系统：配置驱动的多层级记忆存储、压缩、迁移与检索。
 
@@ -42,7 +43,7 @@ GMS 不会替调用方回答"哪条记忆是对的"。冲突如何裁决、如�
 ## 安装
 
 ```bash
-npm install @sanyf1985/gms
+npm install @gourry1985/gms
 ```
 
 首次发布前可用本地构建：`npm run build` 后通过相对路径引入 `lib/index.js`。
@@ -53,7 +54,7 @@ npm install @sanyf1985/gms
 import {
   GradientMemoryStore,
   GradientMemoryService,
-} from '@sanyf1985/gms';
+} from '@gourry1985/gms';
 
 // 1. 创建存储与服务（默认配置：L1 活跃层 + L2 长期层）
 const store = new GradientMemoryStore();
@@ -143,7 +144,7 @@ service.migrateUp({
 
 ## 顶层导出
 
-`@sanyf1985/gms` 当前导出：
+`@gourry1985/gms` 当前导出：
 
 - `GradientMemoryStore` / `GradientMemoryService`
 - `PermanentMemoryStore` / `PermanentMemoryService`

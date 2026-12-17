@@ -14,12 +14,12 @@
   "author": "Gourry",
   "repository": {
   "type": "git",
-  "url": "https://github.com/sanyf1985/gms.git"
+  "url": "https://github.com/gourry1985/gms.git"
   },
   "bugs": {
-    "url": "https://github.com/sanyf1985/gms/issues"
+    "url": "https://github.com/gourry1985/gms/issues"
   },
-  "homepage": "https://github.com/sanyf1985/gms#readme",
+  "homepage": "https://github.com/gourry1985/gms#readme",
   "engines": {
     "node": ">=22.6.0"
   },
