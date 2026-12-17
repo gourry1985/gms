@@ -65,11 +65,14 @@ export class SemanticExtractor {
   }
 
   /**
- * 全量提炼：一次输入，分别完成标签提取+查询扩展，返回完整结果
- * 内部两次独立调用模型，各自使用专属提示词，保证单一目标效果
- */
-  async extractFull(text: string, initTags?: Partial<ExtractTagsResult>): Promise<FullExtractResult> {
- // 并行执行两次独立提炼，互不阻塞
+   * 全量提炼：一次输入，分别完成标签提取+查询扩展，返回完整结果
+   * 内部两次独立调用模型，各自使用专属提示词，保证单一目标效果
+   */
+  async extractFull(
+    text: string,
+    initTags?: Partial<ExtractTagsResult>
+  ): Promise<FullExtractResult> {
+    // 并行执行两次独立提炼，互不阻塞
     const [tagsResult, queryResult] = await Promise.all([
       this.extractTags(text, initTags),
       this.expandQuery(text),
@@ -82,41 +85,45 @@ export class SemanticExtractor {
   }
 
   /**
- * 写入侧：从文本中提取结构化标签（独立调用，单一目标：精准）
- * @param text 原始文本
- * @param initTags 调用方已传入的初始标签，合并时优先保留
- */
-  async extractTags(text: string, initTags?: Partial<ExtractTagsResult>): Promise<ExtractTagsResult> {
- // 超长文本直接跳过，返回初始标签
+   * 写入侧：从文本中提取结构化标签（独立调用，单一目标：精准）
+   * @param text 原始文本
+   * @param initTags 调用方已传入的初始标签，合并时优先保留
+   */
+  async extractTags(
+    text: string,
+    initTags?: Partial<ExtractTagsResult>
+  ): Promise<ExtractTagsResult> {
+    // 超长文本直接跳过，返回初始标签
     if (text.length > this.config.max_chars) {
-      console.debug(`[SemanticExtractor] 文本超长(${text.length}/${this.config.max_chars})，跳过标签提取`);
+      console.debug(
+        `[SemanticExtractor] 文本超长(${text.length}/${this.config.max_chars})，跳过标签提取`
+      );
       return this._mergeTags(initTags, { entity_tags: [], category_tags: [], emotion_tags: [] });
     }
 
     try {
       console.debug('[SemanticExtractor] 开始调用标签提取');
-      const result = await this._request<ExtractTagsResult>(
-        this.config.extract_tags_prompt,
-        text
-      );
+      const result = await this._request<ExtractTagsResult>(this.config.extract_tags_prompt, text);
       console.debug('[SemanticExtractor] 标签提取成功，原始返回:', JSON.stringify(result));
 
- // 格式校验：字段类型校验
-      if (!Array.isArray(result.entity_tags)
-        || !Array.isArray(result.category_tags)
-        || !Array.isArray(result.emotion_tags)) {
+      // 格式校验：字段类型校验
+      if (
+        !Array.isArray(result.entity_tags) ||
+        !Array.isArray(result.category_tags) ||
+        !Array.isArray(result.emotion_tags)
+      ) {
         throw new Error('标签提取返回字段格式异常');
       }
 
- // 格式校验：情绪标签枚举范围校验
+      // 格式校验：情绪标签枚举范围校验
       const invalidEmotion = result.emotion_tags.some(
-        tag => !this.config.emotion_enum.includes(tag)
+        (tag) => !this.config.emotion_enum.includes(tag)
       );
       if (invalidEmotion) {
         throw new Error(`情绪标签超出枚举范围: ${result.emotion_tags.join(',')}`);
       }
 
- // 与初始标签合并，人工传入优先
+      // 与初始标签合并，人工传入优先
       return this._mergeTags(initTags, result);
     } catch (err) {
       const error = err as Error;
@@ -126,11 +133,11 @@ export class SemanticExtractor {
   }
 
   /**
- * 查询侧：对查询进行语义扩展（独立调用，单一目标：扩展）
- * @param query 原始查询文本
- */
+   * 查询侧：对查询进行语义扩展（独立调用，单一目标：扩展）
+   * @param query 原始查询文本
+   */
   async expandQuery(query: string): Promise<ExpandQueryResult> {
- // 空查询/极短查询直接返回，不调用模型
+    // 空查询/极短查询直接返回，不调用模型
     if (!query.trim() || query.trim().length < 2) {
       console.debug('[SemanticExtractor] 空/极短查询，直接返回兜底结果');
       return {
@@ -142,20 +149,19 @@ export class SemanticExtractor {
 
     try {
       console.debug('[SemanticExtractor] 开始调用查询扩展');
-      const result = await this._request<ExpandQueryResult>(
-        this.config.expand_query_prompt,
-        query
-      );
+      const result = await this._request<ExpandQueryResult>(this.config.expand_query_prompt, query);
       console.debug('[SemanticExtractor] 查询扩展成功，原始返回:', JSON.stringify(result));
 
- // 格式校验
-      if (!Array.isArray(result.core_keywords)
-        || !Array.isArray(result.synonyms)
-        || !Array.isArray(result.related_entities)) {
+      // 格式校验
+      if (
+        !Array.isArray(result.core_keywords) ||
+        !Array.isArray(result.synonyms) ||
+        !Array.isArray(result.related_entities)
+      ) {
         throw new Error('查询扩展返回字段格式异常');
       }
 
- // 核心关键词兜底
+      // 核心关键词兜底
       if (result.core_keywords.length === 0) {
         result.core_keywords = [query.trim()];
       }
@@ -172,17 +178,17 @@ export class SemanticExtractor {
     }
   }
 
- // ========== 内部通用方法 ==========
+  // ========== 内部通用方法 ==========
   /**
- * 统一模型请求方法：超时控制、格式解析、全链路日志埋点
- */
+   * 统一模型请求方法：超时控制、格式解析、全链路日志埋点
+   */
   private async _request<T>(systemPrompt: string, userContent: string): Promise<T> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.config.timeout_ms);
 
-
     const useJsonMode = true;
-    const fullSystem = useJsonMode && !/json/i.test(systemPrompt)
+    const fullSystem =
+      useJsonMode && !/json/i.test(systemPrompt)
         ? `${systemPrompt}\n\nYou must respond in valid JSON format.`
         : systemPrompt;
 
@@ -197,14 +203,16 @@ export class SemanticExtractor {
       ],
     };
 
- // 【关键修正】Ollama /v1 忽略 chat_template_kwargs，但识别 reasoning_effort
+    // 【关键修正】Ollama /v1 忽略 chat_template_kwargs，但识别 reasoning_effort
     if (!this.config.enable_thinking) {
       requestBody.reasoning_effort = 'none';
     }
 
     try {
       console.debug(`[SemanticExtractor] 发送请求 → 地址: ${requestUrl}`);
-      console.debug(`[SemanticExtractor] 请求参数 → 模型: ${this.config.model_name}, 超时: ${this.config.timeout_ms}ms, 思考: ${this.config.enable_thinking}`);
+      console.debug(
+        `[SemanticExtractor] 请求参数 → 模型: ${this.config.model_name}, 超时: ${this.config.timeout_ms}ms, 思考: ${this.config.enable_thinking}`
+      );
       console.debug(`[SemanticExtractor] 用户内容长度: ${userContent.length} 字符`);
 
       const response = await fetch(requestUrl, {
@@ -214,7 +222,9 @@ export class SemanticExtractor {
         signal: controller.signal,
       });
 
-      console.debug(`[SemanticExtractor] 收到响应 → 状态码: ${response.status} ${response.statusText}`);
+      console.debug(
+        `[SemanticExtractor] 收到响应 → 状态码: ${response.status} ${response.statusText}`
+      );
 
       if (!response.ok) {
         const errorText = await response.text();
@@ -223,7 +233,7 @@ export class SemanticExtractor {
 
       const data = await response.json();
       const content = data.choices?.[0]?.message?.content;
-      
+
       console.debug(`[SemanticExtractor] 模型原始回复内容: ${content?.slice(0, 300) || '空'}`);
 
       if (!content) {
@@ -233,8 +243,8 @@ export class SemanticExtractor {
       return JSON.parse(content) as T;
     } catch (err) {
       const error = err as Error;
-      
- // 细分错误类型
+
+      // 细分错误类型
       if (error.name === 'AbortError') {
         throw new Error(`调用超时(${this.config.timeout_ms}ms)，连接已中断`);
       }
@@ -244,7 +254,7 @@ export class SemanticExtractor {
       if (error.message.includes('Unexpected token')) {
         throw new Error(`JSON解析失败，模型返回非标准格式: ${error.message.slice(0, 100)}`);
       }
-      
+
       throw error;
     } finally {
       clearTimeout(timeoutId);
@@ -252,8 +262,8 @@ export class SemanticExtractor {
   }
 
   /**
- * 合并初始标签与提取标签，人工传入优先
- */
+   * 合并初始标签与提取标签，人工传入优先
+   */
   private _mergeTags(
     init?: Partial<ExtractTagsResult>,
     extracted?: ExtractTagsResult

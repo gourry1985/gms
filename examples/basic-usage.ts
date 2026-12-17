@@ -1,9 +1,6 @@
 // 最小可运行示例：写入 → 检索 → 格式化记忆档案
 // 运行方式：npx tsx examples/basic-usage.ts
-import {
-  GradientMemoryStore,
-  GradientMemoryService,
-} from '../src/index.js';
+import { GradientMemoryStore, GradientMemoryService } from '../src/index.js';
 
 async function main() {
   // 1. 创建存储与服务（默认配置：L1/L2/L3 三层梯度）
@@ -30,7 +27,10 @@ async function main() {
   // 3. 检索
   const result = service.search('海鲜过敏');
   console.log('检索命中数:', result.total);
-  console.log('命中内容:', result.items.map(i => i.content));
+  console.log(
+    '命中内容:',
+    result.items.map((i) => i.content)
+  );
 
   // 4. 查看容量状态
   console.log('各层容量:', service.getUsage().layers);
@@ -40,7 +40,7 @@ async function main() {
   console.log('\n给外部 AI 的记忆档案:\n' + archive);
 }
 
-main().catch(err => {
+main().catch((err) => {
   console.error(err);
   throw err;
 });

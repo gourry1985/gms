@@ -1,7 +1,4 @@
-import type {
-  SearchResult,
-  MemoryDomain,
-} from '../types/gradient-memory.types.js';
+import type { SearchResult, MemoryDomain } from '../types/gradient-memory.types.js';
 import type { MatchQueryFeatures } from '../types/gradient-layer.types.js';
 import type { GradientMemoryService } from './gradient-memory.service.js';
 
@@ -75,14 +72,14 @@ export class MemoryContextBuilder {
   ) {}
 
   /**
- * 构建全局记忆上下文
- */
+   * 构建全局记忆上下文
+   */
   build(input: GlobalMemoryContextInput): GlobalMemoryContextResult {
- // 1. 永久记忆（基底恒定）：始终读取，不依赖 query 命中
+    // 1. 永久记忆（基底恒定）：始终读取，不依赖 query 命中
     const permanent = this.permanent.buildDialogContext(input.query);
 
- // 2. 梯度 / 技能域：按域路由召回
- // [修复] exactOptionalPropertyTypes 下不能显式传 undefined，条件构造 options
+    // 2. 梯度 / 技能域：按域路由召回
+    // [修复] exactOptionalPropertyTypes 下不能显式传 undefined，条件构造 options
     const searchOptions: {
       top_n?: number;
       filter_role?: 'user' | 'assistant';
@@ -96,12 +93,11 @@ export class MemoryContextBuilder {
 
     const recalled = this.gradient.searchByDomain(input.query, searchOptions);
 
- // 3. 组装 Prompt（永久 → 梯度/技能 三段式）
+    // 3. 组装 Prompt（永久 → 梯度/技能 三段式）
     const prompt = this.composePrompt(permanent, recalled);
 
- // 4. 元信息：域路由结果（AI 显式指定优先，未指定走关键词兜底）
-    const domain: MemoryDomain =
-      input.domain ?? this.gradient.routeDomain(input.query);
+    // 4. 元信息：域路由结果（AI 显式指定优先，未指定走关键词兜底）
+    const domain: MemoryDomain = input.domain ?? this.gradient.routeDomain(input.query);
 
     return {
       permanent,
@@ -116,17 +112,17 @@ export class MemoryContextBuilder {
   }
 
   /**
- * 组装三段式 Prompt
- * - 段一：永久记忆（基底恒定，最高优先级，永远存在）
- * - 段二：梯度/技能记忆（按需召回，带保真前缀，无命中则省略）
- */
+   * 组装三段式 Prompt
+   * - 段一：永久记忆（基底恒定，最高优先级，永远存在）
+   * - 段二：梯度/技能记忆（按需召回，带保真前缀，无命中则省略）
+   */
   private composePrompt(
     permanent: { identity: string; rules: string[]; matched_entities: string[] },
     recalled: SearchResult
   ): string {
     const sections: string[] = [];
 
- // 段一：永久记忆 · 基底恒定
+    // 段一：永久记忆 · 基底恒定
     const permLines: string[] = ['【永久记忆 · 基底恒定（最高优先级）】'];
 
     if (permanent.identity) {
@@ -146,7 +142,7 @@ export class MemoryContextBuilder {
     }
     sections.push(permLines.join('\n'));
 
- // 段二：梯度/技能记忆 · 按需召回
+    // 段二：梯度/技能记忆 · 按需召回
     if (recalled.items.length > 0) {
       const recalledText = this.gradient.formatMemoriesForPrompt(recalled.items);
       if (recalledText) sections.push(recalledText);

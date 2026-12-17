@@ -12,161 +12,198 @@ export const name = 'gms';
 export const inject = ['tools'];
 
 export function apply(ctx: Context) {
- // 初始化梯度域 + 技能域 Service
+  // 初始化梯度域 + 技能域 Service
   const gStore = new GradientMemoryStore();
   const sStore = new GradientMemoryStore(structuredClone(DEFAULT_SKILL_CONFIG));
   const service = new GradientMemoryService(gStore, sStore);
 
   const splitTags = (s?: string): string[] =>
-    s ? s.split(',').map(t => t.trim()).filter(Boolean) : [];
+    s
+      ? s
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+      : [];
 
- // ---------- 1. search_memory ----------
-  ctx.tools.register(defineTool({
-    name: 'search_memory',
-    description:
-      '搜索用户的记忆库。当用户提及过去的对话、偏好、事实、身份、约定等信息时使用。返回按相关度排序的记忆列表，每条带 memory_id（后续更新/删除用）、内容、保真前缀与时间线。',
-    parameters: {
-      query: { type: 'string', required: true, description: '搜索关键词或问句' },
-      domain: { type: 'string', description: '可选记忆域：general（日常对话，默认）或 skill（操作/技能）' },
-      top_n: { type: 'number', description: '返回条数上限，默认 5' },
-    },
-    output: {
-      schema: { type: 'string' },
-      render: (_args, value) => [{ type: 'text', text: value as string }],
-    },
-    async execute(args) {
-      const options: {
-        domain?: 'general' | 'skill';
-        top_n?: number;
-      } = {};
-      if (args.domain === 'general' || args.domain === 'skill') {
-        options.domain = args.domain;
-      }
-      if (typeof args.top_n === 'number') {
-        options.top_n = args.top_n;
-      }
-
-      const res = service.searchByDomain(args.query, options);
-      if (res.total === 0) return '没有找到相关记忆。';
-      const prompt = service.formatMemoriesForPrompt(res.items);
-      return `共找到 ${res.total} 条记忆（ID 在每条前缀里，可传给 adjust_memory / boost_memory / forget_memory）：\n${prompt}`;
-    },
-  }));
-
- // ---------- 2. add_memory ----------
-  ctx.tools.register(defineTool({
-    name: 'add_memory',
-    description:
-      '保存一条新记忆。当用户明确要求记住某事，或对话中出现重要的个人信息、偏好、约定时使用。新记忆会写入对应域的活跃层（默认通用域）。',
-    parameters: {
-      content: { type: 'string', required: true, description: '记忆正文，建议保留用户原话的完整表述' },
-      role: { type: 'string', required: true, description: '记忆归属角色：user（用户说的）或 assistant（AI 说的）' },
-      domain: { type: 'string', description: '可选记忆域：general（默认）或 skill' },
-      entity_tags: { type: 'string', description: '实体标签，逗号分隔，可选' },
-      category_tags: { type: 'string', description: '分类标签，逗号分隔，可选' },
-      emotion_tags: { type: 'string', description: '情绪标签，逗号分隔，可选' },
-    },
-    output: {
-      schema: { type: 'string' },
-      render: (_args, value) => [{ type: 'text', text: value as string }],
-    },
-    async execute(args) {
-      const id = service.addMemoryByDomain(
-        {
-          content: args.content,
-          role: args.role as 'user' | 'assistant',
-          entity_tags: splitTags(args.entity_tags),
-          category_tags: splitTags(args.category_tags),
-          emotion_tags: splitTags(args.emotion_tags),
+  // ---------- 1. search_memory ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'search_memory',
+      description:
+        '搜索用户的记忆库。当用户提及过去的对话、偏好、事实、身份、约定等信息时使用。返回按相关度排序的记忆列表，每条带 memory_id（后续更新/删除用）、内容、保真前缀与时间线。',
+      parameters: {
+        query: { type: 'string', required: true, description: '搜索关键词或问句' },
+        domain: {
+          type: 'string',
+          description: '可选记忆域：general（日常对话，默认）或 skill（操作/技能）',
         },
-        args.domain as 'general' | 'skill' | undefined
-      );
-      if (!id) return '记忆写入失败（内容无效或配置异常）。';
-      return `记忆已保存，ID: ${id}`;
-    },
-  }));
+        top_n: { type: 'number', description: '返回条数上限，默认 5' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute(args) {
+        const options: {
+          domain?: 'general' | 'skill';
+          top_n?: number;
+        } = {};
+        if (args.domain === 'general' || args.domain === 'skill') {
+          options.domain = args.domain;
+        }
+        if (typeof args.top_n === 'number') {
+          options.top_n = args.top_n;
+        }
 
- // ---------- 3. adjust_memory ----------
-  ctx.tools.register(defineTool({
-    name: 'adjust_memory',
-    description:
-      '调整一条已有记忆。当用户纠正之前说过的话、或指出你记错了时使用。可追加新内容（追加到原内容末尾，; 分隔）和/或调整权重（只能 +10 / -10 / 0 三档）。传 old_content 会做数据一致性校验；校验失败时新内容自动降级为低权重记忆写入。',
-    parameters: {
-      memory_id: { type: 'string', required: true, description: '要调整的记忆 ID（从 search_memory 结果中获得）' },
-      old_content: { type: 'string', description: '原内容（从检索结果原样复制，传了会做一致性校验）' },
-      new_content: { type: 'string', description: '要追加的新内容' },
-      weight_delta: { type: 'number', description: '权重增量，可选 +10 / -10 / 0' },
-    },
-    output: {
-      schema: { type: 'string' },
-      render: (_args, value) => [{ type: 'text', text: value as string }],
-    },
-    async execute(args) {
-      const params: {
-        memory_id: string;
-        old_content?: string;
-        new_content?: string;
-        weight_delta?: number;
-      } = { memory_id: args.memory_id };
-      if (typeof args.old_content === 'string') params.old_content = args.old_content;
-      if (typeof args.new_content === 'string') params.new_content = args.new_content;
-      if (typeof args.weight_delta === 'number') params.weight_delta = args.weight_delta;
+        const res = service.searchByDomain(args.query, options);
+        if (res.total === 0) return '没有找到相关记忆。';
+        const prompt = service.formatMemoriesForPrompt(res.items);
+        return `共找到 ${res.total} 条记忆（ID 在每条前缀里，可传给 adjust_memory / boost_memory / forget_memory）：\n${prompt}`;
+      },
+    })
+  );
 
-      const res = service.adjustMemory(params);
-      if (res.status === 'success') {
-        return `记忆 ${args.memory_id} 已更新。`;
-      }
-      if (res.status === 'failed_fallback_added') {
-        return `原记忆未找到或内容不匹配，新内容已作为低权重记忆写入，ID: ${res.new_memory_id}（原因: ${res.reason}）`;
-      }
-      return `更新失败（原因: ${res.reason}）。`;
-    },
-  }));
+  // ---------- 2. add_memory ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'add_memory',
+      description:
+        '保存一条新记忆。当用户明确要求记住某事，或对话中出现重要的个人信息、偏好、约定时使用。新记忆会写入对应域的活跃层（默认通用域）。',
+      parameters: {
+        content: {
+          type: 'string',
+          required: true,
+          description: '记忆正文，建议保留用户原话的完整表述',
+        },
+        role: {
+          type: 'string',
+          required: true,
+          description: '记忆归属角色：user（用户说的）或 assistant（AI 说的）',
+        },
+        domain: { type: 'string', description: '可选记忆域：general（默认）或 skill' },
+        entity_tags: { type: 'string', description: '实体标签，逗号分隔，可选' },
+        category_tags: { type: 'string', description: '分类标签，逗号分隔，可选' },
+        emotion_tags: { type: 'string', description: '情绪标签，逗号分隔，可选' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute(args) {
+        const id = service.addMemoryByDomain(
+          {
+            content: args.content,
+            role: args.role as 'user' | 'assistant',
+            entity_tags: splitTags(args.entity_tags),
+            category_tags: splitTags(args.category_tags),
+            emotion_tags: splitTags(args.emotion_tags),
+          },
+          args.domain as 'general' | 'skill' | undefined
+        );
+        if (!id) return '记忆写入失败（内容无效或配置异常）。';
+        return `记忆已保存，ID: ${id}`;
+      },
+    })
+  );
 
- // ---------- 4. boost_memory ----------
-  ctx.tools.register(defineTool({
-    name: 'boost_memory',
-    description:
-      '加固一条记忆：在新层写入加固后的版本（权重 +10、内容拼接），并合并删除旧记忆。当用户明确确认某条记忆正确、或强调某事非常重要时使用。',
-    parameters: {
-      memory_id: { type: 'string', required: true, description: '要加固的记忆 ID' },
-      new_content: { type: 'string', required: true, description: '用户本轮新说出的内容（必填，用于拼接）' },
-      entity_tags: { type: 'string', description: '实体标签，逗号分隔，可选' },
-    },
-    output: {
-      schema: { type: 'string' },
-      render: (_args, value) => [{ type: 'text', text: value as string }],
-    },
-    async execute(args) {
-      const res = service.boostMemory({
-        memory_id: args.memory_id,
-        new_content: args.new_content,
-        entity_tags: splitTags(args.entity_tags),
-      });
-      if (res.status === 'success') {
-        return `记忆已加固，新 ID: ${res.new_memory_id}（旧 ID ${res.old_memory_id} 已合并删除）。`;
-      }
-      return `加固失败（原因: ${res.reason}）。`;
-    },
-  }));
+  // ---------- 3. adjust_memory ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'adjust_memory',
+      description:
+        '调整一条已有记忆。当用户纠正之前说过的话、或指出你记错了时使用。可追加新内容（追加到原内容末尾，; 分隔）和/或调整权重（只能 +10 / -10 / 0 三档）。传 old_content 会做数据一致性校验；校验失败时新内容自动降级为低权重记忆写入。',
+      parameters: {
+        memory_id: {
+          type: 'string',
+          required: true,
+          description: '要调整的记忆 ID（从 search_memory 结果中获得）',
+        },
+        old_content: {
+          type: 'string',
+          description: '原内容（从检索结果原样复制，传了会做一致性校验）',
+        },
+        new_content: { type: 'string', description: '要追加的新内容' },
+        weight_delta: { type: 'number', description: '权重增量，可选 +10 / -10 / 0' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute(args) {
+        const params: {
+          memory_id: string;
+          old_content?: string;
+          new_content?: string;
+          weight_delta?: number;
+        } = { memory_id: args.memory_id };
+        if (typeof args.old_content === 'string') params.old_content = args.old_content;
+        if (typeof args.new_content === 'string') params.new_content = args.new_content;
+        if (typeof args.weight_delta === 'number') params.weight_delta = args.weight_delta;
 
- // ---------- 5. forget_memory ----------
-  ctx.tools.register(defineTool({
-    name: 'forget_memory',
-    description:
-      '删除一条记忆。当用户明确要求忘记某事、或要求删除某条错误记忆时使用。删除是物理删除、全层级清除，不可恢复。',
-    parameters: {
-      memory_id: { type: 'string', required: true, description: '要删除的记忆 ID' },
-    },
-    output: {
-      schema: { type: 'string' },
-      render: (_args, value) => [{ type: 'text', text: value as string }],
-    },
-    async execute(args) {
-      const ok = service.forgetMemory(args.memory_id);
-      return ok ? `记忆 ${args.memory_id} 已删除。` : `记忆 ${args.memory_id} 不存在或已删除。`;
-    },
-  }));
+        const res = service.adjustMemory(params);
+        if (res.status === 'success') {
+          return `记忆 ${args.memory_id} 已更新。`;
+        }
+        if (res.status === 'failed_fallback_added') {
+          return `原记忆未找到或内容不匹配，新内容已作为低权重记忆写入，ID: ${res.new_memory_id}（原因: ${res.reason}）`;
+        }
+        return `更新失败（原因: ${res.reason}）。`;
+      },
+    })
+  );
+
+  // ---------- 4. boost_memory ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'boost_memory',
+      description:
+        '加固一条记忆：在新层写入加固后的版本（权重 +10、内容拼接），并合并删除旧记忆。当用户明确确认某条记忆正确、或强调某事非常重要时使用。',
+      parameters: {
+        memory_id: { type: 'string', required: true, description: '要加固的记忆 ID' },
+        new_content: {
+          type: 'string',
+          required: true,
+          description: '用户本轮新说出的内容（必填，用于拼接）',
+        },
+        entity_tags: { type: 'string', description: '实体标签，逗号分隔，可选' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute(args) {
+        const res = service.boostMemory({
+          memory_id: args.memory_id,
+          new_content: args.new_content,
+          entity_tags: splitTags(args.entity_tags),
+        });
+        if (res.status === 'success') {
+          return `记忆已加固，新 ID: ${res.new_memory_id}（旧 ID ${res.old_memory_id} 已合并删除）。`;
+        }
+        return `加固失败（原因: ${res.reason}）。`;
+      },
+    })
+  );
+
+  // ---------- 5. forget_memory ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'forget_memory',
+      description:
+        '删除一条记忆。当用户明确要求忘记某事、或要求删除某条错误记忆时使用。删除是物理删除、全层级清除，不可恢复。',
+      parameters: {
+        memory_id: { type: 'string', required: true, description: '要删除的记忆 ID' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute(args) {
+        const ok = service.forgetMemory(args.memory_id);
+        return ok ? `记忆 ${args.memory_id} 已删除。` : `记忆 ${args.memory_id} 不存在或已删除。`;
+      },
+    })
+  );
 
   console.log(
     '[gms] 插件已加载，注册 5 个记忆工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory'

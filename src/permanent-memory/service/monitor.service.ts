@@ -23,7 +23,7 @@ export class MonitorService {
   private gradientService: GradientMemoryService;
   private permanentService: PermanentMemoryService;
 
- // 操作类计数器
+  // 操作类计数器
   private writeCount = 0;
   private searchCount = 0;
   private migrateCount = 0;
@@ -49,9 +49,9 @@ export class MonitorService {
   }
 
   /**
- * 获取全量监控指标
- * 验收基线数据统一从该接口读取
- */
+   * 获取全量监控指标
+   * 验收基线数据统一从该接口读取
+   */
   getMetrics(): MonitorMetrics {
     const usage = this.gradientService.getUsage();
     const permanentList = this.permanentService.getAllEntities();
@@ -77,15 +77,19 @@ export class MonitorService {
   }
 
   /**
- * 输出格式化的控制台报表，用于快速查看状态
- */
+   * 输出格式化的控制台报表，用于快速查看状态
+   */
   printReport(): void {
     const metrics = this.getMetrics();
     console.log('\n📊 记忆系统监控基线报表');
     console.log('--- 存储类 ---');
     console.log(`永久实体: ${metrics.storage.permanent_count} 条`);
-    console.log(`L1记忆: ${metrics.storage.l1_count} 条 (使用率 ${(metrics.storage.l1_usage_rate * 100).toFixed(1)}%)`);
-    console.log(`L2记忆: ${metrics.storage.l2_count} 条 (使用率 ${(metrics.storage.l2_usage_rate * 100).toFixed(1)}%)`);
+    console.log(
+      `L1记忆: ${metrics.storage.l1_count} 条 (使用率 ${(metrics.storage.l1_usage_rate * 100).toFixed(1)}%)`
+    );
+    console.log(
+      `L2记忆: ${metrics.storage.l2_count} 条 (使用率 ${(metrics.storage.l2_usage_rate * 100).toFixed(1)}%)`
+    );
     console.log(`梯度记忆总计: ${metrics.storage.total_gradient_count} 条`);
     console.log('--- 操作类 ---');
     console.log(`累计写入: ${metrics.operation.total_write_count} 次`);

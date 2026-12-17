@@ -19,7 +19,7 @@ export interface CoreEntity {
   confirm_context: string;
   create_time: number;
   update_time: number;
- // 可选：历史版本留痕，修改时自动追加
+  // 可选：历史版本留痕，修改时自动追加
   history?: Array<{
     version: number;
     content_snapshot: string;
@@ -59,6 +59,6 @@ export interface PermanentMemoryData {
 // 模块配置项
 export interface PermanentMemoryConfig {
   strict_confirm_mode: boolean; // 严格模式：强制校验实体确认标记
-  enable_history: boolean;      // 是否启用修改历史留痕
-  storage_file_path: string;    // 持久化文件路径
+  enable_history: boolean; // 是否启用修改历史留痕
+  storage_file_path: string; // 持久化文件路径
 }

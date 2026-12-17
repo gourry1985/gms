@@ -1,4 +1,8 @@
-import type { GradientLayerConfig, GradientLayerItem, PurifyRulesConfig } from './gradient-layer.types.js';
+import type {
+  GradientLayerConfig,
+  GradientLayerItem,
+  PurifyRulesConfig,
+} from './gradient-layer.types.js';
 
 export type MemoryRole = 'user' | 'assistant' | 'mixed';
 
@@ -19,12 +23,15 @@ export interface SearchResult {
  */
 export interface UsageSnapshot {
   /** 各层级独立状态 */
-  layers: Record<string, {
-    count: number;
-    capacity: number;
-    usage_ratio: number;
-    should_trigger_migration: boolean;
-  }>;
+  layers: Record<
+    string,
+    {
+      count: number;
+      capacity: number;
+      usage_ratio: number;
+      should_trigger_migration: boolean;
+    }
+  >;
   /** 全局总计 */
   total_count: number;
   total_capacity: number;
@@ -145,7 +152,7 @@ export interface GradientMemoryConfig {
   audit_log: AuditLogConfig;
   /** 技能记忆域路由配置（可选；缺省时用默认关键词） */
   skill_domain?: SkillDomainConfig;
- // 异步合并增强配置（可选，兼容旧配置）
+  // 异步合并增强配置（可选，兼容旧配置）
   merge_enhance?: MergeEnhanceConfig;
 }
 
@@ -158,7 +165,7 @@ export interface WeightConfig {
   active_mention_bonus: number;
   emotion_score_map: Record<string, number>;
   confirm_boost: number;
- // [新增] 权重三档与更新增量
+  // [新增] 权重三档与更新增量
   optimistic_add_weight: number;
   fallback_add_weight: number;
   update_boost: number;
@@ -188,7 +195,13 @@ export interface AuditLogConfig {
 // 更新/加固/合并结果类型
 export interface UpdateMemoryResult {
   status: 'success' | 'failed';
-  reason?: 'id_not_found' | 'content_mismatch' | 'empty_update' | 'invalid_delta' | 'internal_error' | undefined;
+  reason?:
+    | 'id_not_found'
+    | 'content_mismatch'
+    | 'empty_update'
+    | 'invalid_delta'
+    | 'internal_error'
+    | undefined;
   memory_id?: string;
   layer_id?: string;
   content?: string;

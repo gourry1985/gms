@@ -17,8 +17,8 @@ import type { GradientLayerConfig } from '../types/gradient-layer.types.js';
  * 默认配置可能包含更多层，这里裁剪为两层并设置容量
  */
 function buildGradientStore(l1Max = 10, l2Max = 20): GradientMemoryStore {
-  const l1 = DEFAULT_GRADIENT_CONFIG.layers.find(l => l.layer_id === 'l1');
-  const l2 = DEFAULT_GRADIENT_CONFIG.layers.find(l => l.layer_id === 'l2');
+  const l1 = DEFAULT_GRADIENT_CONFIG.layers.find((l) => l.layer_id === 'l1');
+  const l2 = DEFAULT_GRADIENT_CONFIG.layers.find((l) => l.layer_id === 'l2');
   if (!l1 || !l2) throw new Error('默认配置缺少 l1/l2 层');
 
   const layers: GradientLayerConfig[] = [
@@ -91,7 +91,7 @@ function testOnlyGradientHit() {
   const gradientService = new GradientMemoryService(gradientStore);
   const scheduler = new MemorySchedulerService(permanentService, gradientService);
 
- // 写入 L1
+  // 写入 L1
   gradientService.addMemory({
     content: '上周聊过项目进度',
     role: 'user',
@@ -99,8 +99,8 @@ function testOnlyGradientHit() {
     weight: 50,
   });
 
- // 手动写入一条同源的 L2，模拟已迁移的记忆
- // 新的同源去重基于「实体集合 + 内容前 50 字」指纹，所以这里保持内容与实体一致
+  // 手动写入一条同源的 L2，模拟已迁移的记忆
+  // 新的同源去重基于「实体集合 + 内容前 50 字」指纹，所以这里保持内容与实体一致
   gradientStore.getLayerStore('l2')!.addItem({
     memory_id: 'l2_test',
     content: '上周聊过项目进度',
@@ -113,7 +113,7 @@ function testOnlyGradientHit() {
   });
 
   const result = scheduler.search('项目');
- // 同源去重后只返回 1 条，且是 L1 版本
+  // 同源去重后只返回 1 条，且是 L1 版本
   assert.equal(result.total, 1);
   assert.equal(result.items[0]!.source, 'l1');
   assert.equal(result.items[0]!.fidelity_level, 'medium_high');
@@ -130,7 +130,7 @@ function testPermanentPriority() {
   const scheduler = new MemorySchedulerService(permanentService, gradientService);
 
   permanentService.addEntity(buildTestEntity('e_lisi', '李四', '李四是开发工程师'));
- // 梯度记忆内容含「李四」可被检索命中，但实体标签为「工作」，和永久实体不重名，不触发冲突过滤
+  // 梯度记忆内容含「李四」可被检索命中，但实体标签为「工作」，和永久实体不重名，不触发冲突过滤
   gradientService.addMemory({
     content: '李四昨天说项目要延期',
     role: 'user',
@@ -181,7 +181,7 @@ function testConflictFilter() {
 
   permanentService.addEntity(buildTestEntity('e_wangwu', '王五', '王五是测试工程师'));
 
- // 梯度记忆1：实体标签=王五，和永久实体重名，会触发冲突过滤
+  // 梯度记忆1：实体标签=王五，和永久实体重名，会触发冲突过滤
   gradientService.addMemory({
     content: '王五说下周提交测试报告',
     role: 'user',
@@ -189,7 +189,7 @@ function testConflictFilter() {
     weight: 60,
   });
 
- // 梯度记忆2：实体标签=工作，和永久实体不重名，不会被过滤
+  // 梯度记忆2：实体标签=工作，和永久实体不重名，不会被过滤
   gradientService.addMemory({
     content: '王五负责项目测试工作',
     role: 'user',
@@ -203,7 +203,7 @@ function testConflictFilter() {
   assert.equal(result.breakdown.permanent, 1);
   assert.equal(result.breakdown.l1, 1);
 
-  const gradientItem = result.items.find(i => i.source === 'l1');
+  const gradientItem = result.items.find((i) => i.source === 'l1');
   assert.ok(gradientItem?.entity_tags.includes('工作'));
   assert.ok(!gradientItem?.entity_tags.includes('王五'));
 
@@ -242,10 +242,10 @@ function testUnifiedFormatConsistency() {
   const gradientService = new GradientMemoryService(gradientStore);
   const scheduler = new MemorySchedulerService(permanentService, gradientService);
 
- // 构造永久记忆 1 条
+  // 构造永久记忆 1 条
   permanentService.addEntity(buildTestEntity('e_test', '测试实体', '测试实体内容'));
 
- // L1 独立记忆 1 条
+  // L1 独立记忆 1 条
   gradientService.addMemory({
     content: 'L1测试记忆',
     role: 'user',
@@ -253,7 +253,7 @@ function testUnifiedFormatConsistency() {
     weight: 50,
   });
 
- // L2 独立记忆 1 条（内容指纹与 L1 不同，不触发同源去重）
+  // L2 独立记忆 1 条（内容指纹与 L1 不同，不触发同源去重）
   gradientStore.getLayerStore('l2')!.addItem({
     memory_id: 'l2_format_test',
     content: 'L2测试记忆',
@@ -275,7 +275,10 @@ function testUnifiedFormatConsistency() {
     assert.ok(item.fidelity_level !== undefined, `${item.source} 来源缺少必填字段: fidelity_level`);
     assert.ok(item.entity_tags !== undefined, `${item.source} 来源缺少必填字段: entity_tags`);
     assert.ok(item.weight !== undefined, `${item.source} 来源缺少必填字段: weight`);
-    assert.ok(item.original_pointer !== undefined, `${item.source} 来源缺少必填字段: original_pointer`);
+    assert.ok(
+      item.original_pointer !== undefined,
+      `${item.source} 来源缺少必填字段: original_pointer`
+    );
     assert.ok(Array.isArray(item.entity_tags), `${item.source} 来源 entity_tags 必须是数组`);
     assert.ok(typeof item.weight === 'number', `${item.source} 来源 weight 必须是数字`);
   }
@@ -297,7 +300,6 @@ function runSchedulerTests() {
 }
 
 runSchedulerTests();
-
 
 // 终端执行命令
 // npx tsx src/permanent-memory/__tests__/memory-scheduler.test.ts

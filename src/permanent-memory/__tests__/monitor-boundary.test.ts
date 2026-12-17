@@ -13,10 +13,10 @@ function buildTestEnv() {
   const permanentStore = new PermanentMemoryStore();
   const permanentService = new PermanentMemoryService(permanentStore);
 
- // 默认配置可能包含 l1/l2/l3 多层；本测试只验证“两层双满”场景，
- // 这里裁剪为 l1（底层）+ l2（顶层），并把容量都设为 3
-  const l1 = DEFAULT_GRADIENT_CONFIG.layers.find(l => l.layer_id === 'l1')!;
-  const l2 = DEFAULT_GRADIENT_CONFIG.layers.find(l => l.layer_id === 'l2')!;
+  // 默认配置可能包含 l1/l2/l3 多层；本测试只验证“两层双满”场景，
+  // 这里裁剪为 l1（底层）+ l2（顶层），并把容量都设为 3
+  const l1 = DEFAULT_GRADIENT_CONFIG.layers.find((l) => l.layer_id === 'l1')!;
+  const l2 = DEFAULT_GRADIENT_CONFIG.layers.find((l) => l.layer_id === 'l2')!;
   const twoLayers: GradientLayerConfig[] = [
     { ...l1, max_count: 3, lower_layer: null, upper_layer: 'l2' },
     { ...l2, max_count: 3, lower_layer: 'l1', upper_layer: null },
@@ -56,7 +56,7 @@ function testMonitorReportPrint() {
 function testFullCapacityEviction() {
   const { gradientService } = buildTestEnv(); // L1上限3，L2上限3
 
- // 连续写入，达到迁移阈值自动执行整理，模拟真实运行流程
+  // 连续写入，达到迁移阈值自动执行整理，模拟真实运行流程
   for (let i = 0; i < 10; i++) {
     gradientService.addMemory({
       content: `批量写入第${i}条`,
@@ -65,7 +65,7 @@ function testFullCapacityEviction() {
       weight: 10 + i, // 权重递增，保证低权重先被淘汰
     });
 
- // 达到阈值就手动触发迁移，模拟真实整理流程
+    // 达到阈值就手动触发迁移，模拟真实整理流程
     const usage = gradientService.getUsage();
     if (usage.layers['l1']?.should_trigger_migration) {
       gradientService.migrateUp();
@@ -88,7 +88,7 @@ function testFullCapacityEviction() {
 // 测试4：超长文本自动截断，不写入完整长内容
 function testLongTextTruncate() {
   const { writer, gradientService } = buildTestEnv();
- // 前缀加入触发词，确保命中写入规则，再拼接超长内容
+  // 前缀加入触发词，确保命中写入规则，再拼接超长内容
   const longText = '我是' + 'a'.repeat(1000);
 
   const result = writer.writeSingle({ content: longText, role: 'user' });

@@ -11,8 +11,8 @@ export class DialogWriterService {
   }
 
   /**
- * 判定单轮对话是否需要写入记忆
- */
+   * 判定单轮对话是否需要写入记忆
+   */
   private needWrite(content: string): boolean {
     const config = this.gradientService.getConfig().dialog_writer;
     const text = content.trim();
@@ -23,7 +23,7 @@ export class DialogWriterService {
       ...config.exclude_keywords.emotion,
       ...config.exclude_keywords.trivial,
     ];
-    if (allExclude.some(word => text === word || text.startsWith(word))) {
+    if (allExclude.some((word) => text === word || text.startsWith(word))) {
       return false;
     }
 
@@ -32,13 +32,13 @@ export class DialogWriterService {
       ...config.trigger_keywords.event,
       ...config.trigger_keywords.confirm,
     ];
-    return allTrigger.some(word => text.includes(word));
+    return allTrigger.some((word) => text.includes(word));
   }
 
   /**
- * 重复校验：24小时内完全相同内容不重复写入
- * [修改] 改为遍历所有配置层级，不再调用已移除的 getL1List / getL2List
- */
+   * 重复校验：24小时内完全相同内容不重复写入
+   * [修改] 改为遍历所有配置层级，不再调用已移除的 getL1List / getL2List
+   */
   private isDuplicate(content: string): boolean {
     const config = this.gradientService.getConfig();
     const dialogCfg = config.dialog_writer;
@@ -57,39 +57,35 @@ export class DialogWriterService {
   }
 
   /**
- * 单轮对话写入入口
- */
+   * 单轮对话写入入口
+   */
   writeSingle(turn: DialogTurn): WriteResult {
     const content = turn.content.trim();
     const timestamp = turn.timestamp || Date.now();
 
- // 1. 触发判定
+    // 1. 触发判定
     if (!this.needWrite(content)) {
       return { success: false, reason: 'filtered' };
     }
 
- // 2. 超长文本自动截断
+    // 2. 超长文本自动截断
     const maxLen = this.gradientService.getConfig().max_content_length;
-    const finalContent = content.length > maxLen
-      ? content.slice(0, maxLen) + '...'
-      : content;
+    const finalContent = content.length > maxLen ? content.slice(0, maxLen) + '...' : content;
 
- // 3. 重复校验（使用截断后的内容比对）
+    // 3. 重复校验（使用截断后的内容比对）
     if (this.isDuplicate(finalContent)) {
       return { success: false, reason: 'duplicate' };
     }
 
     try {
- // 4. 执行写入
- // [修改] source_dialog_id 已不在 addMemory 入参类型中，改为调试日志输出
+      // 4. 执行写入
+      // [修改] source_dialog_id 已不在 addMemory 入参类型中，改为调试日志输出
       const memoryId = this.gradientService.addMemory({
         content: finalContent,
         role: turn.role,
         entity_tags: turn.entity_tags || [],
       });
-      console.debug(
-        `[DialogWriter] memory=${memoryId} source_dialog_id=dialog_${timestamp}`
-      );
+      console.debug(`[DialogWriter] memory=${memoryId} source_dialog_id=dialog_${timestamp}`);
 
       return { success: true, memory_id: memoryId };
     } catch (e) {
@@ -98,16 +94,16 @@ export class DialogWriterService {
   }
 
   /**
- * 批量写入多轮对话
- */
+   * 批量写入多轮对话
+   */
   writeBatch(turns: DialogTurn[]): {
     total: number;
     success_count: number;
     fail_count: number;
     results: WriteResult[];
   } {
-    const results = turns.map(turn => this.writeSingle(turn));
-    const successCount = results.filter(r => r.success).length;
+    const results = turns.map((turn) => this.writeSingle(turn));
+    const successCount = results.filter((r) => r.success).length;
 
     return {
       total: turns.length,

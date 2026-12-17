@@ -40,11 +40,11 @@ export interface GradientLayerConfig {
   fidelity_level: number;
   /** 关键词匹配最低阈值 */
   match_threshold: number;
- // 三维度匹配权重系数（内容 / 实体 / 分类）
+  // 三维度匹配权重系数（内容 / 实体 / 分类）
   match_dim_weights: MatchDimWeights;
- // 是否启用同源去重（核心实体集合 + 内容指纹）
+  // 是否启用同源去重（核心实体集合 + 内容指纹）
   match_dedup_enable: boolean;
- // 排序因子优先级（score / fidelity / weight）
+  // 排序因子优先级（score / fidelity / weight）
   sort_priority: SortPriority;
   /** 上级层级ID，为空表示最高层级 */
   upper_layer: string | null;
@@ -54,7 +54,6 @@ export interface GradientLayerConfig {
   id_prefix: string;
   /** 本层专属提纯规则（向本层迁移时使用） */
   purify_rules: PurifyRulesConfig;
-  
 }
 
 /**

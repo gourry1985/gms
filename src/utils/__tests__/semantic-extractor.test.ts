@@ -21,19 +21,21 @@ async function startMockServer(): Promise<{
     }
 
     let body = '';
-    req.on('data', chunk => { body += chunk; });
+    req.on('data', (chunk) => {
+      body += chunk;
+    });
     req.on('end', () => {
       try {
         const parsed = JSON.parse(body) as {
           messages?: Array<{ role: string; content: string }>;
         };
-        const systemPrompt = parsed.messages?.find(m => m.role === 'system')?.content ?? '';
-        const userContent = parsed.messages?.find(m => m.role === 'user')?.content ?? '';
+        const systemPrompt = parsed.messages?.find((m) => m.role === 'system')?.content ?? '';
+        const userContent = parsed.messages?.find((m) => m.role === 'user')?.content ?? '';
 
         let content: string;
 
         if (systemPrompt.includes('标签提取器')) {
- // 根据输入内容返回匹配的模拟标签
+          // 根据输入内容返回匹配的模拟标签
           if (userContent.includes('杭州')) {
             content = JSON.stringify({
               entity_tags: ['杭州', '出差', '航班'],
@@ -70,9 +72,11 @@ async function startMockServer(): Promise<{
         }
 
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          choices: [{ message: { role: 'assistant', content } }],
-        }));
+        res.end(
+          JSON.stringify({
+            choices: [{ message: { role: 'assistant', content } }],
+          })
+        );
       } catch (err) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: (err as Error).message }));
@@ -92,9 +96,10 @@ async function startMockServer(): Promise<{
 
   return {
     baseUrl: `http://127.0.0.1:${address.port}/v1`,
-    close: () => new Promise<void>((resolve, reject) => {
-      server.close(err => (err ? reject(err) : resolve()));
-    }),
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()));
+      }),
   };
 }
 
@@ -125,15 +130,18 @@ async function testExtractTagsAccuracy(extractor: SemanticExtractor) {
   const result = await extractor.extractTags(text);
 
   assert.ok(result.entity_tags.length <= 5, `实体标签数量应≤5，实际${result.entity_tags.length}`);
-  assert.ok(result.category_tags.length <= 3, `分类标签数量应≤3，实际${result.category_tags.length}`);
+  assert.ok(
+    result.category_tags.length <= 3,
+    `分类标签数量应≤3，实际${result.category_tags.length}`
+  );
 
-  const allValidEmotion = result.emotion_tags.every(tag =>
+  const allValidEmotion = result.emotion_tags.every((tag) =>
     DEFAULT_SEMANTIC_CONFIG.emotion_enum.includes(tag)
   );
   assert.equal(allValidEmotion, true, '情绪标签必须在预设枚举范围内');
 
-  const hasHangzhou = result.entity_tags.some(tag =>
-    tag.includes('杭州') || tag.includes('出差') || tag.includes('航班')
+  const hasHangzhou = result.entity_tags.some(
+    (tag) => tag.includes('杭州') || tag.includes('出差') || tag.includes('航班')
   );
   assert.equal(hasHangzhou, true, '应提取到核心实体：杭州/出差/航班');
 
@@ -168,7 +176,7 @@ async function testExpandQuery(extractor: SemanticExtractor) {
   assert.ok(result.synonyms.length <= 3, '同义词数量应≤3');
   assert.ok(result.related_entities.length <= 3, '关联实体数量应≤3');
 
-  const hasCore = result.core_keywords.some(k => k.includes('海鲜') || k.includes('过敏'));
+  const hasCore = result.core_keywords.some((k) => k.includes('海鲜') || k.includes('过敏'));
   assert.equal(hasCore, true, '核心关键词应包含海鲜/过敏');
 
   console.log('✅ 测试4通过：查询语义扩展正常，格式与数量约束符合要求');
@@ -217,13 +225,13 @@ async function testFullExtract(extractor: SemanticExtractor) {
 
 // ===== 测试8：服务不可用时的降级逻辑 =====
 async function testServiceUnavailableFallback() {
- // 启动并立刻关闭一个临时服务，确保该端口拒绝连接
+  // 启动并立刻关闭一个临时服务，确保该端口拒绝连接
   const dead = await startMockServer();
   await dead.close();
 
   const offlineExtractor = new SemanticExtractor(buildMockConfig(dead.baseUrl));
 
- // 模型不可用时，extractTags 应降级返回初始标签，不抛异常
+  // 模型不可用时，extractTags 应降级返回初始标签，不抛异常
   const tags = await offlineExtractor.extractTags('用户对海鲜过敏', {
     entity_tags: ['原始实体'],
   });
@@ -231,7 +239,7 @@ async function testServiceUnavailableFallback() {
   assert.deepEqual(tags.category_tags, [], '服务不可用时分类标签为空');
   assert.deepEqual(tags.emotion_tags, [], '服务不可用时情绪标签为空');
 
- // expandQuery 应降级为原始查询词
+  // expandQuery 应降级为原始查询词
   const expanded = await offlineExtractor.expandQuery('海鲜过敏');
   assert.deepEqual(expanded.core_keywords, ['海鲜过敏'], '服务不可用时降级使用原始查询');
   assert.deepEqual(expanded.synonyms, [], '服务不可用时同义词为空');

@@ -20,7 +20,7 @@ function buildTestEnv() {
   const confidenceAdapter = new ConfidenceAdapterService(gradientService);
   const retriever = new DialogRetrieverService(gradientService, scheduler, confidenceAdapter);
 
- // 预置一条测试记忆
+  // 预置一条测试记忆
   gradientService.addMemory({
     content: '项目A下周三交付',
     role: 'user',

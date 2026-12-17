@@ -11,7 +11,7 @@ export const DEFAULT_SKILL_CONFIG: GradientMemoryConfig = {
   layers: [
     {
       layer_id: 'sl1',
-      max_count: 200,            // 短期操作记录容量较大
+      max_count: 200, // 短期操作记录容量较大
       trigger_threshold: 0.8,
       stop_threshold: 0.7,
       weight_decay_rate: 0.8,
@@ -36,7 +36,7 @@ export const DEFAULT_SKILL_CONFIG: GradientMemoryConfig = {
     },
     {
       layer_id: 'sl2',
-      max_count: 50,             // 经验沉淀容量小，只留稳定经验
+      max_count: 50, // 经验沉淀容量小，只留稳定经验
       trigger_threshold: 0.8,
       stop_threshold: 0.7,
       weight_decay_rate: 0.7,

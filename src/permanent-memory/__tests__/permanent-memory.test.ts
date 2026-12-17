@@ -103,7 +103,7 @@ function testUpdateKeepHistory() {
   service.addEntity(entity);
   service.updateEntity('test_004', '修改后内容', 'dialog_confirm');
 
-  const updated = store.getEntityList().find(e => e.entity_id === 'test_004')!;
+  const updated = store.getEntityList().find((e) => e.entity_id === 'test_004')!;
 
   assert.equal(updated.content, '修改后内容');
   assert.ok(updated.history);
@@ -119,24 +119,33 @@ async function testAutoCreateDefaultFile() {
 
   const store = new PermanentMemoryStore({ storage_file_path: testFile });
 
- // 加载前文件不存在
-  const fileExistsBefore = await fs.access(testFile).then(() => true).catch(() => false);
+  // 加载前文件不存在
+  const fileExistsBefore = await fs
+    .access(testFile)
+    .then(() => true)
+    .catch(() => false);
   assert.equal(fileExistsBefore, false, '加载前文件应不存在');
 
- // 执行加载，内部自动生成文件
+  // 执行加载，内部自动生成文件
   await store.loadFromFile();
 
- // 加载后文件已生成
-  const fileExistsAfter = await fs.access(testFile).then(() => true).catch(() => false);
+  // 加载后文件已生成
+  const fileExistsAfter = await fs
+    .access(testFile)
+    .then(() => true)
+    .catch(() => false);
   assert.equal(fileExistsAfter, true, '加载后文件应已生成');
 
- // 文件内容与默认配置一致
+  // 文件内容与默认配置一致
   const raw = await fs.readFile(testFile, 'utf-8');
   const fileData = JSON.parse(raw);
-  assert.equal(fileData.identity_config.persona_name, DEFAULT_PERMANENT_MEMORY.identity_config.persona_name);
+  assert.equal(
+    fileData.identity_config.persona_name,
+    DEFAULT_PERMANENT_MEMORY.identity_config.persona_name
+  );
   assert.equal(fileData.metacognition_rule_store.length, 8);
 
- // 内存数据与文件一致
+  // 内存数据与文件一致
   assert.equal(store.getIdentityConfig().persona_name, '仿生记忆助手');
 
   await fs.rm(tempDir, { recursive: true });
@@ -148,7 +157,7 @@ async function testRespectExistingFile() {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'perm-mem-test-'));
   const testFile = path.join(tempDir, 'permanent-memory.json');
 
- // 预先写入一份自定义数据
+  // 预先写入一份自定义数据
   const customData = structuredClone(DEFAULT_PERMANENT_MEMORY);
   customData.identity_config.persona_name = '自定义助手';
   await fs.mkdir(tempDir, { recursive: true });
@@ -157,7 +166,7 @@ async function testRespectExistingFile() {
   const store = new PermanentMemoryStore({ storage_file_path: testFile });
   await store.loadFromFile();
 
- // 必须读取到磁盘上的自定义值，而不是内置默认值
+  // 必须读取到磁盘上的自定义值，而不是内置默认值
   assert.equal(store.getIdentityConfig().persona_name, '自定义助手');
 
   await fs.rm(tempDir, { recursive: true });
@@ -169,17 +178,14 @@ async function testCorruptedFileThrows() {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'perm-mem-test-'));
   const testFile = path.join(tempDir, 'permanent-memory.json');
 
- // 写入损坏的JSON
+  // 写入损坏的JSON
   await fs.mkdir(tempDir, { recursive: true });
   await fs.writeFile(testFile, '这不是合法的JSON {{{');
 
   const store = new PermanentMemoryStore({ storage_file_path: testFile });
 
- // 必须抛出错误，不能静默回退默认值（防止误覆盖用户数据）
-  await assert.rejects(
-    () => store.loadFromFile(),
-    /加载失败/
-  );
+  // 必须抛出错误，不能静默回退默认值（防止误覆盖用户数据）
+  await assert.rejects(() => store.loadFromFile(), /加载失败/);
 
   await fs.rm(tempDir, { recursive: true });
   console.log('✅ 测试6.3通过：文件损坏时抛出错误，不自动覆盖');
@@ -199,7 +205,6 @@ async function runAllTests() {
 }
 
 runAllTests();
-
 
 // 终端执行命令
 // npx tsx src/permanent-memory/__tests__/permanent-memory.test.ts

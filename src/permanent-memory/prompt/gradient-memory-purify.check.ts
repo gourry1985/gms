@@ -89,10 +89,11 @@ export function checkPurified(
   purified: string,
   options?: { min_ratio?: number; max_ratio?: number; min_clause_coverage?: number }
 ): PurifyCheckResult {
- // 默认值取自 L1→L2 档配置，保证与 Prompt 规则一致
+  // 默认值取自 L1→L2 档配置，保证与 Prompt 规则一致
   const minRatio = options?.min_ratio ?? PURIFY_RULES.l1_to_l2.min_ratio;
   const maxRatio = options?.max_ratio ?? PURIFY_RULES.l1_to_l2.max_ratio;
-  const minClauseCoverage = options?.min_clause_coverage ?? PURIFY_RULES.l1_to_l2.min_clause_coverage;
+  const minClauseCoverage =
+    options?.min_clause_coverage ?? PURIFY_RULES.l1_to_l2.min_clause_coverage;
 
   const sections = splitSections(purified);
   const ratio = Number((sections.core.length / original.trim().length).toFixed(3));
@@ -103,14 +104,16 @@ export function checkPurified(
     `${sections.core}${sections.entities === '无' ? '' : sections.entities}`
   );
 
-  const missingFacts = extractFacts(original).filter(fact => !normalizedPurified.includes(fact));
+  const missingFacts = extractFacts(original).filter((fact) => !normalizedPurified.includes(fact));
   const coverage = charBigramCoverage(normalizedOriginal, normalizedPurified);
 
   const addedClauses = sections.core
     .split(/[；;。]/)
-    .map(clause => clause.trim())
-    .filter(clause => clause.length >= 6)
-    .filter(clause => charBigramCoverage(normalizedOriginal, normalize(clause)) < minClauseCoverage);
+    .map((clause) => clause.trim())
+    .filter((clause) => clause.length >= 6)
+    .filter(
+      (clause) => charBigramCoverage(normalizedOriginal, normalize(clause)) < minClauseCoverage
+    );
 
   if (ratio < minRatio) issues.push(`压缩比 ${ratio} 低于 ${minRatio}`);
   if (ratio > maxRatio) issues.push(`压缩比 ${ratio} 高于 ${maxRatio}`);

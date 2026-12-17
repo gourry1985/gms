@@ -2,8 +2,7 @@
 // 规则参数化：压缩比、必留项、必删项、情绪标签全部来自配置，L1→L2 与 L2→L3 共用同一模板
 // 全量配置化提纯规则，压缩比与Prompt规则统一由配置驱动
 // 刚性原则（只减不增、三行格式）写死在模板底层，可变参数全部走配置；L1→L2与L2→L3复用同一套模板
-import type { PurifyRulesConfig, GradientLayerItem } from '../types/gradient-layer.types.js'
-
+import type { PurifyRulesConfig, GradientLayerItem } from '../types/gradient-layer.types.js';
 
 export type PurifyStage = 'l1_to_l2' | 'l2_to_l3';
 
@@ -108,10 +107,8 @@ export const PURIFY_SYSTEM_PROMPT = buildPurifySystemPrompt(PURIFY_RULES.l1_to_l
 export type PurifyInputItem = Pick<
   GradientLayerItem,
   'content' | 'role' | 'entity_tags' | 'category_tags' | 'emotion_tags'
-> & Partial<Pick<
-  GradientLayerItem,
-  'memory_id' | 'weight' | 'create_time' | 'update_time'
->>;
+> &
+  Partial<Pick<GradientLayerItem, 'memory_id' | 'weight' | 'create_time' | 'update_time'>>;
 
 /**
  * 组装单条记忆的提纯输入
@@ -166,7 +163,7 @@ export function parsePurifyOutput(raw: string): PurifiedMemory {
       ? []
       : entityRaw
           .split(/[、,，;；]/)
-          .map(item => item.trim())
+          .map((item) => item.trim())
           .filter(Boolean);
 
   return {
