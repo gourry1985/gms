@@ -1,9 +1,10 @@
 # GMS — Gradient Memory System
-**早期预览版（0.1.x）**：核心功能可用，目录结构与 API 仍可能调整。
 
 类人梯度记忆系统：配置驱动的多层级记忆存储、压缩、迁移与检索。
 
 优先适配 DSH（DeepSeek Shell），也可作为独立的 TypeScript 库嵌入其它 AI 应用。
+
+> **早期预览版（0.1.x）**：核心功能可用，目录结构与 API 仍可能调整。
 
 ## 设计定位
 
@@ -56,7 +57,7 @@ import {
   GradientMemoryService,
 } from '@gourry1985/gms';
 
-// 1. 创建存储与服务（默认配置：L1 活跃层 + L2 长期层）
+// 1. 创建存储与服务（默认配置：L1/L2/L3 三层梯度）
 const store = new GradientMemoryStore();
 const service = new GradientMemoryService(store);
 
@@ -107,6 +108,16 @@ service.migrateUp({
 });
 ```
 
+## 示例
+
+仓库自带最小可运行示例：
+
+```bash
+npx tsx examples/basic-usage.ts
+```
+
+示例展示：写入记忆 → 三维度检索 → 查看各层容量 → 生成带时间线的记忆档案。
+
 ## 在 DSH 中使用
 
 仓库自带 `cordis.patch.yml`，DSH 从构建产物 `lib/dsh-plugin.js` 加载插件：
@@ -117,7 +128,7 @@ service.migrateUp({
       name: './lib/dsh-plugin.js'
       config:
         greeting: 'GMS 梯度记忆系统已加载。'
-        version: '1.0.0'
+        version: '0.1.0'
 ```
 
 本地开发：`npm run build` 后重启 DSH。
@@ -157,6 +168,8 @@ service.migrateUp({
 ## 仓库结构
 
 ```text
+examples/
+  basic-usage.ts                # 最小可运行示例
 src/
   dsh-plugin.ts                 # DSH 插件入口
   index.ts                      # 库入口
