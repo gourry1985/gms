@@ -6,11 +6,23 @@ import { GradientMemoryStore } from '../store/gradient-memory.store.js';
 import { GradientMemoryService } from '../service/gradient-memory.service.js';
 import { MonitorService } from '../service/monitor.service.js';
 import { DialogWriterService } from '../service/dialog-writer.service.js';
+import { DEFAULT_GRADIENT_CONFIG } from '../config/gradient-memory.default.js';
+import type { GradientLayerConfig } from '../types/gradient-layer.types.js';
 
 function buildTestEnv() {
   const permanentStore = new PermanentMemoryStore();
   const permanentService = new PermanentMemoryService(permanentStore);
-  const gradientStore = new GradientMemoryStore({ l1_max_count: 3, l2_max_count: 3 }); // 小容量便于测试边界
+
+  // 默认配置可能包含 l1/l2/l3 多层；本测试只验证“两层双满”场景，
+  // 这里裁剪为 l1（底层）+ l2（顶层），并把容量都设为 3
+  const l1 = DEFAULT_GRADIENT_CONFIG.layers.find(l => l.layer_id === 'l1')!;
+  const l2 = DEFAULT_GRADIENT_CONFIG.layers.find(l => l.layer_id === 'l2')!;
+  const twoLayers: GradientLayerConfig[] = [
+    { ...l1, max_count: 3, lower_layer: null, upper_layer: 'l2' },
+    { ...l2, max_count: 3, lower_layer: 'l1', upper_layer: null },
+  ];
+
+  const gradientStore = new GradientMemoryStore({ layers: twoLayers });
   const gradientService = new GradientMemoryService(gradientStore);
   const monitor = new MonitorService(gradientService, permanentService);
   const writer = new DialogWriterService(gradientService);
@@ -20,8 +32,8 @@ function buildTestEnv() {
 // 测试1：监控指标可正常读取，存储类数据准确
 function testMonitorStorageMetrics() {
   const { gradientService, monitor } = buildTestEnv();
-  gradientService.addMemory({ content: '测试记忆1', role: 'user', entity_tags: ['测试'], source_dialog_id: 'd1' });
-  gradientService.addMemory({ content: '测试记忆2', role: 'user', entity_tags: ['测试'], source_dialog_id: 'd2' });
+  gradientService.addMemory({ content: '测试记忆1', role: 'user', entity_tags: ['测试'] });
+  gradientService.addMemory({ content: '测试记忆2', role: 'user', entity_tags: ['测试'] });
 
   const metrics = monitor.getMetrics();
   assert.equal(metrics.storage.l1_count, 2);
@@ -34,7 +46,6 @@ function testMonitorStorageMetrics() {
 // 测试2：监控报表可正常输出，无报错
 function testMonitorReportPrint() {
   const { monitor } = buildTestEnv();
-  // 不报错即为通过
   monitor.printReport();
   assert.ok(true, '报表输出正常无异常');
 
@@ -51,19 +62,19 @@ function testFullCapacityEviction() {
       content: `批量写入第${i}条`,
       role: 'user',
       entity_tags: ['批量'],
-      source_dialog_id: `d${i}`,
       weight: 10 + i, // 权重递增，保证低权重先被淘汰
     });
 
     // 达到阈值就手动触发迁移，模拟真实整理流程
     const usage = gradientService.getUsage();
-    if (usage.should_trigger_migration) {
-      gradientService.migrateToL2();
+    if (usage.layers['l1']?.should_trigger_migration) {
+      gradientService.migrateUp();
     }
   }
 
-  const l1Count = gradientService.getL1List().length;
-  const l2Count = gradientService.getL2List().length;
+  const usageAfter = gradientService.getUsage();
+  const l1Count = usageAfter.layers['l1']?.count ?? 0;
+  const l2Count = usageAfter.layers['l2']?.count ?? 0;
   const totalCount = l1Count + l2Count;
 
   assert.ok(l1Count <= 3, 'L1不超过容量上限');
@@ -73,7 +84,6 @@ function testFullCapacityEviction() {
 
   console.log('✅ 边界测试3通过：双满场景自动淘汰，容量严格封顶');
 }
-
 
 // 测试4：超长文本自动截断，不写入完整长内容
 function testLongTextTruncate() {
@@ -90,7 +100,6 @@ function testLongTextTruncate() {
 
   console.log('✅ 边界测试4通过：超长文本自动截断，长度受控');
 }
-
 
 // 执行所有测试
 function runMonitorBoundaryTests() {

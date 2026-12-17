@@ -21,7 +21,7 @@ function buildTestItem(fidelity: 'high' | 'medium_high' | 'medium', content: str
 }
 
 function buildTestEnv() {
-  const store = new GradientMemoryStore({ l1_max_count: 10, l2_max_count: 20 });
+  const store = new GradientMemoryStore();
   const gradientService = new GradientMemoryService(store);
   const adapter = new ConfidenceAdapterService(gradientService);
   return { store, gradientService, adapter };
@@ -151,6 +151,7 @@ function runConfidenceTests() {
 }
 
 runConfidenceTests();
+
 
 // 终端执行
 // npx tsx src/permanent-memory/__tests__/confidence-adapter.test.ts

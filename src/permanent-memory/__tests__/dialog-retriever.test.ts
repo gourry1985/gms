@@ -14,7 +14,7 @@ import type { CoreEntity } from '../types/permanent-memory.types.js';
 function buildTestEnv() {
   const permanentStore = new PermanentMemoryStore();
   const permanentService = new PermanentMemoryService(permanentStore);
-  const gradientStore = new GradientMemoryStore({ l1_max_count: 10, l2_max_count: 20 });
+  const gradientStore = new GradientMemoryStore();
   const gradientService = new GradientMemoryService(gradientStore);
   const scheduler = new MemorySchedulerService(permanentService, gradientService);
   const confidenceAdapter = new ConfidenceAdapterService(gradientService);
@@ -25,7 +25,6 @@ function buildTestEnv() {
     content: '项目A下周三交付',
     role: 'user',
     entity_tags: ['项目A', '交付'],
-    source_dialog_id: 'd1',
     weight: 50,
   });
 

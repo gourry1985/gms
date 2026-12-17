@@ -30,7 +30,7 @@ function runFullPipelineTest() {
   // ========== 步骤1：全链路环境初始化 ==========
   const permanentStore = new PermanentMemoryStore();
   const permanentService = new PermanentMemoryService(permanentStore);
-  const gradientStore = new GradientMemoryStore({ l1_max_count: 10, l2_max_count: 20 });
+  const gradientStore = new GradientMemoryStore();
   const gradientService = new GradientMemoryService(gradientStore);
   const scheduler = new MemorySchedulerService(permanentService, gradientService);
   const confidenceAdapter = new ConfidenceAdapterService(gradientService);
@@ -45,21 +45,18 @@ function runFullPipelineTest() {
     content: '项目A下周启动需求评审',
     role: 'user',
     entity_tags: ['评审', '排期'],
-    source_dialog_id: 'd1',
     weight: 50,
   });
   const forgetMemoryId = gradientService.addMemory({
     content: '项目A原定使用旧方案',
     role: 'user',
     entity_tags: ['方案', '旧版'],
-    source_dialog_id: 'd2',
     weight: 50,
   });
   const correctMemoryId = gradientService.addMemory({
     content: '项目A原定下周五交付',
     role: 'user',
     entity_tags: ['交付', '排期'],
-    source_dialog_id: 'd3',
     weight: 50,
   });
 

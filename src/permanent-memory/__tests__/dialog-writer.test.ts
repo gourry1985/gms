@@ -7,7 +7,7 @@ import { DialogWriterService } from '../service/dialog-writer.service.js';
 
 /** 测试辅助：初始化测试环境 */
 function buildTestEnv() {
-  const store = new GradientMemoryStore({ l1_max_count: 20, l2_max_count: 30 });
+  const store = new GradientMemoryStore();
   const gradientService = new GradientMemoryService(store);
   const writer = new DialogWriterService(gradientService);
   return { store, gradientService, writer };

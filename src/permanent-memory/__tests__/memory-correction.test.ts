@@ -8,7 +8,7 @@ import type { UnifiedMemoryItem } from '../types/memory-scheduler.types.js';
 
 /** 测试辅助：快速初始化测试环境 */
 function buildTestEnv() {
-  const store = new GradientMemoryStore({ l1_max_count: 10, l2_max_count: 20 });
+  const store = new GradientMemoryStore();
   const gradientService = new GradientMemoryService(store);
   const correctionService = new MemoryCorrectionService(gradientService);
   return { store, gradientService, correctionService };
@@ -64,12 +64,11 @@ function testNormalDialogNoIntent() {
 
 // 测试5：修正操作生效：内容更新，权重按公式重置为初始值
 function testCorrectMemoryAction() {
-  const { store, gradientService, correctionService } = buildTestEnv();
+  const { gradientService, correctionService } = buildTestEnv();
   const memoryId = gradientService.addMemory({
     content: '原记忆内容：项目下周五交付',
     role: 'user',
     entity_tags: ['项目'],
-    source_dialog_id: 'd1',
     weight: 50, // 手动指定50，仅用于测试新增
   });
 
@@ -95,7 +94,6 @@ function testBoostMemoryAction() {
     content: '测试加固记忆',
     role: 'user',
     entity_tags: ['测试'],
-    source_dialog_id: 'd1',
     weight: 50,
   });
 
@@ -116,7 +114,6 @@ function testForgetMemoryAction() {
     content: '要被遗忘的记忆',
     role: 'user',
     entity_tags: ['测试'],
-    source_dialog_id: 'd1',
     weight: 50,
   });
 
@@ -137,7 +134,6 @@ function testFullConversationHandle() {
     content: '原记忆内容',
     role: 'user',
     entity_tags: ['测试'],
-    source_dialog_id: 'd1',
     weight: 50,
   });
 

@@ -11,13 +11,22 @@ import { MemoryCorrectionService } from '../service/memory-correction.service.js
 import { DialogWriterService } from '../service/dialog-writer.service.js';
 import { DialogRetrieverService } from '../service/dialog-retriever.service.js';
 import { MonitorService } from '../service/monitor.service.js';
-import type { CoreEntity } from '../types/permanent-memory.types.js';
+import { DEFAULT_GRADIENT_CONFIG } from '../config/gradient-memory.default.js';
+import type { GradientLayerConfig } from '../types/gradient-layer.types.js';
 
 function buildAcceptanceEnv() {
   const permanentStore = new PermanentMemoryStore();
   const permanentService = new PermanentMemoryService(permanentStore);
-  // 小容量配置，快速触发迁移，模拟长期使用效果
-  const gradientStore = new GradientMemoryStore({ l1_max_count: 3, l2_max_count: 3 });
+
+  // 默认配置可能包含 l1/l2/l3 多层；验收用例只验证双层容量封顶，裁剪为 l1 + l2 并设容量 3
+  const defaultL1 = DEFAULT_GRADIENT_CONFIG.layers.find(l => l.layer_id === 'l1')!;
+  const defaultL2 = DEFAULT_GRADIENT_CONFIG.layers.find(l => l.layer_id === 'l2')!;
+  const twoLayers: GradientLayerConfig[] = [
+    { ...defaultL1, max_count: 3, lower_layer: null, upper_layer: 'l2' },
+    { ...defaultL2, max_count: 3, lower_layer: 'l1', upper_layer: null },
+  ];
+
+  const gradientStore = new GradientMemoryStore({ layers: twoLayers });
   const gradientService = new GradientMemoryService(gradientStore);
   const scheduler = new MemorySchedulerService(permanentService, gradientService);
   const confidenceAdapter = new ConfidenceAdapterService(gradientService);
@@ -26,7 +35,7 @@ function buildAcceptanceEnv() {
   const dialogRetriever = new DialogRetrieverService(gradientService, scheduler, confidenceAdapter);
   const monitor = new MonitorService(gradientService, permanentService);
 
-  // 预置1条永久实体，作为最高真值基底
+  // 预置 1 条永久实体，作为最高真值基底
   permanentService.addEntity({
     entity_id: 'e_user',
     entity_type: 'person',
@@ -70,29 +79,28 @@ function runStage1Acceptance() {
 
   // 触发迁移，模拟后台整理
   const usageBefore = gradientService.getUsage();
-  if (usageBefore.should_trigger_migration) {
-    gradientService.migrateToL2();
+  if (usageBefore.layers['l1']?.should_trigger_migration) {
+    gradientService.migrateUp();
   }
   const usageAfter = gradientService.getUsage();
 
   assert.ok(writeResult.success_count >= 3, '有效对话应正常写入记忆');
-  assert.ok(usageAfter.l2_count > 0, '写入达到阈值后触发迁移，L2产生记忆');
+  assert.ok((usageAfter.layers['l2']?.count ?? 0) > 0, '写入达到阈值后触发迁移，L2产生记忆');
   console.log('✅ 步骤1通过：对话自动写入正常，容量触发迁移生效');
-
 
   // ========== 步骤2：检索规则与置信度分级验证 ==========
   console.log('\n--- 步骤2：统一检索与置信度分级验证 ---');
-  
+
   // 2.1 调度层验证：永久记忆优先级最高，对应高置信等级
   const schedulerSearch = env.scheduler.search('用户');
   assert.ok(schedulerSearch.total > 0, '检索应命中永久记忆');
   assert.equal(schedulerSearch.items[0]!.source, 'permanent', '永久记忆优先级最高，排在首位');
-  
+
   const schedulerAdapted = env.confidenceAdapter.adaptResult(schedulerSearch);
   assert.equal(schedulerAdapted.items[0]!.confidence_level, 'high', '永久记忆对应高置信等级');
   assert.ok(schedulerAdapted.items[0]!.content_with_confidence.includes('产品经理'), '永久记忆内容准确');
 
-    // 2.2 对话入口验证：提问自动触发检索，梯度记忆分级生效
+  // 2.2 对话入口验证：提问自动触发检索，梯度记忆分级生效
   const gradientSearch = env.dialogRetriever.getContext('项目A什么时候交付？');
   assert.equal(gradientSearch.triggered, true, '提问类语句自动触发检索');
   assert.ok(gradientSearch.total > 0, '应命中梯度记忆');
@@ -100,12 +108,10 @@ function runStage1Acceptance() {
   assert.ok(gradientSearch.formatted_text.includes('[中置信]'), 'L2梯度记忆标记为中置信');
   assert.ok(gradientSearch.formatted_text.includes('记忆内容使用规则'), '同步附带使用规范');
 
-
   console.log('✅ 步骤2通过：永久记忆优先级与高置信规则生效，对话自动检索与分级规则正常');
 
   // ========== 步骤3：记忆修正1轮生效 ==========
   console.log('\n--- 步骤3：对话式记忆修正验证 ---');
-  // 从梯度记忆检索结果中找到待修正的目标条目
   const targetItem = gradientSearch.raw_items.find(i => i.content.includes('下周五交付'));
   assert.ok(targetItem !== undefined, '找到待修正的目标记忆');
 
@@ -115,7 +121,6 @@ function runStage1Acceptance() {
   );
   assert.equal(correctResult.success, true, '修正操作执行成功');
 
-  // 立刻检索验证修正生效
   const afterCorrectSearch = dialogRetriever.getContext('项目A什么时候交付？');
   const hasNewContent = afterCorrectSearch.formatted_text.includes('下周三交付');
   assert.equal(hasNewContent, true, '修正后1轮内检索到新内容，立即生效');
@@ -123,17 +128,15 @@ function runStage1Acceptance() {
 
   // ========== 步骤4：对话式遗忘操作验证 ==========
   console.log('\n--- 步骤4：对话式遗忘验证 ---');
-  // 检索词包含提问触发词「什么」+ 核心关键词「咖啡」，正常触发检索且匹配标签加分
   const forgetSearch = dialogRetriever.getContext('咖啡是什么？');
   assert.ok(forgetSearch.total > 0, '应命中相关记忆');
-  
+
   const forgetItem = forgetSearch.raw_items[0];
   assert.ok(forgetItem.content.includes('喝咖啡'), '找到待遗忘的目标记忆');
 
   const forgetResult = correctionService.handleConversation('请忘记这段记忆', forgetItem);
   assert.equal(forgetResult.success, true, '遗忘操作执行成功');
 
-  // 再次检索验证不再返回
   const afterForgetSearch = dialogRetriever.getContext('咖啡是什么？');
   const hasForgotten = afterForgetSearch.formatted_text.includes('喝咖啡');
   assert.equal(hasForgotten, false, '遗忘后的记忆低于权重阈值，不再被检索召回');
@@ -149,18 +152,19 @@ function runStage1Acceptance() {
 
   // ========== 步骤6：容量严格封顶验证 ==========
   console.log('\n--- 步骤6：容量封顶验证 ---');
-  // 持续大量写入，验证总容量不突破上限
   for (let i = 0; i < 20; i++) {
     dialogWriter.writeSingle({ content: `批量对话第${i}条，是测试内容`, role: 'user' });
     const usage = gradientService.getUsage();
-    if (usage.should_trigger_migration) {
-      gradientService.migrateToL2();
+    if (usage.layers['l1']?.should_trigger_migration) {
+      gradientService.migrateUp();
     }
   }
 
   const finalUsage = gradientService.getUsage();
-  assert.ok(finalUsage.l1_count <= 3, 'L1容量始终不超过上限');
-  assert.ok(finalUsage.l2_count <= 3, 'L2容量始终不超过上限');
+  const finalL1 = finalUsage.layers['l1']?.count ?? 0;
+  const finalL2 = finalUsage.layers['l2']?.count ?? 0;
+  assert.ok(finalL1 <= 3, 'L1容量始终不超过上限');
+  assert.ok(finalL2 <= 3, 'L2容量始终不超过上限');
   assert.ok(finalUsage.total_count <= 6, '梯度记忆总容量严格封顶，无无限增长');
   console.log('✅ 步骤6通过：容量严格封顶，双满场景自动淘汰，无超限增长');
 
