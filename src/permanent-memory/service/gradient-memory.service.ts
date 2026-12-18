@@ -24,6 +24,7 @@ import type { MetricsSnapshot, StorageMetrics } from '../types/metrics.types.js'
 import { MemoryAuditLogger } from './audit-logger.js';
 import { searchAcrossLayers } from './gradient-search.helper.js';
 import { MergeEnhanceEngine } from './gradient-merge-enhance.engine.js';
+import { GradientMigrationEngine } from './gradient-migration.engine.js';
 
 /**
  * 梯度记忆业务层：配置驱动的多层级写入、检索、迁移、权重管理
@@ -31,7 +32,7 @@ import { MergeEnhanceEngine } from './gradient-merge-enhance.engine.js';
  */
 export class GradientMemoryService {
   private store: GradientMemoryStore;
-  private migrationLocked = false;
+  private migrationEngine: GradientMigrationEngine;
   // 异步合并增强定时器
   private mergeEnhanceEngine: MergeEnhanceEngine;
   // 技能记忆域：独立的 Service 实例，复用全部现有逻辑
@@ -45,9 +46,22 @@ export class GradientMemoryService {
     this.auditLogger = new MemoryAuditLogger(
       () => this.store.getConfig().audit_log?.enable === true
     );
+
+    this.migrationEngine = new GradientMigrationEngine({
+      store: this.store,
+      getUsage: () => this.getUsage(),
+      logAudit: (action, memoryId, detail) => this.logAudit(action, memoryId, detail),
+      incMetric: (key, value) => {
+        if (value === undefined) this.metrics.inc(key);
+        else this.metrics.inc(key, value);
+      },
+      recordMigrate: (durationMs) => this.metrics.recordMigrate(durationMs),
+      recordLockHold: (durationMs) => this.metrics.recordLockHold(durationMs),
+    });
+
     this.mergeEnhanceEngine = new MergeEnhanceEngine({
       store: this.store,
-      isMigrationLocked: () => this.migrationLocked,
+      isMigrationLocked: () => this.migrationEngine.isLocked(),
       getBottomStore: () => this.getBottomStore(),
       getMemoryById: (id) => this.getMemoryById(id),
       mergeMemories: (a, b) => this.mergeMemories(a, b),
@@ -57,6 +71,7 @@ export class GradientMemoryService {
         else this.metrics.inc(key, value);
       },
     });
+
     // 传入 skillStore 时自动挂载技能记忆域
     if (skillStore) {
       this.skillService = new GradientMemoryService(skillStore);
@@ -105,10 +120,6 @@ export class GradientMemoryService {
 
   private emptySearchResult(): SearchResult {
     return { total: 0, items: [], layer_counts: {} };
-  }
-
-  private emptyUsageSnapshot(): UsageSnapshot {
-    return { layers: {}, total_count: 0, total_capacity: 0, should_trigger_purge: false };
   }
 
   // ========== 监控指标读取 ==========
@@ -264,108 +275,6 @@ export class GradientMemoryService {
       should_trigger_purge: shouldTriggerPurge,
     };
   }
-
-  // ========== 迁移逻辑 ==========
-  /**
-   * 最底层向上一层迁移：低权重优先，自动按目标层规则提纯
-   */
-  // migrateUp(options?: {
-  // purify?: PurifyHook;
-  // }): MigrationResult {
-  // const config = this.store.getConfig();
-  // const sourceStore = this.getBottomStore();
-  // const sourceConfig = sourceStore.getConfig();
-  // const targetLayerId = sourceConfig.upper_layer;
-
-  // // 最顶层无法向上迁移
-  // if (!targetLayerId) {
-  // const before = this.getUsage();
-  // return {
-  // migrated: 0,
-  // migrated_ids: [],
-  // source_layer: sourceConfig.layer_id,
-  // target_layer: '',
-  // before,
-  // after: before,
-  // stopped_reason: 'not_triggered',
-  // };
-  // }
-
-  // const targetStore = this.store.getLayerStore(targetLayerId);
-  // if (!targetStore) throw new Error(`[配置错误] 目标层级「${targetLayerId}」不存在`);
-  // const targetConfig = targetStore.getConfig();
-  // const purifyRules = targetConfig.purify_rules;
-
-  // const before = this.getUsage();
-  // const migratedIds: string[] = [];
-
-  // if (!before.layers[sourceConfig.layer_id]?.should_trigger_migration) {
-  // return {
-  // migrated: 0,
-  // migrated_ids: [],
-  // source_layer: sourceConfig.layer_id,
-  // target_layer: targetLayerId,
-  // before,
-  // after: before,
-  // stopped_reason: 'not_triggered',
-  // };
-  // }
-
-  // // 低权重优先：权重升序，同权重先迁更早创建的
-  // const candidates = sourceStore.getSortedByWeight();
-  // let stoppedReason: MigrationResult['stopped_reason'] = 'reach_stop_threshold';
-
-  // for (const item of candidates) {
-  // if (sourceStore.getUsage().usage_ratio <= sourceConfig.stop_threshold) {
-  // stoppedReason = 'reach_stop_threshold';
-  // break;
-  // }
-
-  // const purified = options?.purify?.(item, purifyRules) ?? null;
-
-  // // 写入目标层
-  // targetStore.addItem({
-  // content: purified?.content?.trim() || item.content,
-  // role: item.role,
-  // entity_tags: item.entity_tags,
-  // category_tags: purified?.category_tags ?? item.category_tags,
-  // emotion_tags: item.emotion_tags,
-  // weight: Math.round((purified?.weight ?? item.weight) * targetConfig.weight_decay_rate),
-  // });
-
-  // sourceStore.removeItem(item.memory_id);
-  // migratedIds.push(item.memory_id);
-  // }
-
-  // if (migratedIds.length === candidates.length) {
-  // stoppedReason = 'all_migrated';
-  // }
-
-  // // 目标层为最高层时，超容自动淘汰
-  // if (targetConfig.upper_layer === null) {
-  // const targetUsage = targetStore.getUsage();
-  // if (targetUsage.count > targetConfig.max_count) {
-  // const overflowCount = targetUsage.count - targetConfig.max_count;
-  // targetStore.evictLowest(overflowCount);
-  // console.debug(`[GradientMemory] ${targetLayerId} 层溢出，淘汰 ${overflowCount} 条最低权重记忆`);
-  // stoppedReason = 'target_full';
-  // }
-  // }
-
-  // console.debug(
-  // `[GradientMemory] 迁移完成：${migratedIds.length} 条，停止原因 ${stoppedReason}，档位 ${purifyRules.stage}`
-  // );
-
-  // return {
-  // migrated: migratedIds.length,
-  // migrated_ids: migratedIds,
-  // source_layer: sourceConfig.layer_id,
-  // target_layer: targetLayerId,
-  // before,
-  // after: this.getUsage(),
-  // stopped_reason: stoppedReason,
-  // };
-  // }
 
   /**
    * 无效内容过滤规则
@@ -919,29 +828,6 @@ export class GradientMemoryService {
   }
 
   /**
-   * 淘汰指定层最低权重的若干条目，并为每条被淘汰记忆写审计日志
-   * 不改变 Store 公开 API，由 Service 统一承接溯源记录
-   */
-  private evictLowestWithAudit(store: GradientLayerStore, layerId: string, count: number): number {
-    if (count <= 0) return 0;
-    const victims = store.getSortedByWeight().slice(0, count);
-    for (const victim of victims) {
-      this.logAudit('evict', victim.memory_id, {
-        layer_id: layerId,
-        content: victim.content,
-        weight: victim.weight,
-        role: victim.role,
-        entity_tags: victim.entity_tags,
-        category_tags: victim.category_tags,
-        emotion_tags: victim.emotion_tags,
-        create_time: victim.create_time,
-        reason: 'capacity_overflow',
-      });
-    }
-    return store.evictLowest(count);
-  }
-
-  /**
    * 按 ID 查找所有命中层
    */
   private findMemoryEntries(memoryId: string): Array<{
@@ -1431,7 +1317,7 @@ export class GradientMemoryService {
       return false;
     }
   }
-  
+
   // ========== 异步合并增强（委托引擎） ==========
 
   runMergeEnhanceOnce(): MergeEnhanceResult {
@@ -1446,282 +1332,12 @@ export class GradientMemoryService {
     this.mergeEnhanceEngine.stop();
   }
 
-  // ========== 迁移逻辑（迁移锁 + 按层） ==========
-
-  /**
-   * 内部：迁移指定层到其上层
-   * 独立记忆模型：目标层生成新 memory_id，源层旧条目删除；
-   * 映射关系通过 MigrationResult.mappings 与审计日志保留。
-   * 顶层（upper_layer===null）超容时执行 evictLowestWithAudit
-   */
-  private migrateLayerUpInternal(
-    layerId: string,
-    options?: { purify?: PurifyHook }
-  ): MigrationResult {
-    const config = this.store.getConfig();
-    const sourceStore = this.store.getLayerStore(layerId);
-    if (!sourceStore) throw new Error(`[内部错误] 层级「${layerId}」存储不存在`);
-    const sourceConfig = sourceStore.getConfig();
-    const targetLayerId = sourceConfig.upper_layer;
-
-    const before = this.getUsage();
-
-    // 顶层：满容淘汰最低权重
-    if (!targetLayerId) {
-      const usage = sourceStore.getUsage();
-      const overflow = usage.count - sourceConfig.max_count;
-      let evicted = 0;
-      if (overflow > 0) {
-        evicted = this.evictLowestWithAudit(sourceStore, layerId, overflow);
-        console.debug(`[GradientMemory] 顶层 ${layerId} 溢出，淘汰 ${evicted} 条最低权重记忆`);
-        if (evicted > 0) this.metrics.inc('migrate_evicted_count', evicted);
-      }
-      return {
-        migrated: evicted,
-        migrated_ids: [],
-        mappings: [],
-        source_layer: layerId,
-        target_layer: '',
-        before,
-        after: this.getUsage(),
-        stopped_reason: evicted > 0 ? 'target_full' : 'not_triggered',
-      };
-    }
-
-    const targetStore = this.store.getLayerStore(targetLayerId);
-    if (!targetStore) throw new Error(`[配置错误] 目标层级「${targetLayerId}」不存在`);
-    const targetConfig = targetStore.getConfig();
-    const purifyRules = targetConfig.purify_rules;
-
-    if (!before.layers[layerId]?.should_trigger_migration) {
-      return {
-        migrated: 0,
-        migrated_ids: [],
-        mappings: [],
-        source_layer: layerId,
-        target_layer: targetLayerId,
-        before,
-        after: before,
-        stopped_reason: 'not_triggered',
-      };
-    }
-
-    const migratedIds: string[] = [];
-    const mappings: MigrationMapping[] = [];
-    const candidates = sourceStore.getSortedByWeight();
-    let stoppedReason: MigrationResult['stopped_reason'] = 'reach_stop_threshold';
-
-    for (const item of candidates) {
-      if (sourceStore.getUsage().usage_ratio <= sourceConfig.stop_threshold) {
-        stoppedReason = 'reach_stop_threshold';
-        break;
-      }
-
-      const purifyHookProvided = options?.purify !== undefined;
-      const purified = options?.purify?.(item, purifyRules) ?? null;
-      const newContent = purified?.content?.trim() || item.content;
-      const newCategoryTags = [...(purified?.category_tags ?? item.category_tags)];
-      const newWeight = Math.round(
-        (purified?.weight ?? item.weight) * targetConfig.weight_decay_rate
-      );
-
-      // 目标层生成新的 memory_id，不在记忆本体存来源指针
-      const newId = targetStore.addItem({
-        content: newContent,
-        role: item.role,
-        entity_tags: [...item.entity_tags],
-        category_tags: newCategoryTags,
-        emotion_tags: [...item.emotion_tags],
-        weight: newWeight,
-      });
-
-      sourceStore.removeItem(item.memory_id);
-
-      migratedIds.push(newId);
-      mappings.push({
-        old_id: item.memory_id,
-        new_id: newId,
-        source_layer: layerId,
-        target_layer: targetLayerId,
-        old_content: item.content,
-        new_content: newContent,
-        old_weight: item.weight,
-        new_weight: newWeight,
-        purified: purified !== null,
-      });
-
-      this.logAudit('migrate', newId, {
-        old_id: item.memory_id,
-        new_id: newId,
-        source_layer: layerId,
-        target_layer: targetLayerId,
-        old_content: item.content,
-        new_content: newContent,
-        old_weight: item.weight,
-        new_weight: newWeight,
-        weight_decay_rate: targetConfig.weight_decay_rate,
-        purify_hook_provided: purifyHookProvided,
-        purified: purified !== null,
-        purify_stage: purifyRules.stage,
-        role: item.role,
-        entity_tags: item.entity_tags,
-        category_tags: newCategoryTags,
-        emotion_tags: item.emotion_tags,
-      });
-    }
-
-    if (migratedIds.length === candidates.length) {
-      stoppedReason = 'all_migrated';
-    }
-    if (migratedIds.length > 0) {
-      this.metrics.inc('migrate_migrated_count', migratedIds.length);
-    }
-
-    if (targetConfig.upper_layer === null) {
-      const targetUsage = targetStore.getUsage();
-      if (targetUsage.count > targetConfig.max_count) {
-        const overflowCount = targetUsage.count - targetConfig.max_count;
-        const evictedCount = this.evictLowestWithAudit(targetStore, targetLayerId, overflowCount);
-        console.debug(
-          `[GradientMemory] ${targetLayerId} 层溢出，淘汰 ${evictedCount} 条最低权重记忆`
-        );
-        if (evictedCount > 0) this.metrics.inc('migrate_evicted_count', evictedCount);
-        stoppedReason = 'target_full';
-      }
-    }
-
-    console.debug(
-      `[GradientMemory] 迁移完成：${layerId} → ${targetLayerId}，${migratedIds.length} 条`
-    );
-    return {
-      migrated: migratedIds.length,
-      migrated_ids: migratedIds,
-      mappings,
-      source_layer: layerId,
-      target_layer: targetLayerId,
-      before,
-      after: this.getUsage(),
-      stopped_reason: stoppedReason,
-    };
-  }
-
-  /**
-   * 异步触发迁移（全局锁、按层顺序、等锁跳过）
-   */
+  // ========== 迁移逻辑（委托引擎） ==========
   triggerMigrationAsync(): boolean {
-    try {
-      if (this.migrationLocked) {
-        console.debug('[GradientMemory] 迁移进行中，本次触发跳过（允许超容等待）');
-        this.metrics.inc('migrate_skipped');
-        return false;
-      }
-
-      const holdStart = performance.now();
-      this.migrationLocked = true;
-      void (async () => {
-        await Promise.resolve();
-        try {
-          // ===== 多轮级联迁移逻辑（必须保留，不要用注释占位） =====
-          const config = this.store.getConfig();
-          const orderedLayers: GradientLayerConfig[] = [];
-          let cursor = config.layers.find((l) => l.lower_layer === null);
-          while (cursor) {
-            orderedLayers.push(cursor);
-            if (cursor.upper_layer === null) break;
-            const next = config.layers.find((l) => l.layer_id === cursor!.upper_layer);
-            if (!next || next === cursor) break;
-            cursor = next;
-          }
-          const maxRounds = orderedLayers.length + 2;
-
-          for (let round = 0; round < maxRounds; round++) {
-            let migratedAny = false;
-
-            for (const layer of orderedLayers) {
-              const store = this.store.getLayerStore(layer.layer_id);
-              if (!store) continue;
-              const usage = store.getUsage();
-              const isTop = layer.upper_layer === null;
-              const shouldRun = isTop
-                ? usage.count > layer.max_count
-                : usage.should_trigger_migration;
-
-              if (shouldRun) {
-                this.migrateLayerUpInternal(layer.layer_id);
-                migratedAny = true;
-                break; // 一次只处理一层，重新从底层开始检查
-              }
-            }
-
-            if (!migratedAny) break;
-          }
-          // ===== 多轮级联迁移逻辑结束 =====
-        } catch (err) {
-          console.error('[GradientMemory] 异步迁移异常：', err);
-        } finally {
-          this.migrationLocked = false;
-          this.metrics.recordLockHold(performance.now() - holdStart);
-        }
-      })();
-
-      this.metrics.inc('migrate_triggered');
-      return true;
-    } catch (err) {
-      this.metrics.inc('internal_error');
-      console.error('[GradientMemory] triggerMigrationAsync 异常:', err);
-      return false;
-    }
+    return this.migrationEngine.triggerMigrationAsync();
   }
 
-  /**
-   * [修改] 同步 migrateUp 保留兼容，底层迁移并尊重全局锁
-   */
   migrateUp(options?: { purify?: PurifyHook }): MigrationResult {
-    try {
-      const start = performance.now();
-      const result = this._migrateUpInternal(options);
-      this.metrics.recordMigrate(performance.now() - start);
-      return result;
-    } catch (err) {
-      this.metrics.inc('internal_error');
-      console.error('[GradientMemory] migrateUp 异常:', err);
-      return {
-        migrated: 0,
-        migrated_ids: [],
-        mappings: [],
-        source_layer: '',
-        target_layer: '',
-        before: this.emptyUsageSnapshot(),
-        after: this.emptyUsageSnapshot(),
-        stopped_reason: 'not_triggered',
-      };
-    }
-  }
-
-  // 原 migrateUp 方法体迁入，逻辑不变
-  private _migrateUpInternal(options?: { purify?: PurifyHook }): MigrationResult {
-    const bottomConfig = this.store.getConfig().layers.find((l) => l.lower_layer === null);
-    if (!bottomConfig) throw new Error('[配置错误] 未找到最底层配置');
-
-    if (this.migrationLocked) {
-      const before = this.getUsage();
-      return {
-        migrated: 0,
-        migrated_ids: [],
-        mappings: [],
-        source_layer: bottomConfig.layer_id,
-        target_layer: bottomConfig.upper_layer ?? '',
-        before,
-        after: before,
-        stopped_reason: 'not_triggered',
-      };
-    }
-
-    this.migrationLocked = true;
-    try {
-      return this.migrateLayerUpInternal(bottomConfig.layer_id, options);
-    } finally {
-      this.migrationLocked = false;
-    }
+    return this.migrationEngine.migrateUp(options);
   }
 }

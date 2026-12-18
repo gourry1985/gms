@@ -2771,7 +2771,7 @@ function testMergeEnhanceBatchLimit() {
 }
 
 // 测试93：迁移锁期间跳过合并增强
-function testMergeEnhanceSkipWhenLocked() {
+async function testMergeEnhanceSkipWhenLocked() {
   const store = new GradientMemoryStore();
   const service = new GradientMemoryService(store);
 
@@ -2782,13 +2782,18 @@ function testMergeEnhanceSkipWhenLocked() {
     entity_tags: ['共享'],
   });
 
-  (service as any).migrationLocked = true;
+  // 通过公开的异步迁移入口持锁，不直接操作私有字段
+  const triggered = service.triggerMigrationAsync();
+  assert.equal(triggered, true, '首次触发异步迁移应成功持锁');
+
   const res = service.runMergeEnhanceOnce();
   assert.equal(res.scanned, 0, '持锁期间应直接跳过');
   assert.equal(res.merged, 0);
   assert.equal(service.getMemoryById(lowId) !== null, true, '低权未合并');
   assert.equal(store.getLayerStore('l1')!.getList().length, 2);
-  (service as any).migrationLocked = false;
+
+  // 等待异步迁移结束并释放锁，避免影响后续测试
+  await new Promise((r) => setTimeout(r, 50));
 
   console.log('✅ 测试93通过：迁移锁期间合并增强跳过');
 }
@@ -3547,7 +3552,7 @@ async function runAllTests() {
   testMergeEnhanceSkipUnmatched();
   testMergeEnhanceEntityOverlap();
   testMergeEnhanceBatchLimit();
-  testMergeEnhanceSkipWhenLocked();
+  await testMergeEnhanceSkipWhenLocked();
   testMergeEnhanceStartStop();
   await testMergeEnhanceAutoTimer();
   testMergeEnhanceCrossLayer();
