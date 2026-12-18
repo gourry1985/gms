@@ -567,16 +567,34 @@ export class GradientMemoryService {
    * 不区分记忆归属角色——确认语义是「内容正确」，与谁说的无关
    */
   // [修改] 移除「仅 user 角色加固」限制，改为无条件全层级加固
-  boostMemoryWeight(memoryId: string): void {
+    boostMemoryWeight(memoryId: string): void {
     const config = this.store.getConfig();
-    const item = this.getMemoryById(memoryId);
-    if (!item) {
+    const entries = this.findMemoryEntries(memoryId);
+    if (entries.length === 0) {
       console.debug(`[GradientMemory] 权重加固跳过：记忆 ${memoryId} 不存在`);
       return;
     }
 
+    const before = entries.map((entry) => ({
+      layer_id: entry.layerConfig.layer_id,
+      content: entry.item.content,
+      weight: entry.item.weight,
+    }));
+
     this.forEachStore((store) => {
       store.addWeight(memoryId, config.weight.confirm_boost);
+    });
+
+    const after = entries.map((entry) => ({
+      layer_id: entry.layerConfig.layer_id,
+      content: entry.item.content,
+      weight: entry.item.weight,
+    }));
+
+    this.logAudit('boost_weight', memoryId, {
+      delta: config.weight.confirm_boost,
+      before,
+      after,
     });
 
     console.debug(`[GradientMemory] 记忆权重加固: ${memoryId} +${config.weight.confirm_boost}`);
@@ -589,24 +607,46 @@ export class GradientMemoryService {
    * - 时间刷新：updateItemContent / setWeight 内部自动刷新 update_time
    */
   // [修改] 新内容判断改用 !== undefined，支持清空内容；单次遍历完成内容+权重更新
-  resetMemoryWeight(memoryId: string, newContent?: string): void {
-    const item = this.getMemoryById(memoryId);
-    if (!item) {
+    resetMemoryWeight(memoryId: string, newContent?: string): void {
+    const entries = this.findMemoryEntries(memoryId);
+    if (entries.length === 0) {
       console.debug(`[GradientMemory] 权重重置跳过：记忆 ${memoryId} 不存在`);
       return;
     }
 
+    const firstItem = entries[0]!.item;
     const newWeight = this.calcInitialWeight({
       weight: undefined,
-      emotion_tags: item.emotion_tags,
-      is_user_active: item.role === 'user',
+      emotion_tags: firstItem.emotion_tags,
+      is_user_active: firstItem.role === 'user',
     });
+
+    const before = entries.map((entry) => ({
+      layer_id: entry.layerConfig.layer_id,
+      content: entry.item.content,
+      weight: entry.item.weight,
+    }));
 
     this.forEachStore((store) => {
       if (newContent !== undefined) {
         store.updateItemContent(memoryId, newContent);
       }
       store.setWeight(memoryId, newWeight);
+    });
+
+    const after = entries.map((entry) => ({
+      layer_id: entry.layerConfig.layer_id,
+      content: entry.item.content,
+      weight: entry.item.weight,
+    }));
+
+    this.logAudit('reset_weight', memoryId, {
+      old_content: before.map((b) => b.content),
+      new_content: newContent,
+      final_content: firstItem.content,
+      new_weight: newWeight,
+      before,
+      after,
     });
 
     console.debug(`[GradientMemory] 记忆权重重置: ${memoryId} → ${newWeight}`);
@@ -629,18 +669,29 @@ export class GradientMemoryService {
    * 全层级更新记忆内容
    */
   updateMemoryContent(memoryId: string, newContent: string): void {
+    const before = this.snapshotEntries(this.findMemoryEntries(memoryId));
     this.forEachStore((store) => {
       store.updateItemContent(memoryId, newContent);
+    });
+    const after = this.snapshotEntries(this.findMemoryEntries(memoryId));
+    this.logAudit('update_content', memoryId, {
+      new_content: newContent,
+      before,
+      after,
     });
     console.debug(`[GradientMemory] 记忆内容更新: ${memoryId}`);
   }
 
-  /**
-   * 全层级设置记忆权重
-   */
   setMemoryWeight(memoryId: string, weight: number): void {
+    const before = this.snapshotEntries(this.findMemoryEntries(memoryId));
     this.forEachStore((store) => {
       store.setWeight(memoryId, weight);
+    });
+    const after = this.snapshotEntries(this.findMemoryEntries(memoryId));
+    this.logAudit('set_weight', memoryId, {
+      target_weight: weight,
+      before,
+      after,
     });
     console.debug(`[GradientMemory] 记忆权重设置: ${memoryId} → ${weight}`);
   }
@@ -832,7 +883,6 @@ export class GradientMemoryService {
         is_user_active: params.role === 'user',
       });
 
-      // 1. 寻找候选记忆
       if (conflictConfig.enable) {
         const searchKey =
           params.entity_tags && params.entity_tags.length > 0 && params.entity_tags[0]
@@ -842,38 +892,55 @@ export class GradientMemoryService {
         const candidates = this.search(searchKey, { top_n: 5 }).items;
 
         for (const oldMem of candidates) {
-          // 【第一步：优先判断矛盾】
           const hasConflict = this.checkOppositeWords(
             oldMem.content,
             params.content,
             conflictConfig.opposite_words_map
           );
           if (hasConflict) {
-            console.debug(`[GradientMemory] 发现矛盾记忆，旧记忆静默降权：${oldMem.memory_id}`);
+            const before = this.snapshotEntries(this.findMemoryEntries(oldMem.memory_id));
             this.forEachStore((store) => {
               const current = store.getItemById(oldMem.memory_id);
               if (current) {
                 store.setWeight(oldMem.memory_id, Math.floor(current.weight * 0.5));
               }
             });
+            const after = this.snapshotEntries(this.findMemoryEntries(oldMem.memory_id));
+            this.logAudit('conflict_demote', oldMem.memory_id, {
+              reason: 'opposite_words',
+              old_content: oldMem.content,
+              new_content_candidate: params.content,
+              before,
+              after,
+            });
+            console.debug(`[GradientMemory] 发现矛盾记忆，旧记忆静默降权：${oldMem.memory_id}`);
             break;
           }
 
-          // 【第二步：再判断相似度】
           const similarity = this.calculateSimilarity(oldMem.content, params.content);
           if (similarity >= conflictConfig.similarity_threshold) {
-            console.debug(`[GradientMemory] 高度重复记忆，提权刷新：${oldMem.memory_id}`);
+            const before = this.snapshotEntries(this.findMemoryEntries(oldMem.memory_id));
             this.forEachStore((store) => {
               store.updateItemContent(oldMem.memory_id, params.content);
               store.addWeight(oldMem.memory_id, 10);
             });
+            const after = this.snapshotEntries(this.findMemoryEntries(oldMem.memory_id));
+            this.logAudit('dedup_refresh', oldMem.memory_id, {
+              reason: 'high_similarity',
+              similarity,
+              old_content: oldMem.content,
+              new_content: params.content,
+              weight_delta: 10,
+              before,
+              after,
+            });
+            console.debug(`[GradientMemory] 高度重复记忆，提权刷新：${oldMem.memory_id}`);
             this.metrics.inc('add_dedup');
             return oldMem.memory_id;
           }
         }
       }
 
-      // 4. 正常执行写入
       const bottomStore = this.getBottomStore();
       const memoryId = bottomStore.addItem({
         content: params.content,
@@ -888,6 +955,17 @@ export class GradientMemoryService {
         bottomStore.removeItem(memoryId);
         return '';
       }
+
+      this.logAudit('add', memoryId, {
+        source: 'addMemoryWithDeduplication',
+        layer_id: bottomStore.getConfig().layer_id,
+        content: params.content,
+        weight: calculatedWeight,
+        role: params.role,
+        entity_tags: params.entity_tags ?? [],
+        category_tags: params.category_tags ?? [],
+        emotion_tags: params.emotion_tags ?? [],
+      });
 
       this.checkBottomCapacity();
       this.metrics.inc('add_dedup');
@@ -951,6 +1029,43 @@ export class GradientMemoryService {
   }
 
   /**
+   * 构造单条记忆的审计快照
+   */
+  private snapshotItem(
+    item: GradientLayerItem,
+    layerId?: string
+  ): Record<string, unknown> {
+    return {
+      memory_id: item.memory_id,
+      ...(layerId ? { layer_id: layerId } : {}),
+      content: item.content,
+      role: item.role,
+      entity_tags: item.entity_tags,
+      category_tags: item.category_tags,
+      emotion_tags: item.emotion_tags,
+      weight: item.weight,
+      create_time: item.create_time,
+      update_time: item.update_time,
+    };
+  }
+
+  /**
+   * 构造多层级条目快照（用于全层级操作、删除、合并溯源）
+   */
+  private snapshotEntries(
+    entries: Array<{
+      store: GradientLayerStore;
+      layerConfig: GradientLayerConfig;
+      item: GradientLayerItem;
+    }>
+  ): Array<Record<string, unknown>> {
+    return entries.map((entry) => ({
+      layer_id: entry.layerConfig.layer_id,
+      ...this.snapshotItem(entry.item),
+    }));
+  }
+
+  /**
    * 淘汰指定层最低权重的若干条目，并为每条被淘汰记忆写审计日志
    * 不改变 Store 公开 API，由 Service 统一承接溯源记录
    */
@@ -998,11 +1113,19 @@ export class GradientMemoryService {
   }
 
   /**
-   * 删除某 ID 在所有层级的条目
+   * 删除某 ID 在所有层级的条目，并记录删除前各层快照
    */
-  private removeItemEverywhere(memoryId: string): void {
+  private removeItemEverywhere(memoryId: string, reason = 'remove'): void {
+    const entries = this.findMemoryEntries(memoryId);
+    const removedItems = this.snapshotEntries(entries);
+
     this.forEachStore((store) => store.removeItem(memoryId));
-    this.logAudit('remove', memoryId);
+
+    this.logAudit('remove', memoryId, {
+      reason,
+      removed_layers: entries.map((e) => e.layerConfig.layer_id),
+      removed_items: removedItems,
+    });
   }
 
   /**
@@ -1058,6 +1181,7 @@ export class GradientMemoryService {
     });
 
     this.logAudit('add', memoryId, {
+      source: 'executeAdd',
       layer_id: bottomStore.getConfig().layer_id,
       content: params.content,
       weight: calculatedWeight,
@@ -1117,6 +1241,13 @@ export class GradientMemoryService {
         }
       }
 
+      const beforeSnapshots = entries.map((entry) => ({
+        layer_id: entry.layerConfig.layer_id,
+        content: entry.item.content,
+        weight: entry.item.weight,
+        update_time: entry.item.update_time,
+      }));
+
       for (const entry of entries) {
         const current = entry.item.content;
         const nextContent =
@@ -1136,7 +1267,22 @@ export class GradientMemoryService {
 
       const first = entries[0]!;
       const updated = first.store.getItemById(memory_id)!;
-      this.logAudit('update', memory_id, { new_content, weight_delta });
+      const afterSnapshots = entries.map((entry) => ({
+        layer_id: entry.layerConfig.layer_id,
+        content: entry.item.content,
+        weight: entry.item.weight,
+        update_time: entry.item.update_time,
+      }));
+
+      this.logAudit('update', memory_id, {
+        old_content: beforeSnapshots.map((s) => s.content),
+        new_content,
+        final_content: updated.content,
+        weight_delta,
+        before: beforeSnapshots,
+        after: afterSnapshots,
+      });
+
       this.metrics.inc('update_success');
 
       return {
@@ -1184,6 +1330,13 @@ export class GradientMemoryService {
       });
 
       if (updateRes.status === 'success') {
+        this.logAudit('adjust', params.memory_id, {
+          old_content: params.old_content,
+          new_content: params.new_content,
+          weight_delta: params.weight_delta,
+          result_content: updateRes.content,
+          result_weight: updateRes.weight,
+        });
         this.metrics.inc('adjust_success');
         return { status: 'success', memory_id: params.memory_id };
       }
@@ -1253,6 +1406,10 @@ export class GradientMemoryService {
         }
       }
 
+      const keepBefore = this.snapshotItem(keep.item, keep.layerConfig.layer_id);
+      const dropEntries = this.findMemoryEntries(drop.item.memory_id);
+      const dropBefore = this.snapshotEntries(dropEntries);
+
       const [earlier, later] =
         a.item.create_time <= b.item.create_time ? [a.item, b.item] : [b.item, a.item];
       const mergedContent =
@@ -1270,8 +1427,24 @@ export class GradientMemoryService {
         weight: mergedWeight,
         ...mergedTags,
       });
-      this.removeItemEverywhere(drop.item.memory_id);
-      this.logAudit('merge', keep.item.memory_id, { removed: drop.item.memory_id, mergedWeight });
+      this.removeItemEverywhere(drop.item.memory_id, 'merge');
+
+      const mergedResult = keep.store.getItemById(keep.item.memory_id);
+      this.logAudit('merge', keep.item.memory_id, {
+        kept_id: keep.item.memory_id,
+        removed_id: drop.item.memory_id,
+        kept_layer_id: keep.layerConfig.layer_id,
+        removed_layers: dropEntries.map((e) => e.layerConfig.layer_id),
+        keep_before: keepBefore,
+        keep_after: mergedResult
+          ? this.snapshotItem(mergedResult, keep.layerConfig.layer_id)
+          : null,
+        removed_before: dropBefore,
+        merged_weight: mergedWeight,
+        merged_content: mergedContent,
+        merged_tags: mergedTags,
+      });
+
       this.metrics.inc('merge');
 
       return {
@@ -1312,8 +1485,10 @@ export class GradientMemoryService {
         return { status: 'failed', reason: 'id_not_found' };
       }
       const oldEntry = entries[0]!;
+      const oldContent = oldEntry.item.content;
+      const oldWeight = oldEntry.item.weight;
       const config = this.store.getConfig();
-      const newWeight = Math.min(100, oldEntry.item.weight + config.weight.confirm_boost);
+      const newWeight = Math.min(100, oldWeight + config.weight.confirm_boost);
 
       const newId = this._executeAddMemory(
         {
@@ -1335,7 +1510,19 @@ export class GradientMemoryService {
         return { status: 'failed', reason: merged.reason ?? 'merge_failed' };
       }
 
-      this.logAudit('boost', memory_id, { new_memory_id: newId, weight: newWeight });
+      this.logAudit('boost', memory_id, {
+        old_memory_id: memory_id,
+        new_memory_id: newId,
+        kept_id: merged.kept_id,
+        removed_id: merged.removed_id,
+        old_content: oldContent,
+        new_content: new_content.trim(),
+        old_weight: oldWeight,
+        target_weight: newWeight,
+        final_weight: merged.weight,
+        final_content: merged.content,
+      });
+
       this.metrics.inc('boost');
       return {
         status: 'success',
@@ -1377,8 +1564,16 @@ export class GradientMemoryService {
     try {
       const entries = this.findMemoryEntries(memoryId);
       if (entries.length === 0) return false;
-      this.removeItemEverywhere(memoryId);
-      this.logAudit('forget', memoryId);
+
+      const snapshots = this.snapshotEntries(entries);
+      const layers = entries.map((e) => e.layerConfig.layer_id);
+
+      this.removeItemEverywhere(memoryId, 'forget');
+      this.logAudit('forget', memoryId, {
+        layers,
+        items: snapshots,
+      });
+
       this.metrics.inc('forget');
       return true;
     } catch (err) {

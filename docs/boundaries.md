@@ -62,3 +62,24 @@ GMS 不会替调用方回答“哪条记忆是对的”。冲突如何裁决、�
 - **旧 ID 的预期失效**：迁移完成后源层旧 `memory_id` 不再存在；调用方若仍持有旧 ID，按 ID 更新/删除会返回 `id_not_found`。需通过检索重新获取新 ID，或从 `MigrationResult.mappings` / 审计日志查询对应关系。
 - **日志溯源**：记忆变更可通过审计日志记录前后内容、权重、层级与 ID 变化。审计日志由 `audit_log.enable` 控制，默认关闭；开启时输出到调试通道，不写入记忆数据本体。
 - **向量检索规划**：核心默认路径不依赖向量数据库或额外重组件，零额外安装成本；后续将把向量检索作为可选高配能力接入，面向高需求场景，不改变核心独立记忆模型与默认轻量链路。
+
+### 审计日志动作与字段
+
+开启 `audit_log.enable` 后，以下变更均输出结构化审计日志（`[GradientMemory][Audit] <action> <memory_id> <JSON detail>`），默认关闭：
+
+| action | 触发操作 | 关键字段 |
+| --- | --- | --- |
+| `add` | 新增记忆（正常/乐观/去重入口） | layer_id、content、weight、role、tags |
+| `update` | `updateMemory` 原地更新 | before/after（各层内容与权重）、new_content、final_content、weight_delta |
+| `adjust` | `adjustMemory` 业务更新成功 | old_content、new_content、weight_delta、result_content、result_weight |
+| `fallback_add` | `adjustMemory` 失败兜底新增 | reason、weight |
+| `dedup_refresh` | 写入时命中高相似重复 | similarity、old_content、new_content、weight_delta、before/after |
+| `conflict_demote` | 写入时命中矛盾词降权 | old_content、new_content_candidate、before/after |
+| `boost_weight` | `boostMemoryWeight` 正向加固 | delta、before/after |
+| `reset_weight` | `resetMemoryWeight` 用户纠正重置 | old_content、new_content、final_content、new_weight、before/after |
+| `update_content` / `set_weight` | 内容/权重直接更新入口 | before/after |
+| `merge` | `mergeMemories` 合并 | kept_id、removed_id、keep_before、keep_after、removed_before、merged_content、merged_tags、merged_weight |
+| `boost` | `boostMemory` 业务加固 | old/new_memory_id、old_content、new_content、old_weight、target_weight、final_weight |
+| `migrate` | 梯度迁移/提纯 | old_id、new_id、source/target_layer、old_content、new_content、old_weight、new_weight、purified、purify_stage |
+| `evict` | 顶层溢出淘汰 | layer_id、content、weight、tags、reason |
+| `remove` / `forget` | 全层级删除 | reason、removed_layers、removed_items 或 layers/items |
