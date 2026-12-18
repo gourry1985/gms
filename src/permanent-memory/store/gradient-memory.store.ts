@@ -21,6 +21,8 @@ export class GradientMemoryStore {
   private layerStores: Map<string, GradientLayerStore>;
   private configFilePath: string;
   private dataFilePath: string;
+  /** 串行写队列，防止并发 saveData 交错 */
+  private saveQueue: Promise<void> = Promise.resolve();
 
   constructor(customConfig?: Partial<GradientMemoryConfig>) {
     this.config = { ...DEFAULT_GRADIENT_CONFIG, ...customConfig };
@@ -74,18 +76,38 @@ export class GradientMemoryStore {
 
   /**
    * 加载记忆数据文件，不存在则初始化为空
+   * 对层级与条目做基础校验与清洗：无效条目跳过并告警，重复 ID 保留首次出现
    */
   async loadData(): Promise<void> {
     try {
       const raw = await fs.readFile(this.dataFilePath, 'utf-8');
-      const parsed = JSON.parse(raw) as Record<string, GradientLayerItem[]>;
+      const parsed: unknown = JSON.parse(raw);
 
-      // 循环加载所有层级数据，按 layer_id 对应
-      for (const [layerId, items] of Object.entries(parsed)) {
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('数据文件顶层结构必须为对象（layer_id → items[]）');
+      }
+
+      const seenIds = new Set<string>();
+      const layerMap = parsed as Record<string, unknown>;
+
+      for (const [layerId, rawItems] of Object.entries(layerMap)) {
         const store = this.layerStores.get(layerId);
-        if (store) {
-          store.replaceAll(items || []);
+        if (!store) {
+          console.warn(`[GradientMemory] 数据包含未知层级「${layerId}」，已忽略`);
+          continue;
         }
+        if (!Array.isArray(rawItems)) {
+          console.warn(`[GradientMemory] 层级「${layerId}」数据不是数组，已忽略`);
+          continue;
+        }
+
+        const sanitized: GradientLayerItem[] = [];
+        for (const candidate of rawItems) {
+          const item = this.sanitizeLoadedItem(candidate, seenIds);
+          if (item) sanitized.push(item);
+        }
+
+        store.replaceAll(sanitized);
       }
 
       console.info('[GradientMemory] 记忆数据文件加载成功');
@@ -103,19 +125,38 @@ export class GradientMemoryStore {
 
   /**
    * 保存记忆数据到磁盘
+   * 原子写（临时文件 + rename）并串行化，避免并发交错或中途崩溃写坏原文件
    */
   async saveData(): Promise<void> {
+    const task = this.saveQueue.then(() => this.saveDataInternal());
+    // 队列吸收失败，避免一次失败阻断后续写入；调用方仍会拿到本次 Promise 的拒绝
+    this.saveQueue = task.catch(() => {});
+    return task;
+  }
+
+  private async saveDataInternal(): Promise<void> {
     try {
       const dir = path.dirname(this.dataFilePath);
       await fs.mkdir(dir, { recursive: true });
 
-      // 循环序列化所有层级数据
       const data: Record<string, Readonly<GradientLayerItem[]>> = {};
       for (const [layerId, store] of this.layerStores) {
         data[layerId] = store.getList();
       }
 
-      await fs.writeFile(this.dataFilePath, JSON.stringify(data, null, 2), 'utf-8');
+      const tmpPath = `${this.dataFilePath}.tmp-${process.pid}-${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 8)}`;
+
+      try {
+        await fs.writeFile(tmpPath, JSON.stringify(data, null, 2), 'utf-8');
+        await fs.rename(tmpPath, this.dataFilePath);
+      } catch (writeErr) {
+        // 清理残留临时文件，避免堆积
+        await fs.rm(tmpPath, { force: true }).catch(() => {});
+        throw writeErr;
+      }
+
       console.debug('[GradientMemory] 记忆数据已持久化到磁盘');
     } catch (err) {
       console.error('[GradientMemory] 数据持久化失败', (err as Error).message);
@@ -132,6 +173,66 @@ export class GradientMemoryStore {
       'utf-8'
     );
     this.config = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  }
+
+  /**
+   * 校验并清洗单条加载的记忆条目
+   * 返回 null 表示该条无效或重复，需跳过
+   */
+  private sanitizeLoadedItem(candidate: unknown, seenIds: Set<string>): GradientLayerItem | null {
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      console.warn('[GradientMemory] 加载跳过：条目不是对象');
+      return null;
+    }
+
+    const raw = candidate as Record<string, unknown>;
+
+    if (typeof raw.memory_id !== 'string' || !raw.memory_id.trim()) {
+      console.warn('[GradientMemory] 加载跳过：缺少合法 memory_id');
+      return null;
+    }
+    if (seenIds.has(raw.memory_id)) {
+      console.warn(`[GradientMemory] 加载跳过：重复 memory_id「${raw.memory_id}」`);
+      return null;
+    }
+    if (typeof raw.content !== 'string') {
+      console.warn(`[GradientMemory] 加载跳过：${raw.memory_id} content 非字符串`);
+      return null;
+    }
+    if (raw.role !== 'user' && raw.role !== 'assistant') {
+      console.warn(`[GradientMemory] 加载跳过：${raw.memory_id} role 非法`);
+      return null;
+    }
+    if (typeof raw.weight !== 'number' || Number.isNaN(raw.weight)) {
+      console.warn(`[GradientMemory] 加载跳过：${raw.memory_id} weight 非数字`);
+      return null;
+    }
+
+    const toStringArray = (v: unknown): string[] =>
+      Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
+    const createTime =
+      typeof raw.create_time === 'number' && !Number.isNaN(raw.create_time)
+        ? raw.create_time
+        : Date.now();
+    const updateTime =
+      typeof raw.update_time === 'number' && !Number.isNaN(raw.update_time)
+        ? raw.update_time
+        : createTime;
+
+    seenIds.add(raw.memory_id);
+
+    return {
+      memory_id: raw.memory_id,
+      content: raw.content,
+      role: raw.role,
+      entity_tags: toStringArray(raw.entity_tags),
+      category_tags: toStringArray(raw.category_tags),
+      emotion_tags: toStringArray(raw.emotion_tags),
+      weight: Math.max(0, Math.min(100, raw.weight)),
+      create_time: createTime,
+      update_time: updateTime,
+    };
   }
 
   // ========== 通用层级访问（标准入口） ==========
