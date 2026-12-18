@@ -23,6 +23,7 @@ import { MemoryMetrics } from './memory-metrics.js';
 import type { MetricsSnapshot, StorageMetrics } from '../types/metrics.types.js';
 import { MemoryAuditLogger } from './audit-logger.js';
 import { searchAcrossLayers } from './gradient-search.helper.js';
+import { MergeEnhanceEngine } from './gradient-merge-enhance.engine.js';
 
 /**
  * 梯度记忆业务层：配置驱动的多层级写入、检索、迁移、权重管理
@@ -32,7 +33,7 @@ export class GradientMemoryService {
   private store: GradientMemoryStore;
   private migrationLocked = false;
   // 异步合并增强定时器
-  private mergeEnhanceTimer: ReturnType<typeof setInterval> | null = null;
+  private mergeEnhanceEngine: MergeEnhanceEngine;
   // 技能记忆域：独立的 Service 实例，复用全部现有逻辑
   private skillService: GradientMemoryService | null = null;
   // 内存监控指标收集器
@@ -44,6 +45,18 @@ export class GradientMemoryService {
     this.auditLogger = new MemoryAuditLogger(
       () => this.store.getConfig().audit_log?.enable === true
     );
+    this.mergeEnhanceEngine = new MergeEnhanceEngine({
+      store: this.store,
+      isMigrationLocked: () => this.migrationLocked,
+      getBottomStore: () => this.getBottomStore(),
+      getMemoryById: (id) => this.getMemoryById(id),
+      mergeMemories: (a, b) => this.mergeMemories(a, b),
+      calculateSimilarity: (a, b) => this.calculateSimilarity(a, b),
+      incMetric: (key, value) => {
+        if (value === undefined) this.metrics.inc(key);
+        else this.metrics.inc(key, value);
+      },
+    });
     // 传入 skillStore 时自动挂载技能记忆域
     if (skillStore) {
       this.skillService = new GradientMemoryService(skillStore);
@@ -1418,158 +1431,19 @@ export class GradientMemoryService {
       return false;
     }
   }
+  
+  // ========== 异步合并增强（委托引擎） ==========
 
-  // ========== 异步合并增强（后期增强） ==========
-
-  /**
-   * 手动执行一次合并增强扫描
-   * 扫描最底层低权重记忆，匹配全层级中更高权重的同源记忆，调用 mergeMemories 合并
-   * 持锁期间跳过；不依赖定时器，便于测试与运维手动整理
-   */
   runMergeEnhanceOnce(): MergeEnhanceResult {
-    try {
-      const empty: MergeEnhanceResult = {
-        scanned: 0,
-        merged: 0,
-        skipped: 0,
-        failed: 0,
-        merged_pairs: [],
-      };
-
-      if (this.migrationLocked) {
-        console.debug('[GradientMemory] 迁移锁持有中，合并增强跳过');
-        return empty;
-      }
-
-      const config = this.store.getConfig();
-      const enhance = config.merge_enhance ?? {
-        enable: false,
-        scan_interval_ms: 300000,
-        low_weight_threshold: 30,
-        similarity_threshold: 0.8,
-        max_batch: 10,
-        candidate_top_n: 5,
-      };
-
-      const result: MergeEnhanceResult = { ...empty };
-
-      const bottomStore = this.getBottomStore();
-      const lowItems = bottomStore
-        .getList()
-        .filter((item) => item.weight <= enhance.low_weight_threshold)
-        .slice(0, enhance.max_batch);
-
-      for (const lowItem of lowItems) {
-        result.scanned += 1;
-
-        const scanned = this.getMemoryById(lowItem.memory_id);
-        if (!scanned || scanned.weight > enhance.low_weight_threshold) {
-          result.skipped += 1;
-          continue;
-        }
-
-        let bestCandidate: GradientLayerItem | null = null;
-        let bestWeight = -1;
-        let bestFidelity = Number.MAX_SAFE_INTEGER;
-
-        for (const layerConfig of config.layers) {
-          const layerStore = this.store.getLayerStore(layerConfig.layer_id);
-          if (!layerStore) continue;
-          for (const cand of layerStore.getList()) {
-            if (cand.memory_id === scanned.memory_id) continue;
-            if (cand.weight <= scanned.weight) continue;
-
-            const entityOverlap = scanned.entity_tags.some((tag) =>
-              cand.entity_tags.some((ct) => ct.toLowerCase() === tag.toLowerCase())
-            );
-            const similarity = this.calculateSimilarity(scanned.content, cand.content);
-            if (!entityOverlap && similarity < enhance.similarity_threshold) continue;
-
-            if (
-              cand.weight > bestWeight ||
-              (cand.weight === bestWeight && layerConfig.fidelity_level < bestFidelity)
-            ) {
-              bestCandidate = cand;
-              bestWeight = cand.weight;
-              bestFidelity = layerConfig.fidelity_level;
-            }
-          }
-        }
-
-        if (!bestCandidate) {
-          result.skipped += 1;
-          continue;
-        }
-
-        const merged = this.mergeMemories(bestCandidate.memory_id, scanned.memory_id);
-        if (merged.status === 'success') {
-          result.merged += 1;
-          result.merged_pairs.push({
-            kept_id: merged.kept_id ?? '',
-            removed_id: merged.removed_id ?? '',
-            layer_id: merged.layer_id ?? '',
-          });
-        } else {
-          result.failed += 1;
-        }
-      }
-
-      if (result.scanned > 0) {
-        this.metrics.inc('merge_enhance_scanned', result.scanned);
-        if (result.merged > 0) this.metrics.inc('merge_enhance_merged', result.merged);
-        console.debug(
-          `[GradientMemory] 合并增强扫描完成：扫描 ${result.scanned}，合并 ${result.merged}，跳过 ${result.skipped}，失败 ${result.failed}`
-        );
-      }
-      return result;
-    } catch (err) {
-      this.metrics.inc('internal_error');
-      console.error('[GradientMemory] runMergeEnhanceOnce 异常:', err);
-      return { scanned: 0, merged: 0, skipped: 0, failed: 0, merged_pairs: [] };
-    }
+    return this.mergeEnhanceEngine.runOnce();
   }
 
-  /**
-   * 启动定时合并增强（受 merge_enhance.enable 控制）
-   * @returns true 表示已启动；false 表示配置未启用
-   */
   startMergeEnhance(intervalMs?: number): boolean {
-    try {
-      const cfg = this.store.getConfig().merge_enhance;
-      if (!cfg || !cfg.enable) {
-        console.debug('[GradientMemory] merge_enhance 未启用，启动被拒绝');
-        return false;
-      }
-
-      if (this.mergeEnhanceTimer) {
-        clearInterval(this.mergeEnhanceTimer);
-        this.mergeEnhanceTimer = null;
-      }
-
-      const interval = intervalMs ?? cfg.scan_interval_ms ?? 300000;
-      this.mergeEnhanceTimer = setInterval(() => {
-        this.runMergeEnhanceOnce();
-      }, interval);
-
-      (this.mergeEnhanceTimer as unknown as { unref?: () => void }).unref?.();
-      console.debug(`[GradientMemory] 合并增强定时器已启动，间隔 ${interval}ms`);
-      return true;
-    } catch (err) {
-      this.metrics.inc('internal_error');
-      console.error('[GradientMemory] startMergeEnhance 异常:', err);
-      return false;
-    }
+    return this.mergeEnhanceEngine.start(intervalMs);
   }
 
-  /**
-   * 停止定时合并增强
-   */
   stopMergeEnhance(): void {
-    if (this.mergeEnhanceTimer) {
-      clearInterval(this.mergeEnhanceTimer);
-      this.mergeEnhanceTimer = null;
-      console.debug('[GradientMemory] 合并增强定时器已停止');
-    }
+    this.mergeEnhanceEngine.stop();
   }
 
   // ========== 迁移逻辑（迁移锁 + 按层） ==========
