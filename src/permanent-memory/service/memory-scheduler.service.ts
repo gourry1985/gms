@@ -32,22 +32,25 @@ export class MemorySchedulerService {
 
   /**
    * 统一检索入口：一次查询同时召回永久记忆+梯度记忆
-   * 优先级规则：永久记忆 > L1短期记忆 > L2中期记忆
-   * @param query 查询关键词
-   * @param top_n 召回数量上限
+   * 优先级规则：永久记忆最前；梯度记忆按层 fidelity_level 数字升序（数字越小保真越高），
+   * 同 fidelity 层内保持原梯度检索顺序（稳定排序）
    */
   search(query: string, top_n?: number): UnifiedSearchResult {
     const config = this.gradientService.getConfig();
-    // 未传参时从配置读取默认值
     const finalTopN = top_n ?? config.scheduler.default_recall_top_n;
     const keyword = query.trim();
 
-    // 空查询直接返回空结果，不做无意义计算
+    // 初始化 breakdown：为每个配置层建立 0 值键，保证消费方读取不出现 undefined
+    const emptyBreakdown: Record<string, number> = { permanent: 0 };
+    for (const layer of config.layers) {
+      emptyBreakdown[layer.layer_id] = 0;
+    }
+
     if (!keyword) {
       return {
         total: 0,
         items: [],
-        breakdown: { permanent: 0, l1: 0, l2: 0 },
+        breakdown: emptyBreakdown,
       };
     }
 
@@ -57,40 +60,46 @@ export class MemorySchedulerService {
 
     // 第二步：分别转换为统一格式
     const permanentItems = permanentResults.map((item) => this.mapPermanentToUnified(item));
-    // 改为 let 声明，用于后续冲突过滤后重新赋值
     let gradientItems = gradientResult.items.map((item) => this.mapGradientToUnified(item));
+
     // 梯度记忆权重过滤：低于最低召回阈值的不进入结果（支撑遗忘逻辑）
     const minWeight = config.scheduler.min_recall_weight;
     gradientItems = gradientItems.filter((item) => item.weight >= minWeight);
 
-    // 从配置文件读取冲突过滤开关，复用上方已读取的 config
+    // 冲突过滤：永久记忆命中的实体名对应梯度条目被过滤
     const enableConflictFilter = config.scheduler.enable_conflict_filter;
     if (enableConflictFilter && permanentItems.length > 0) {
       const permanentEntityNames = new Set(permanentItems.map((i) => i.entity_tags[0]!));
-      gradientItems = gradientItems.filter((item) => {
-        return !item.entity_tags.some((tag) => permanentEntityNames.has(tag));
-      });
+      gradientItems = gradientItems.filter(
+        (item) => !item.entity_tags.some((tag) => permanentEntityNames.has(tag))
+      );
     }
 
-    // 第三步：按优先级合并排序：永久全部在前，然后是L1，最后是L2
-    // 同层级保持原有检索的排序顺序，不打乱原有相关度排序
-    const allItems: UnifiedMemoryItem[] = [
-      ...permanentItems,
-      ...gradientItems.filter((i) => i.source === 'l1'),
-      ...gradientItems.filter((i) => i.source === 'l2'),
-    ];
+    // 第三步：动态层间排序
+    // 永久记忆全部在前；梯度按所在层的 fidelity_level 数字升序稳定排序
+    const layerFidelityMap = new Map<string, number>();
+    for (const layer of config.layers) {
+      layerFidelityMap.set(layer.layer_id, layer.fidelity_level);
+    }
 
-    // 第四步：梯度记忆内部去重（同源仅保留最高保真版本）
-    // 永久记忆都是独立实体，不参与去重
+    const gradientSorted = gradientItems
+      .map((item) => ({
+        item,
+        fidelityNum: layerFidelityMap.get(item.source) ?? Number.MAX_SAFE_INTEGER,
+      }))
+      .sort((a, b) => a.fidelityNum - b.fidelityNum)
+      .map(({ item }) => item);
+
+    const allItems: UnifiedMemoryItem[] = [...permanentItems, ...gradientSorted];
+
+    // 第四步：梯度记忆内部去重（同源仅保留首次出现者；排序后高保真层先出现，符合「保留高保真」语义）
     const seenPointers = new Set<string>();
     const deduplicated: UnifiedMemoryItem[] = [];
     for (const item of allItems) {
-      // 永久记忆直接保留
       if (item.source === 'permanent') {
         deduplicated.push(item);
         continue;
       }
-      // 梯度记忆按原始指针对针，重复的跳过
       if (!seenPointers.has(item.original_pointer)) {
         seenPointers.add(item.original_pointer);
         deduplicated.push(item);
@@ -100,12 +109,11 @@ export class MemorySchedulerService {
     // 第五步：按数量上限截断
     const finalItems = deduplicated.slice(0, finalTopN);
 
-    // 统计各来源数量
-    const breakdown = {
-      permanent: finalItems.filter((i) => i.source === 'permanent').length,
-      l1: finalItems.filter((i) => i.source === 'l1').length,
-      l2: finalItems.filter((i) => i.source === 'l2').length,
-    };
+    // 动态统计各来源数量
+    const breakdown: Record<string, number> = { ...emptyBreakdown };
+    for (const item of finalItems) {
+      breakdown[item.source] = (breakdown[item.source] ?? 0) + 1;
+    }
 
     return {
       total: finalItems.length,
@@ -125,17 +133,17 @@ export class MemorySchedulerService {
       source: 'permanent',
       fidelity_level: 'high',
       entity_tags: [entity.entity_name],
-      weight: 100, // 永久记忆权重固定最高
+      weight: 100,
       original_pointer: entity.entity_id,
     };
   }
 
   /**
    * 梯度记忆条目 → 统一格式映射
-   * [修改] 参数类型改为 GradientSearchItem，fidelity_level 按数字映射，层用 layer_id 判定
+   * source 直接使用所在层 layer_id，不再写死 l1/l2
    */
   private mapGradientToUnified(item: GradientSearchItem): UnifiedMemoryItem {
-    const source: MemorySource = item.layer_id === 'l1' ? 'l1' : 'l2';
+    const source: MemorySource = item.layer_id;
     const fidelity: FidelityLevel = this.mapFidelityNumber(item.fidelity_level);
 
     return {
@@ -150,7 +158,7 @@ export class MemorySchedulerService {
   }
 
   /**
-   * [新增] 数字保真等级 → FidelityLevel 字符串
+   * 数字保真等级 → FidelityLevel 字符串
    * 1 最高、数字越大越模糊
    */
   private mapFidelityNumber(level: number): FidelityLevel {
