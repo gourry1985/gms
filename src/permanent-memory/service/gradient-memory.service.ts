@@ -22,18 +22,12 @@ import type { MemoryDomain } from '../types/gradient-memory.types.js';
 import { MemoryMetrics } from './memory-metrics.js';
 import type { MetricsSnapshot, StorageMetrics } from '../types/metrics.types.js';
 import { MemoryAuditLogger } from './audit-logger.js';
+import { searchAcrossLayers } from './gradient-search.helper.js';
 
 /**
  * 梯度记忆业务层：配置驱动的多层级写入、检索、迁移、权重管理
  * 所有层级逻辑通用，无硬编码层级名称，新增层级仅需补充配置
  */
-// 跨层级打分结果内部结构
-type LayeredScoredItem = {
-  memory: GradientLayerItem;
-  score: number;
-  fidelity_level: number;
-  layer_id: string;
-};
 export class GradientMemoryService {
   private store: GradientMemoryStore;
   private migrationLocked = false;
@@ -188,7 +182,7 @@ export class GradientMemoryService {
   ): SearchResult {
     try {
       const start = performance.now();
-      const result = this._searchInternal(query, options);
+      const result = searchAcrossLayers(this.store, query, options);
       this.metrics.inc('search_general');
       this.metrics.recordSearch(performance.now() - start);
       return result;
@@ -199,157 +193,6 @@ export class GradientMemoryService {
     }
   }
 
-  // 原 search 方法体迁入，逻辑不变
-  private _searchInternal(
-    query: string,
-    options?: {
-      top_n?: number;
-      only_bottom?: boolean;
-      filter_role?: 'user' | 'assistant';
-      features?: MatchQueryFeatures;
-    }
-  ): SearchResult {
-    const config = this.store.getConfig();
-    const topN = options?.top_n ?? config.recall_top_n;
-    const features = this.buildQueryFeatures(query, options?.features);
-    if (!features.raw_keyword) {
-      return { total: 0, items: [], layer_counts: {} };
-    }
-
-    const allScored: LayeredScoredItem[] = [];
-    this.forEachStore((store, layerConfig) => {
-      if (options?.only_bottom && layerConfig.lower_layer !== null) return;
-      const scored = store.searchByDimensions(features);
-      for (const s of scored) {
-        allScored.push({
-          memory: s.item,
-          score: Number((s.score * 100).toFixed(4)),
-          fidelity_level: layerConfig.fidelity_level,
-          layer_id: layerConfig.layer_id,
-        });
-      }
-    });
-
-    const filterRole = options?.filter_role;
-    const filtered = allScored.filter((item) => {
-      if (item.score < config.min_relevance_score) return false;
-      if (filterRole && item.memory.role !== filterRole) return false;
-      return true;
-    });
-
-    const deduped = this.dedupByFingerprint(filtered);
-    const sortPriority = config.layers[0]?.sort_priority ?? { score: 1, fidelity: 2, weight: 3 };
-    const sorted = this.sortByPriority(deduped, sortPriority);
-
-    const result: SearchResult['items'] = sorted.slice(0, topN).map((item) => ({
-      ...item.memory,
-      fidelity_level: item.fidelity_level,
-      layer_id: item.layer_id,
-    }));
-
-    const layerCounts: Record<string, number> = {};
-    for (const item of result) {
-      layerCounts[item.layer_id] = (layerCounts[item.layer_id] || 0) + 1;
-    }
-
-    return {
-      total: result.length,
-      items: result,
-      layer_counts: layerCounts,
-    };
-  }
-
-  // ========== 检索辅助方法==========
-
-  /**
-   * 构造检索特征：未传扩展特征时退化为纯字面匹配
-   */
-  // [新增]
-  private buildQueryFeatures(query: string, features?: MatchQueryFeatures): MatchQueryFeatures {
-    const raw = (query || '').trim();
-    if (features && features.raw_keyword) return features;
-    return {
-      raw_keyword: raw,
-      core_keywords: raw ? [raw] : [],
-      synonyms: [],
-      related_entities: [],
-    };
-  }
-
-  /**
-   * 双指纹去重：核心实体集合 + 内容语义指纹
-   * 同源条目仅保留保真等级最高版本；同保真保留得分更高版本
-   */
-  // [新增]
-  private dedupByFingerprint(items: LayeredScoredItem[]): LayeredScoredItem[] {
-    const enable = this.store.getConfig().layers[0]?.match_dedup_enable ?? true;
-    if (!enable) return items;
-
-    const map = new Map<string, LayeredScoredItem>();
-    for (const item of items) {
-      const key = this.buildDedupKey(item.memory);
-      const existing = map.get(key);
-      if (!existing) {
-        map.set(key, item);
-        continue;
-      }
-      // 保真等级数字越小等级越高，优先保留
-      if (
-        item.fidelity_level < existing.fidelity_level ||
-        (item.fidelity_level === existing.fidelity_level && item.score > existing.score)
-      ) {
-        map.set(key, item);
-      }
-    }
-    return Array.from(map.values());
-  }
-
-  /**
-   * 构造双指纹：核心实体集合（排序拼接） + 内容前 50 字
-   * 实体为空时退化为纯内容指纹
-   */
-  // [新增]
-  private buildDedupKey(memory: GradientLayerItem): string {
-    const entityKey = [...memory.entity_tags]
-      .map((t) => t.toLowerCase())
-      .sort()
-      .join('|');
-    const contentKey = memory.content.slice(0, 50).trim();
-    return `${entityKey}::${contentKey}`;
-  }
-
-  /**
-   * 三因子排序：匹配得分 → 保真等级 → 记忆权重
-   * 优先级由层级配置 sort_priority 决定，数值越小越优先
-   */
-  // [新增]
-  private sortByPriority(
-    items: LayeredScoredItem[],
-    priority: { score: number; fidelity: number; weight: number }
-  ): LayeredScoredItem[] {
-    const comparators: Record<
-      keyof typeof priority,
-      (a: LayeredScoredItem, b: LayeredScoredItem) => number
-    > = {
-      // 匹配得分降序
-      score: (a, b) => b.score - a.score,
-      // 保真等级升序（数字小优先）
-      fidelity: (a, b) => a.fidelity_level - b.fidelity_level,
-      // 记忆权重降序
-      weight: (a, b) => b.memory.weight - a.memory.weight,
-    };
-    const order = (Object.keys(priority) as Array<keyof typeof priority>).sort(
-      (x, y) => priority[x] - priority[y]
-    );
-
-    return [...items].sort((a, b) => {
-      for (const key of order) {
-        const r = comparators[key](a, b);
-        if (r !== 0) return r;
-      }
-      return 0;
-    });
-  }
   // ========== 容量监控 ==========
   /**
    * 检查最底层容量状态，达到阈值提示迁移

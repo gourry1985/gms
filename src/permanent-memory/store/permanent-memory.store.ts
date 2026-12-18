@@ -199,8 +199,7 @@ export class PermanentMemoryStore {
           typeof c.rule_priority === 'number' && !Number.isNaN(c.rule_priority)
             ? c.rule_priority
             : 0,
-        effective_status:
-          typeof c.effective_status === 'boolean' ? c.effective_status : true,
+        effective_status: typeof c.effective_status === 'boolean' ? c.effective_status : true,
         update_time:
           typeof c.update_time === 'number' && !Number.isNaN(c.update_time)
             ? c.update_time
@@ -265,10 +264,7 @@ export class PermanentMemoryStore {
 
   private async saveToFileInternal(): Promise<void> {
     try {
-      await this.writeAtomic(
-        this.config.storage_file_path,
-        JSON.stringify(this.data, null, 2)
-      );
+      await this.writeAtomic(this.config.storage_file_path, JSON.stringify(this.data, null, 2));
       console.debug('[PermanentMemory] 数据已持久化到磁盘');
     } catch (err) {
       console.error('[PermanentMemory] 持久化写入失败', (err as Error).message);
