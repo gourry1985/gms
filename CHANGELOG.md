@@ -2,6 +2,30 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.2.0] - 2026-12-18
+
+契约稳定与生产化底座版本。
+
+### Added
+- 迁移结果新增 `mappings`（old_id → new_id、前后内容与权重、是否提纯），`migrated_ids` 返回目标层实际生效的新 ID
+- 完整记忆变更审计日志：add / update / adjust / fallback_add / dedup_refresh / conflict_demote / boost_weight / reset_weight / update_content / set_weight / merge / boost / migrate / evict / remove / forget，受 `audit_log.enable` 控制，默认关闭
+- 独立配置校验模块 `validate-layer-config.ts`：layer_id 唯一、唯一顶/底层、阈值范围与顺序、三维权重和为 1、提纯压缩比、上下层互指、无环与全层可达、跨层 `sort_priority` / `match_dedup_enable` 一致性
+- 梯度/永久 Store 持久化原子写（临时文件 + rename）+ 进程内串行写队列；加载时顶层结构校验、无效条目清洗、重复 ID 保留首次出现、权重截断
+- 新增 `examples/full-lifecycle.ts` 端到端示例
+- 包入口补导出 `MemorySchedulerService`、`ConfidenceAdapterService`、`MemoryCorrectionService` 及相关类型
+- `docs/boundaries.md` 新增「独立记忆、迁移与日志溯源」与「持久化可靠性与规模边界」章节
+
+### Changed
+- 移除 `GradientMemoryStore` 的 L1/L2 过渡方法（`getL1List`、`getL2List`、`addL1Item` 等）
+- `MonitorService` 改为按配置动态输出各层指标（`storage.layers`）
+- `MemorySchedulerService` 彻底动态化：`source` 为 `'permanent'` 或 layer_id、按各层 `fidelity_level` 排序、`breakdown` 动态键
+- `GradientMemoryService` 拆分：检索辅助（`gradient-search.helper.ts`）、合并增强引擎（`gradient-merge-enhance.engine.ts`）、迁移引擎（`gradient-migration.engine.ts`）
+- 迁移锁移交迁移引擎，合并增强引擎通过 `isMigrationLocked()` 读取
+
+### Fixed
+- 三层配置下 L3 条目不再被错标或丢弃
+- 并发 `saveData` / `saveToFile` 不再交错写坏文件
+
 ## [0.1.0] - 2026-12-17
 
 首个早期预览版本。

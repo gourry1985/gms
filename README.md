@@ -4,7 +4,7 @@
 
 优先适配 DSH（DeepSeek Shell），也可作为独立的 TypeScript 库嵌入其它 AI 应用。
 
-> **早期预览版（0.1.x）**：核心功能可用，目录结构与 API 仍可能调整。
+> **早期预览版（0.2.x）**：核心功能可用，目录结构与 API 仍可能调整。
 
 ## 设计定位
 
@@ -114,10 +114,13 @@ service.migrateUp({
 仓库自带最小可运行示例：
 
 ```bash
+# 最小用法：写入 → 检索 → 容量 → 记忆档案
 npx tsx examples/basic-usage.ts
-```
 
-示例展示：写入记忆 → 三维度检索 → 查看各层容量 → 生成带时间线的记忆档案。
+# 端到端生命周期：写入 → 迁移提纯 → 统一检索 → 置信度分级 → 修正 → 遗忘 → 无匹配兜底
+npx tsx examples/full-lifecycle.ts
+```
+`basic-usage.ts` 展示最小接入；`full-lifecycle.ts` 展示永久 + 梯度统一调度、迁移映射与对话式修正/遗忘闭环，纯内存运行，不依赖本地模型。
 
 ## 在 DSH 中使用
 
@@ -171,6 +174,7 @@ npx tsx examples/basic-usage.ts
 ```text
 examples/
   basic-usage.ts                # 最小可运行示例
+  full-lifecycle.ts             # 端到端生命周期示例
 src/
   dsh-plugin.ts                 # DSH 插件入口
   index.ts                      # 库入口

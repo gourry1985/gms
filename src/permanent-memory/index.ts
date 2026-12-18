@@ -17,3 +17,11 @@ export {
   DEFAULT_CONFIG_PATH,
   DEFAULT_DATA_PATH,
 } from './config/gradient-memory.default.js';
+
+export type * from './types/memory-scheduler.types.js';
+export type * from './types/confidence-adapter.types.js';
+export type * from './types/memory-correction.types.js';
+
+export { MemorySchedulerService } from './service/memory-scheduler.service.js';
+export { ConfidenceAdapterService } from './service/confidence-adapter.service.js';
+export { MemoryCorrectionService } from './service/memory-correction.service.js';
