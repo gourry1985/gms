@@ -47,13 +47,11 @@ export function validateLayerConfig(layers: GradientLayerConfig[]): void {
       throw new Error(`[配置错误] 层级「${id}」的 max_count 必须为正整数`);
     }
 
-    if (
-      !(
-        layer.stop_threshold > 0 &&
-        layer.stop_threshold < layer.trigger_threshold &&
-        layer.trigger_threshold <= 1
-      )
-    ) {
+    if (!(
+      layer.stop_threshold > 0 &&
+      layer.stop_threshold < layer.trigger_threshold &&
+      layer.trigger_threshold <= 1
+    )) {
       throw new Error(
         `[配置错误] 层级「${id}」的阈值须满足 0 < stop_threshold < trigger_threshold <= 1`
       );
@@ -79,9 +77,7 @@ export function validateLayerConfig(layers: GradientLayerConfig[]): void {
       w.category < 0 ||
       Math.abs(w.content + w.entity + w.category - 1) > 1e-6
     ) {
-      throw new Error(
-        `[配置错误] 层级「${id}」的 match_dim_weights 三项须非负且和为 1`
-      );
+      throw new Error(`[配置错误] 层级「${id}」的 match_dim_weights 三项须非负且和为 1`);
     }
 
     if (!layer.id_prefix || typeof layer.id_prefix !== 'string') {
@@ -89,18 +85,13 @@ export function validateLayerConfig(layers: GradientLayerConfig[]): void {
     }
 
     const p = layer.purify_rules;
-    if (
-      !p ||
-      !(p.min_ratio > 0 && p.max_ratio <= 1 && p.min_ratio <= p.max_ratio)
-    ) {
+    if (!p || !(p.min_ratio > 0 && p.max_ratio <= 1 && p.min_ratio <= p.max_ratio)) {
       throw new Error(
         `[配置错误] 层级「${id}」的 purify_rules 压缩比须满足 0 < min_ratio <= max_ratio <= 1`
       );
     }
     if (!(p.min_clause_coverage >= 0 && p.min_clause_coverage <= 1)) {
-      throw new Error(
-        `[配置错误] 层级「${id}」的 min_clause_coverage 须在 [0, 1] 范围内`
-      );
+      throw new Error(`[配置错误] 层级「${id}」的 min_clause_coverage 须在 [0, 1] 范围内`);
     }
 
     const sp = layer.sort_priority;
@@ -162,12 +153,8 @@ export function validateLayerConfig(layers: GradientLayerConfig[]): void {
     cursor = next;
   }
   if (visited.size !== layers.length) {
-    const unreachable = layers
-      .filter((l) => !visited.has(l.layer_id))
-      .map((l) => l.layer_id);
-    throw new Error(
-      `[配置错误] 存在无法从最底层到达的层级：${unreachable.join('、')}`
-    );
+    const unreachable = layers.filter((l) => !visited.has(l.layer_id)).map((l) => l.layer_id);
+    throw new Error(`[配置错误] 存在无法从最底层到达的层级：${unreachable.join('、')}`);
   }
 
   // 7. 全局排序/去重开关一致性（当前实现取 layers[0]）

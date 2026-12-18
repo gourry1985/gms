@@ -36,9 +36,13 @@ function testMonitorStorageMetrics() {
   gradientService.addMemory({ content: '测试记忆2', role: 'user', entity_tags: ['测试'] });
 
   const metrics = monitor.getMetrics();
-  assert.equal(metrics.storage.l1_count, 2);
+  assert.equal(metrics.storage.layers['l1']?.count, 2);
   assert.equal(metrics.storage.total_gradient_count, 2);
-  assert.ok(metrics.storage.l1_usage_rate > 0);
+  assert.ok((metrics.storage.layers['l1']?.usage_ratio ?? 0) > 0);
+  assert.ok(
+    'l1' in metrics.storage.layers && 'l2' in metrics.storage.layers,
+    '默认配置各层均出现在监控中'
+  );
 
   console.log('✅ 监控测试1通过：存储类指标读取正常，数据准确');
 }

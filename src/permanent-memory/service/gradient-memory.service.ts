@@ -567,7 +567,7 @@ export class GradientMemoryService {
    * 不区分记忆归属角色——确认语义是「内容正确」，与谁说的无关
    */
   // [修改] 移除「仅 user 角色加固」限制，改为无条件全层级加固
-    boostMemoryWeight(memoryId: string): void {
+  boostMemoryWeight(memoryId: string): void {
     const config = this.store.getConfig();
     const entries = this.findMemoryEntries(memoryId);
     if (entries.length === 0) {
@@ -607,7 +607,7 @@ export class GradientMemoryService {
    * - 时间刷新：updateItemContent / setWeight 内部自动刷新 update_time
    */
   // [修改] 新内容判断改用 !== undefined，支持清空内容；单次遍历完成内容+权重更新
-    resetMemoryWeight(memoryId: string, newContent?: string): void {
+  resetMemoryWeight(memoryId: string, newContent?: string): void {
     const entries = this.findMemoryEntries(memoryId);
     if (entries.length === 0) {
       console.debug(`[GradientMemory] 权重重置跳过：记忆 ${memoryId} 不存在`);
@@ -1031,10 +1031,7 @@ export class GradientMemoryService {
   /**
    * 构造单条记忆的审计快照
    */
-  private snapshotItem(
-    item: GradientLayerItem,
-    layerId?: string
-  ): Record<string, unknown> {
+  private snapshotItem(item: GradientLayerItem, layerId?: string): Record<string, unknown> {
     return {
       memory_id: item.memory_id,
       ...(layerId ? { layer_id: layerId } : {}),
@@ -1069,11 +1066,7 @@ export class GradientMemoryService {
    * 淘汰指定层最低权重的若干条目，并为每条被淘汰记忆写审计日志
    * 不改变 Store 公开 API，由 Service 统一承接溯源记录
    */
-  private evictLowestWithAudit(
-    store: GradientLayerStore,
-    layerId: string,
-    count: number
-  ): number {
+  private evictLowestWithAudit(store: GradientLayerStore, layerId: string, count: number): number {
     if (count <= 0) return 0;
     const victims = store.getSortedByWeight().slice(0, count);
     for (const victim of victims) {
@@ -1738,7 +1731,7 @@ export class GradientMemoryService {
 
   // ========== 迁移逻辑（迁移锁 + 按层） ==========
 
-    /**
+  /**
    * 内部：迁移指定层到其上层
    * 独立记忆模型：目标层生成新 memory_id，源层旧条目删除；
    * 映射关系通过 MigrationResult.mappings 与审计日志保留。
@@ -1763,9 +1756,7 @@ export class GradientMemoryService {
       let evicted = 0;
       if (overflow > 0) {
         evicted = this.evictLowestWithAudit(sourceStore, layerId, overflow);
-        console.debug(
-          `[GradientMemory] 顶层 ${layerId} 溢出，淘汰 ${evicted} 条最低权重记忆`
-        );
+        console.debug(`[GradientMemory] 顶层 ${layerId} 溢出，淘汰 ${evicted} 条最低权重记忆`);
         if (evicted > 0) this.metrics.inc('migrate_evicted_count', evicted);
       }
       return {

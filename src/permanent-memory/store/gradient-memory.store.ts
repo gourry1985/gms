@@ -143,39 +143,6 @@ export class GradientMemoryStore {
     return this.layerStores.get(layerId) || null;
   }
 
-  // ========== 分层兼容方法（过渡用，后续服务层重构后移除） ==========
-  getL1List(): Readonly<GradientLayerItem[]> {
-    return this.getLayerStore('l1')?.getList() || [];
-  }
-
-  addL1Item(
-    item: Omit<GradientLayerItem, 'create_time' | 'update_time' | 'memory_id'> & {
-      memory_id?: string;
-    }
-  ): void {
-    this.getLayerStore('l1')?.addItem(item);
-  }
-
-  removeL1Item(memoryId: string): void {
-    this.getLayerStore('l1')?.removeItem(memoryId);
-  }
-
-  getL2List(): Readonly<GradientLayerItem[]> {
-    return this.getLayerStore('l2')?.getList() || [];
-  }
-
-  addL2Item(
-    item: Omit<GradientLayerItem, 'create_time' | 'update_time' | 'memory_id'> & {
-      memory_id?: string;
-    }
-  ): void {
-    this.getLayerStore('l2')?.addItem(item);
-  }
-
-  removeL2Item(memoryId: string): void {
-    this.getLayerStore('l2')?.removeItem(memoryId);
-  }
-
   // ========== 公共操作 ==========
   getConfig(): Readonly<GradientMemoryConfig> {
     return this.config;

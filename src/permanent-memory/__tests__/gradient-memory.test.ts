@@ -271,7 +271,10 @@ function testMigrateWithPurifyHook() {
   const mapping = result.mappings[0]!;
   assert.equal(mapping.new_id, result.migrated_ids[0], 'migrated_ids 应返回目标层新 ID');
   assert.equal(
-    store.getLayerStore('l1')!.getList().some((i) => i.memory_id === mapping.old_id),
+    store
+      .getLayerStore('l1')!
+      .getList()
+      .some((i) => i.memory_id === mapping.old_id),
     false,
     '迁移后源层不再保留旧条目'
   );

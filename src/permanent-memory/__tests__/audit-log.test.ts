@@ -180,6 +180,5 @@ function runAuditTests() {
 
 runAuditTests();
 
-
 // 终端执行
 // npx tsx src/permanent-memory/__tests__/audit-log.test.ts

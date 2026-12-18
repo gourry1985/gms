@@ -176,10 +176,8 @@ function runStage1Acceptance() {
   const metrics = monitor.getMetrics();
   assert.ok(metrics.storage.permanent_count > 0, '永久记忆统计准确');
   assert.ok(metrics.storage.total_gradient_count > 0, '梯度记忆统计准确');
-  assert.ok(
-    metrics.storage.l1_usage_rate >= 0 && metrics.storage.l1_usage_rate <= 1,
-    '使用率计算正常'
-  );
+  const l1Usage = metrics.storage.layers['l1']?.usage_ratio ?? 0;
+  assert.ok(l1Usage >= 0 && l1Usage <= 1, '使用率计算正常');
   monitor.printReport();
   console.log('✅ 步骤7通过：基础监控仪表正常，基线数据可读取');
 
