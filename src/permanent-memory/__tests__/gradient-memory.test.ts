@@ -267,13 +267,17 @@ function testMigrateWithPurifyHook() {
   assert.equal(result.migrated, 1);
   assert.equal(l2Item.content, '压缩后的摘要', '应使用提纯结果而非原文');
   assert.equal(l2Item.weight, 16, '权重按衰减系数计算：20 × 0.8 = 16');
+  assert.equal(result.mappings.length, 1, '应返回迁移映射');
+  const mapping = result.mappings[0]!;
+  assert.equal(mapping.new_id, result.migrated_ids[0], 'migrated_ids 应返回目标层新 ID');
   assert.equal(
-    store
-      .getLayerStore('l1')!
-      .getList()
-      .some((i) => i.memory_id === result.migrated_ids[0]),
+    store.getLayerStore('l1')!.getList().some((i) => i.memory_id === mapping.old_id),
     false,
-    '迁移后源层不再保留该条'
+    '迁移后源层不再保留旧条目'
+  );
+  assert.ok(
+    store.getLayerStore('l2')!.getItemById(mapping.new_id) !== null,
+    '新 ID 应存在于目标层'
   );
   console.log('✅ 测试12通过：提纯钩子生效，权重衰减正确');
 }
@@ -649,7 +653,12 @@ function testSameWeightSortRule() {
   // 1. 迁移排序验证：同权重优先迁创建时间更早的
   const result = service.migrateUp();
   assert.equal(result.migrated, 1, '应成功迁移1条');
-  assert.equal(result.migrated_ids[0], 'mem_old', '同权重迁移应优先迁出创建时间更早的记忆');
+  assert.equal(result.mappings.length, 1, '应返回迁移映射');
+  assert.equal(result.mappings[0]!.old_id, 'mem_old', '同权重迁移应优先迁出创建时间更早的记忆');
+  assert.ok(
+    store.getLayerStore('l2')!.getItemById(result.migrated_ids[0]!) !== null,
+    'migrated_ids[0] 应为目标层生效的新 ID'
+  );
   // 2. 检索排序验证：同相关度下，高保真条目优先于低保真
   const searchResult = service.search('测试');
   assert.equal(searchResult.total, 2, '应命中两条测试记忆（两层各一条）');

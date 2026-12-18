@@ -53,11 +53,30 @@ export type PurifyHook = (
 } | null;
 
 /**
+ * 单条记忆迁移映射（旧条目 → 目标层新条目）
+ * 独立记忆模型：迁移不携带来源指针，对应关系由本结果与审计日志记录
+ */
+export interface MigrationMapping {
+  old_id: string;
+  new_id: string;
+  source_layer: string;
+  target_layer: string;
+  old_content: string;
+  new_content: string;
+  old_weight: number;
+  new_weight: number;
+  purified: boolean;
+}
+
+/**
  * 迁移执行结果
  */
 export interface MigrationResult {
   migrated: number;
+  /** 本次迁移后目标层实际生效的新 memory_id 列表 */
   migrated_ids: string[];
+  /** 旧 ID → 新 ID 及前后内容/权重映射，供调用方与日志溯源 */
+  mappings: MigrationMapping[];
   source_layer: string;
   target_layer: string;
   before: UsageSnapshot;

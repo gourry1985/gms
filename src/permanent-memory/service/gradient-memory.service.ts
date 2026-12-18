@@ -2,6 +2,7 @@ import type {
   SearchResult,
   UsageSnapshot,
   MigrationResult,
+  MigrationMapping,
   PurifyHook,
   UpdateMemoryResult,
   AdjustMemoryResult,
@@ -20,6 +21,7 @@ import { DEFAULT_SKILL_CONFIG } from '../config/skill-memory.default.js';
 import type { MemoryDomain } from '../types/gradient-memory.types.js';
 import { MemoryMetrics } from './memory-metrics.js';
 import type { MetricsSnapshot, StorageMetrics } from '../types/metrics.types.js';
+import { MemoryAuditLogger } from './audit-logger.js';
 
 /**
  * 梯度记忆业务层：配置驱动的多层级写入、检索、迁移、权重管理
@@ -41,9 +43,13 @@ export class GradientMemoryService {
   private skillService: GradientMemoryService | null = null;
   // 内存监控指标收集器
   private metrics: MemoryMetrics = new MemoryMetrics();
+  private auditLogger: MemoryAuditLogger;
 
   constructor(store: GradientMemoryStore, skillStore?: GradientMemoryStore) {
     this.store = store;
+    this.auditLogger = new MemoryAuditLogger(
+      () => this.store.getConfig().audit_log?.enable === true
+    );
     // 传入 skillStore 时自动挂载技能记忆域
     if (skillStore) {
       this.skillService = new GradientMemoryService(skillStore);
@@ -938,12 +944,37 @@ export class GradientMemoryService {
   }
 
   /**
-   * 内部审计日志（默认关闭）
+   * 内部审计日志入口（受 audit_log.enable 控制，默认关闭）
    */
   private logAudit(action: string, memoryId: string, detail?: unknown): void {
-    const cfg = this.store.getConfig().audit_log;
-    if (!cfg?.enable) return;
-    console.debug(`[GradientMemory][Audit] ${action} ${memoryId}`, detail ?? '');
+    this.auditLogger.log(action, memoryId, detail);
+  }
+
+  /**
+   * 淘汰指定层最低权重的若干条目，并为每条被淘汰记忆写审计日志
+   * 不改变 Store 公开 API，由 Service 统一承接溯源记录
+   */
+  private evictLowestWithAudit(
+    store: GradientLayerStore,
+    layerId: string,
+    count: number
+  ): number {
+    if (count <= 0) return 0;
+    const victims = store.getSortedByWeight().slice(0, count);
+    for (const victim of victims) {
+      this.logAudit('evict', victim.memory_id, {
+        layer_id: layerId,
+        content: victim.content,
+        weight: victim.weight,
+        role: victim.role,
+        entity_tags: victim.entity_tags,
+        category_tags: victim.category_tags,
+        emotion_tags: victim.emotion_tags,
+        create_time: victim.create_time,
+        reason: 'capacity_overflow',
+      });
+    }
+    return store.evictLowest(count);
   }
 
   /**
@@ -1026,7 +1057,18 @@ export class GradientMemoryService {
       weight: calculatedWeight,
     });
 
+    this.logAudit('add', memoryId, {
+      layer_id: bottomStore.getConfig().layer_id,
+      content: params.content,
+      weight: calculatedWeight,
+      role: params.role,
+      entity_tags: params.entity_tags ?? [],
+      category_tags: params.category_tags ?? [],
+      emotion_tags: params.emotion_tags ?? [],
+    });
+
     console.debug(`[GradientMemory] 新增记忆: ${memoryId}`);
+
     this.checkBottomCapacity();
     if (this.store.getConfig().migration?.enable_auto_trigger) {
       this.triggerMigrationAsync();
@@ -1501,9 +1543,11 @@ export class GradientMemoryService {
 
   // ========== 迁移逻辑（迁移锁 + 按层） ==========
 
-  /**
+    /**
    * 内部：迁移指定层到其上层
-   * 顶层（upper_layer===null）超容时执行 evictLowest
+   * 独立记忆模型：目标层生成新 memory_id，源层旧条目删除；
+   * 映射关系通过 MigrationResult.mappings 与审计日志保留。
+   * 顶层（upper_layer===null）超容时执行 evictLowestWithAudit
    */
   private migrateLayerUpInternal(
     layerId: string,
@@ -1523,14 +1567,16 @@ export class GradientMemoryService {
       const overflow = usage.count - sourceConfig.max_count;
       let evicted = 0;
       if (overflow > 0) {
-        evicted = sourceStore.evictLowest(overflow);
-        console.debug(`[GradientMemory] 顶层 ${layerId} 溢出，淘汰 ${evicted} 条最低权重记忆`);
-        // 顶层淘汰计数
+        evicted = this.evictLowestWithAudit(sourceStore, layerId, overflow);
+        console.debug(
+          `[GradientMemory] 顶层 ${layerId} 溢出，淘汰 ${evicted} 条最低权重记忆`
+        );
         if (evicted > 0) this.metrics.inc('migrate_evicted_count', evicted);
       }
       return {
         migrated: evicted,
         migrated_ids: [],
+        mappings: [],
         source_layer: layerId,
         target_layer: '',
         before,
@@ -1544,12 +1590,11 @@ export class GradientMemoryService {
     const targetConfig = targetStore.getConfig();
     const purifyRules = targetConfig.purify_rules;
 
-    const migratedIds: string[] = [];
-
     if (!before.layers[layerId]?.should_trigger_migration) {
       return {
         migrated: 0,
         migrated_ids: [],
+        mappings: [],
         source_layer: layerId,
         target_layer: targetLayerId,
         before,
@@ -1558,6 +1603,8 @@ export class GradientMemoryService {
       };
     }
 
+    const migratedIds: string[] = [];
+    const mappings: MigrationMapping[] = [];
     const candidates = sourceStore.getSortedByWeight();
     let stoppedReason: MigrationResult['stopped_reason'] = 'reach_stop_threshold';
 
@@ -1567,38 +1614,75 @@ export class GradientMemoryService {
         break;
       }
 
+      const purifyHookProvided = options?.purify !== undefined;
       const purified = options?.purify?.(item, purifyRules) ?? null;
+      const newContent = purified?.content?.trim() || item.content;
+      const newCategoryTags = [...(purified?.category_tags ?? item.category_tags)];
+      const newWeight = Math.round(
+        (purified?.weight ?? item.weight) * targetConfig.weight_decay_rate
+      );
 
-      targetStore.addItem({
-        content: purified?.content?.trim() || item.content,
+      // 目标层生成新的 memory_id，不在记忆本体存来源指针
+      const newId = targetStore.addItem({
+        content: newContent,
         role: item.role,
-        entity_tags: item.entity_tags,
-        category_tags: purified?.category_tags ?? item.category_tags,
-        emotion_tags: item.emotion_tags,
-        weight: Math.round((purified?.weight ?? item.weight) * targetConfig.weight_decay_rate),
+        entity_tags: [...item.entity_tags],
+        category_tags: newCategoryTags,
+        emotion_tags: [...item.emotion_tags],
+        weight: newWeight,
       });
 
       sourceStore.removeItem(item.memory_id);
-      migratedIds.push(item.memory_id);
+
+      migratedIds.push(newId);
+      mappings.push({
+        old_id: item.memory_id,
+        new_id: newId,
+        source_layer: layerId,
+        target_layer: targetLayerId,
+        old_content: item.content,
+        new_content: newContent,
+        old_weight: item.weight,
+        new_weight: newWeight,
+        purified: purified !== null,
+      });
+
+      this.logAudit('migrate', newId, {
+        old_id: item.memory_id,
+        new_id: newId,
+        source_layer: layerId,
+        target_layer: targetLayerId,
+        old_content: item.content,
+        new_content: newContent,
+        old_weight: item.weight,
+        new_weight: newWeight,
+        weight_decay_rate: targetConfig.weight_decay_rate,
+        purify_hook_provided: purifyHookProvided,
+        purified: purified !== null,
+        purify_stage: purifyRules.stage,
+        role: item.role,
+        entity_tags: item.entity_tags,
+        category_tags: newCategoryTags,
+        emotion_tags: item.emotion_tags,
+      });
     }
 
     if (migratedIds.length === candidates.length) {
       stoppedReason = 'all_migrated';
     }
-    // 迁移条数计数
     if (migratedIds.length > 0) {
       this.metrics.inc('migrate_migrated_count', migratedIds.length);
     }
 
-    // 目标层为最高层时，超容自动淘汰（旧 migrateUp 有此逻辑，重构时漏了）
     if (targetConfig.upper_layer === null) {
       const targetUsage = targetStore.getUsage();
       if (targetUsage.count > targetConfig.max_count) {
         const overflowCount = targetUsage.count - targetConfig.max_count;
-        targetStore.evictLowest(overflowCount);
+        const evictedCount = this.evictLowestWithAudit(targetStore, targetLayerId, overflowCount);
         console.debug(
-          `[GradientMemory] ${targetLayerId} 层溢出，淘汰 ${overflowCount} 条最低权重记忆`
+          `[GradientMemory] ${targetLayerId} 层溢出，淘汰 ${evictedCount} 条最低权重记忆`
         );
+        if (evictedCount > 0) this.metrics.inc('migrate_evicted_count', evictedCount);
         stoppedReason = 'target_full';
       }
     }
@@ -1609,6 +1693,7 @@ export class GradientMemoryService {
     return {
       migrated: migratedIds.length,
       migrated_ids: migratedIds,
+      mappings,
       source_layer: layerId,
       target_layer: targetLayerId,
       before,
@@ -1700,6 +1785,7 @@ export class GradientMemoryService {
       return {
         migrated: 0,
         migrated_ids: [],
+        mappings: [],
         source_layer: '',
         target_layer: '',
         before: this.emptyUsageSnapshot(),
@@ -1719,6 +1805,7 @@ export class GradientMemoryService {
       return {
         migrated: 0,
         migrated_ids: [],
+        mappings: [],
         source_layer: bottomConfig.layer_id,
         target_layer: bottomConfig.upper_layer ?? '',
         before,
