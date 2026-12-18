@@ -1,13 +1,14 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { GradientMemoryConfig } from '../types/gradient-memory.types.js';
-import type { GradientLayerItem, GradientLayerConfig } from '../types/gradient-layer.types.js';
+import type { GradientLayerItem } from '../types/gradient-layer.types.js';
 import { GradientLayerStore } from './gradient-layer.store.js';
 import {
   DEFAULT_GRADIENT_CONFIG,
   DEFAULT_CONFIG_PATH,
   DEFAULT_DATA_PATH,
 } from '../config/gradient-memory.default.js';
+import { validateLayerConfig } from '../config/validate-layer-config.js';
 
 /**
  * 梯度记忆数据层：配置驱动的多层级存储管理、配置与数据的磁盘持久化
@@ -25,7 +26,7 @@ export class GradientMemoryStore {
     this.config = { ...DEFAULT_GRADIENT_CONFIG, ...customConfig };
 
     // 配置合法性强校验
-    this.validateLayerConfig(this.config.layers);
+    validateLayerConfig(this.config.layers);
 
     // 循环配置自动实例化所有层级，有多少层加载多少层
     this.layerStores = new Map();
@@ -48,7 +49,7 @@ export class GradientMemoryStore {
       this.config = { ...DEFAULT_GRADIENT_CONFIG, ...parsed };
 
       // 加载外部配置后重新校验
-      this.validateLayerConfig(this.config.layers);
+      validateLayerConfig(this.config.layers);
 
       // 配置更新后，循环重建所有层级实例
       this.layerStores.clear();
@@ -131,50 +132,6 @@ export class GradientMemoryStore {
       'utf-8'
     );
     this.config = structuredClone(DEFAULT_GRADIENT_CONFIG);
-  }
-
-  /**
-   * 校验层级配置合法性
-   * 非法配置直接抛出错误，不做兼容、不自动修复
-   */
-  private validateLayerConfig(layers: GradientLayerConfig[]): void {
-    if (!layers || layers.length === 0) {
-      throw new Error('[配置错误] 梯度层级配置为空，至少需要定义一个层级');
-    }
-
-    const layerIds = new Set(layers.map((l) => l.layer_id));
-    const topLayers = layers.filter((l) => l.upper_layer === null);
-    const bottomLayers = layers.filter((l) => l.lower_layer === null);
-
-    // 1. 校验唯一最高层
-    if (topLayers.length !== 1) {
-      const ids = topLayers.map((l) => l.layer_id).join('、');
-      throw new Error(
-        `[配置错误] 存在 ${topLayers.length} 个最高层级（upper_layer 为 null）：${ids}；有且仅有一个层级可以作为最高层`
-      );
-    }
-
-    // 2. 校验唯一最底层
-    if (bottomLayers.length !== 1) {
-      const ids = bottomLayers.map((l) => l.layer_id).join('、');
-      throw new Error(
-        `[配置错误] 存在 ${bottomLayers.length} 个最底层级（lower_layer 为 null）：${ids}；有且仅有一个层级可以作为最底层`
-      );
-    }
-
-    // 3. 校验层级引用合法性
-    for (const layer of layers) {
-      if (layer.upper_layer !== null && !layerIds.has(layer.upper_layer)) {
-        throw new Error(
-          `[配置错误] 层级「${layer.layer_id}」的 upper_layer 指向不存在的层级：${layer.upper_layer}`
-        );
-      }
-      if (layer.lower_layer !== null && !layerIds.has(layer.lower_layer)) {
-        throw new Error(
-          `[配置错误] 层级「${layer.layer_id}」的 lower_layer 指向不存在的层级：${layer.lower_layer}`
-        );
-      }
-    }
   }
 
   // ========== 通用层级访问（标准入口） ==========
