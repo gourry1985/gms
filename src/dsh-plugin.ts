@@ -1,7 +1,5 @@
 // GMS 插件入口
 // 职责：初始化梯度域/技能域 Service，注册 DSH 记忆工具
-// 说明：永久域（PermanentMemoryService）与 MemoryContextBuilder 接入留到下一步，
-// 本步先跑通梯度域 + 技能域的 5 个基础工具
 import type { Context } from '@deepseek-ai/cordis';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { GradientMemoryStore } from './permanent-memory/store/gradient-memory.store.js';
