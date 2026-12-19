@@ -1,10 +1,10 @@
 # GMS — Gradient Memory System
 
-类人梯度记忆系统：配置驱动的多层级记忆存储、压缩、迁移与检索。
+类人梯度记忆系统：配置驱动的多层级记忆存储、压缩、迁移与检索，附带短期上下文切片能力。
 
 优先适配 DSH（DeepSeek Shell），也可作为独立的 TypeScript 库嵌入其它 AI 应用。
 
-> **早期预览版（0.2.x）**：核心功能可用，目录结构与 API 仍可能调整。
+> **早期预览版（0.3.x）**：核心功能可用，目录结构与 API 仍可能调整。
 
 ## 设计定位
 
@@ -29,7 +29,6 @@ GMS 只做**证据整理**，不做**事实裁决**：
 | 回复 | 按时间线格式化记忆档案 | 组织回复策略、决定采信哪条 |
 
 GMS 不会替调用方回答"哪条记忆是对的"。冲突如何裁决、如何回复用户，由外部 AI 或上层业务决定。
-> 更详细的模块职责与外部 AI 协作契约见 [docs/boundaries.md](./docs/boundaries.md)。
 
 ## 特性
 
@@ -39,6 +38,7 @@ GMS 不会替调用方回答"哪条记忆是对的"。冲突如何裁决、如�
 - **同源去重**：实体集合 + 内容指纹，同源只保留最高保真版本
 - **永久 + 梯度双存储**：永久实体记忆与梯度记忆统一调度
 - **技能记忆域**：支持 `general` / `skill` 双域独立存储与路由
+- **短期上下文切片**：自动切分对话为话题切片，只保存原文、不改写；按需生成受控上下文窗口；默认内存存储，可选按会话原子落盘
 - **可观测**：容量快照、操作指标、审计日志（可选）
 - **ESM + TypeScript**：完整类型导出，Node.js >= 22.6
 
@@ -109,18 +109,68 @@ service.migrateUp({
 });
 ```
 
+## 上下文切片（短期上下文窗口）
+
+上下文切片是与长期记忆平行的独立模块，用于在长对话中保持单话题连贯、控制 token 成本，不写入记忆库，也不修改 DSH 的对话历史（默认只记录）。
+
+```ts
+import { ContextSliceStore, ContextSliceService } from '@gourry1985/gms';
+
+// 默认纯内存；需要重启后可读时开启落盘
+const sliceStore = new ContextSliceStore({
+  persist_enabled: false,          // 默认关闭
+  // persist_dir: './data/context-slices',
+});
+const sliceService = new ContextSliceService(sliceStore);
+
+sliceService.recordMessage('session_1', {
+  role: 'user',
+  content: '项目A原定下周五交付',
+  timestamp: Date.now(),
+});
+sliceService.recordMessage('session_1', {
+  role: 'assistant',
+  content: '收到',
+  timestamp: Date.now(),
+});
+
+// 查看切片诊断快照（只读）
+console.log(sliceService.getSessionSnapshot('session_1'));
+
+// 生成受控上下文窗口（用于替换完整历史）
+const window = sliceService.buildContextWindow('session_1');
+```
+
+### 在 DSH 中的上下文切片
+
+DSH 插件已注册只读工具 `inspect_context_slices`，可通过对话让 AI 调用查看当前会话切片与窗口结果。默认 `enable_replace: false`（只记录切片、不替换 DSH 发给模型的消息）；确认切片正确后，可在插件初始化时显式开启替换。
+
+### 本地阅读切片文件
+
+当 `persist_enabled: true` 时，每个会话保存为一个 JSON 文件到 `persist_dir`（默认 `./data/context-slices`）。可用脚本以人类可读格式查看，而不是直接看裸 JSON：
+
+```bash
+npx tsx scripts/read-context-slices.ts
+npx tsx scripts/read-context-slices.ts data/context-slices
+npx tsx scripts/read-context-slices.ts --session agent_xxx
+```
+
 ## 示例
 
-仓库自带最小可运行示例：
+仓库自带三个可运行示例：
 
 ```bash
 # 最小用法：写入 → 检索 → 容量 → 记忆档案
 npx tsx examples/basic-usage.ts
 
-# 端到端生命周期：写入 → 迁移提纯 → 统一检索 → 置信度分级 → 修正 → 遗忘 → 无匹配兜底
+# 端到端记忆生命周期：写入 → 迁移提纯 → 统一检索 → 置信度分级 → 修正 → 遗忘 → 无匹配兜底
 npx tsx examples/full-lifecycle.ts
+
+# 上下文切片：自动切分 → 延续/切换 → 窗口生成 → 诊断快照
+npx tsx examples/context-slice-demo.ts
 ```
-`basic-usage.ts` 展示最小接入；`full-lifecycle.ts` 展示永久 + 梯度统一调度、迁移映射与对话式修正/遗忘闭环，纯内存运行，不依赖本地模型。
+
+三个示例均纯内存运行，不依赖本地模型或外部服务。
 
 ## 在 DSH 中使用
 
@@ -132,7 +182,7 @@ npx tsx examples/full-lifecycle.ts
       name: './lib/dsh-plugin.js'
       config:
         greeting: 'GMS 梯度记忆系统已加载。'
-        version: '0.1.0'
+        version: '0.3.0'
 ```
 
 本地开发：`npm run build` 后重启 DSH。
@@ -143,10 +193,11 @@ npx tsx examples/full-lifecycle.ts
 - **保真等级（fidelity_level）**：数字越小保真越高；层级固有属性，不在单条记忆上重复存储
 - **永久记忆**：`PermanentMemoryStore` 管理的核心实体，检索优先级高于梯度记忆
 - **提纯**：向高层迁移时按目标层规则压缩，刚性原则为只减不增
+- **上下文切片**：把连续对话按规则切成话题切片，只保存原文，用于生成受控上下文窗口；与长期记忆平行、互不耦合
 
 ## 配置
 
-默认配置位于 `src/permanent-memory/config/gradient-memory.default.ts`，通过 `DEFAULT_GRADIENT_CONFIG` 导出。主要配置块：
+默认配置位于 `src/permanent-memory/config/gradient-memory.default.ts`，通过 `DEFAULT_GRADIENT_CONFIG` 导出。上下文切片默认配置位于 `src/context-slice/context-slice.default.ts`，通过 `DEFAULT_CONTEXT_SLICE_CONFIG` 导出。主要配置块：
 
 - `layers`：层级数组（新增层级只改这里）
 - `recall_top_n` / `min_relevance_score`：召回数量与最低相关度
@@ -156,6 +207,7 @@ npx tsx examples/full-lifecycle.ts
 - `scheduler` / `dialog_writer` / `dialog_retriever`：调度与对话读写规则
 - `confidence` / `correction`：话术与纠正意图配置
 - `audit_log`：审计日志开关
+- 上下文切片：`max_slice_turns`、`max_slice_chars`、`max_active_slices`、`max_total_slices`、`slice_ttl_ms`、`time_gap_threshold_ms`、`switch_keywords`、`similarity_threshold`、`max_recall_slices`、`max_window_chars`、`persist_enabled`、`persist_dir`、`integration_mode`
 
 ## 顶层导出
 
@@ -163,11 +215,15 @@ npx tsx examples/full-lifecycle.ts
 
 - `GradientMemoryStore` / `GradientMemoryService`
 - `PermanentMemoryStore` / `PermanentMemoryService`
-- `DEFAULT_GRADIENT_CONFIG`、`DEFAULT_PERMANENT_MEMORY`、`DEFAULT_MODULE_CONFIG`
+- `MemorySchedulerService` / `ConfidenceAdapterService` / `MemoryCorrectionService`
+- `ContextSliceStore` / `ContextSliceService` / `formatSessionTranscript`
+- `DEFAULT_GRADIENT_CONFIG`、`DEFAULT_PERMANENT_MEMORY`、`DEFAULT_MODULE_CONFIG`、`DEFAULT_CONTEXT_SLICE_CONFIG`
 - `DEFAULT_CONFIG_PATH`、`DEFAULT_DATA_PATH`
-- 全部公开类型（`GradientLayerConfig`、`GradientLayerItem`、`GradientMemoryConfig` 等）
+- 全部公开类型（`GradientLayerConfig`、`GradientLayerItem`、`GradientMemoryConfig`、`ContextSliceConfig` 等）
 
 `GradientMemoryService` 主要方法：`addMemory`、`addMemoryWithDeduplication`、`addMemoryOptimistic`、`search`、`getUsage`、`migrateUp`、`updateMemory`、`adjustMemory`、`mergeMemories`、`boostMemory`、`forgetMemory`、`formatMemoriesForPrompt`、`getMetrics`、技能域相关方法。
+
+`ContextSliceService` 主要方法：`recordMessage`、`buildContextWindow`、`getSessionSnapshot`、`cleanup`。
 
 ## 仓库结构
 
@@ -175,17 +231,23 @@ npx tsx examples/full-lifecycle.ts
 examples/
   basic-usage.ts                # 最小可运行示例
   full-lifecycle.ts             # 端到端生命周期示例
+  context-slice-demo.ts         # 上下文切片示例
+scripts/
+  read-context-slices.ts        # 上下文切片文件可读渲染工具
 src/
   dsh-plugin.ts                 # DSH 插件入口
   index.ts                      # 库入口
   permanent-memory/
-    config/                     # 默认配置
+    config/                     # 默认配置与配置校验
     service/                    # 梯度/永久/调度/对话读写等服务
-    store/                      # 分层存储
+    store/                      # 分层存储（原子写）
     types/                      # 类型定义
     prompt/                     # 提纯 Prompt 与校验
-    extensions/                 # 提醒与主题上下文扩展
+    extensions/                 # 提醒占位（小闹钟方向）
     __tests__/                  # 测试
+  context-slice/
+    config / types / store / service / utils / formatter / dsh-adapter
+    __tests__/                  # 上下文切片测试
   utils/
     semantic-extractor.ts       # 语义特征提取
 ```

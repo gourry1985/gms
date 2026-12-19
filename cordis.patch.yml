@@ -3,4 +3,4 @@
       name: './lib/dsh-plugin.js'
       config: 
         greeting: 'GMS 梯度记忆系统已加载。'
-        version: '0.2.0'
+        version: '0.3.0'

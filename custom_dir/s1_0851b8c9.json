@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "session_id": "s1",
+  "active_slice_id": "slice_1797646413330_5h7l71",
+  "slices": [
+    {
+      "slice_id": "slice_1797646834058_66ctw9",
+      "session_id": "s1",
+      "topic_label": "unknown",
+      "messages": [
+        {
+          "role": "user",
+          "content": "诊断字段测试",
+          "timestamp": 1797646834058
+        }
+      ],
+      "turn_count": 1,
+      "char_count": 6,
+      "topic_fingerprint": [
+        "诊断",
+        "断字",
+        "字段",
+        "段测",
+        "测试"
+      ],
+      "status": "active",
+      "create_time": 1797646834058,
+      "last_active_time": 1797646834058
+    },
+    {
+      "slice_id": "slice_1797646503998_rjhaka",
+      "session_id": "s1",
+      "topic_label": "unknown",
+      "messages": [
+        {
+          "role": "user",
+          "content": "诊断字段测试",
+          "timestamp": 1797646503998
+        }
+      ],
+      "turn_count": 1,
+      "char_count": 6,
+      "topic_fingerprint": [
+        "诊断",
+        "断字",
+        "字段",
+        "段测",
+        "测试"
+      ],
+      "status": "active",
+      "create_time": 1797646503998,
+      "last_active_time": 1797646503998
+    },
+    {
+      "slice_id": "slice_1797646413330_5h7l71",
+      "session_id": "s1",
+      "topic_label": "unknown",
+      "messages": [
+        {
+          "role": "user",
+          "content": "诊断字段测试",
+          "timestamp": 1797646413330
+        }
+      ],
+      "turn_count": 1,
+      "char_count": 6,
+      "topic_fingerprint": [
+        "诊断",
+        "断字",
+        "字段",
+        "段测",
+        "测试"
+      ],
+      "status": "active",
+      "create_time": 1797646413330,
+      "last_active_time": 1797646413330
+    }
+  ]
+}
