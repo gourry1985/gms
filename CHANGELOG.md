@@ -2,6 +2,30 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.3.0] - 2026-12-19
+
+短期上下文切片引擎版本。
+
+### Added
+- 新增独立模块 `src/context-slice/`：类型、默认配置、配置校验、内存 Store、切片服务、指纹/相似度工具、会话转录格式化器、DSH 适配器
+- 自动切分与延续判定：显式信号（`force_new_slice` / `slice_id`）、话题切换词、轮数/字符数上限、时间跨度阈值（默认 4h，超时保守新开并记录 `prev_slice_id`）、相似度阈值（默认 0.1）
+- 上下文窗口生成 `buildContextWindow`：必选当前活跃切片，按需召回相关历史切片，严格受 `max_window_chars` 限制，超限优先保留最近消息
+- 只读诊断 `getSessionSnapshot` 与 DSH 工具 `inspect_context_slices`：查看切片列表、消息预览、窗口结果、`persist_enabled` / `persist_dir`
+- 清理能力 `cleanup`：TTL 过期移除、单会话活跃切片 LRU 关闭、全局切片池上限淘汰
+- 可选按会话原子落盘：`persist_enabled` 默认关闭，`persist_dir` 默认 `./data/context-slices`；临时文件 + rename 原子写、写队列串行化、加载清洗
+- 本地可读工具 `scripts/read-context-slices.ts`：把会话切片 JSON 渲染为按切片分组的对话记录
+- 示例 `examples/context-slice-demo.ts`
+- 包根入口导出 `ContextSliceStore`、`ContextSliceService`、`formatSessionTranscript`、`DEFAULT_CONTEXT_SLICE_CONFIG` 及上下文切片类型
+- DSH 插件注册第 6 个工具 `inspect_context_slices`；`agent/pre-step` 适配默认 `enable_replace: false`（只记录切片，不替换发给模型的消息）
+
+### Changed
+- 移除旧占位文件 `extensions/topic-context.*` 及 `extension.types.ts` 中的 `TopicContext`
+- `docs/v0.3.0-plan.md` 记录 DSH 0.3.0-rc.3 `agent/pre-step` 钩子验证结论与实际落地情况
+- `docs/boundaries.md` 新增上下文切片边界说明
+
+### Fixed
+- 中文短句相似度阈值默认值过高导致同话题被过度切分，默认调整为 0.1
+
 ## [0.2.0] - 2026-12-18
 
 契约稳定与生产化底座版本。
