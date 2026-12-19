@@ -12,7 +12,7 @@ export const DEFAULT_CONTEXT_SLICE_CONFIG: ContextSliceConfig = {
   slice_ttl_ms: 24 * 60 * 60 * 1000, // 24 小时
   time_gap_threshold_ms: 4 * 60 * 60 * 1000, // 4 小时
   switch_keywords: ['换个话题', '另外问一下', '另外问下', '说回刚才', '说回之前', '换个问题'],
-  similarity_threshold: 0.35,
+  similarity_threshold: 0.1,
   max_recall_slices: 2,
   max_window_chars: 8000,
   eviction_policy: 'ttl+lru',

@@ -65,3 +65,22 @@ export interface ContextSliceConfig {
   eviction_policy: ContextEvictionPolicy;
   integration_mode: ContextIntegrationMode;
 }
+
+/** 记录单条消息时的可选控制参数 */
+export interface RecordMessageOptions {
+  /** 强制新开切片 */
+  force_new_slice?: boolean;
+  /** 指定加入已有切片（可选，必须同 session） */
+  slice_id?: string;
+  /** 显式指定话题标签 */
+  topic_label?: string;
+  /** 显式指定话题指纹（关键词集合） */
+  topic_fingerprint?: string[];
+}
+
+/** 记录消息的结果 */
+export interface RecordMessageResult {
+  slice: ContextSlice;
+  created_new: boolean;
+  closed_previous_slice_id?: string;
+}
