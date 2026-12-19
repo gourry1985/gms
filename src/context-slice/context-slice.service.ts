@@ -1,39 +1,18 @@
 import type {
+  BuildContextWindowOptions,
   ContextMessage,
   ContextSlice,
+  ContextWindowResult,
+  ContextWindowStats,
   RecordMessageOptions,
   RecordMessageResult,
 } from './context-slice.types.js';
 import { ContextSliceStore } from './context-slice.store.js';
-
-function extractFingerprint(text: string): string[] {
-  const cleaned = text.replace(/[\s，。！？、,.!?;:："'“”‘’（）()【】\[\]{}<>《》]/g, ' ').trim();
-  if (!cleaned) return [];
-
-  const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length > 1) {
-    return Array.from(new Set(parts)).slice(0, 20);
-  }
-
-  const grams: string[] = [];
-  for (let i = 0; i < cleaned.length - 1; i++) {
-    grams.push(cleaned.slice(i, i + 2));
-  }
-  return Array.from(new Set(grams)).slice(0, 20);
-}
-
-function jaccard(a: string[], b: string[]): number {
-  if (a.length === 0 || b.length === 0) return 0;
-  const setA = new Set(a);
-  const setB = new Set(b);
-  const intersection = [...setA].filter((x) => setB.has(x)).length;
-  const union = new Set([...setA, ...setB]).size;
-  return union === 0 ? 0 : intersection / union;
-}
+import { extractFingerprint, jaccard } from './context-slice.utils.js';
 
 /**
  * 上下文切片服务
- * 负责自动切分与延续判定；只保存原文，不改写、不摘要
+ * 负责自动切分、延续判定与上下文窗口生成；只保存原文，不改写、不摘要
  */
 export class ContextSliceService {
   private store: ContextSliceStore;
@@ -99,7 +78,6 @@ export class ContextSliceService {
       timestamp: message.timestamp ?? Date.now(),
     };
 
-    // 1. 显式指定 slice_id
     if (options?.slice_id) {
       const existing = this.store.getSlice(options.slice_id);
       if (existing && existing.session_id === sessionId) {
@@ -109,9 +87,9 @@ export class ContextSliceService {
       }
     }
 
-    const current = this.store.getActiveSlice(sessionId);
+    const currentRaw = this.store.getActiveSlice(sessionId);
+    const current = currentRaw && currentRaw.status === 'active' ? currentRaw : null;
 
-    // 2. 无活跃切片，直接新开
     if (!current) {
       const slice = this.createNewSlice(sessionId, msg, options);
       this.appendMessage(slice, msg);
@@ -119,7 +97,6 @@ export class ContextSliceService {
       return { slice, created_new: true };
     }
 
-    // 3. 显式强制新开
     if (options?.force_new_slice) {
       this.closeSlice(current);
       const slice = this.createNewSlice(sessionId, msg, options, current.slice_id);
@@ -132,7 +109,6 @@ export class ContextSliceService {
       };
     }
 
-    // 4. 命中话题切换词（仅对 user 消息判断）
     if (msg.role === 'user' && this.hasSwitchKeyword(msg.content, config.switch_keywords)) {
       this.closeSlice(current);
       const slice = this.createNewSlice(sessionId, msg, options, current.slice_id);
@@ -145,7 +121,6 @@ export class ContextSliceService {
       };
     }
 
-    // 5. 容量触发：轮数或字符数超限
     const wouldExceedTurns = current.turn_count >= config.max_slice_turns;
     const wouldExceedChars = current.char_count + msg.content.length > config.max_slice_chars;
     if (wouldExceedTurns || wouldExceedChars) {
@@ -160,7 +135,6 @@ export class ContextSliceService {
       };
     }
 
-    // 6. 时间跨度超阈值：默认保守新开，并记录 prev_slice_id
     const gap = msg.timestamp - current.last_active_time;
     if (gap > config.time_gap_threshold_ms) {
       this.closeSlice(current);
@@ -174,7 +148,6 @@ export class ContextSliceService {
       };
     }
 
-    // 7. 相似度判断：双方 fingerprint 都非空时才判断，低于阈值则新开
     const incomingFp = options?.topic_fingerprint ?? extractFingerprint(msg.content);
     if (current.topic_fingerprint.length > 0 && incomingFp.length > 0) {
       const sim = jaccard(current.topic_fingerprint, incomingFp);
@@ -191,9 +164,124 @@ export class ContextSliceService {
       }
     }
 
-    // 8. 默认延续当前切片
     this.appendMessage(current, msg);
     this.store.saveSlice(current);
     return { slice: current, created_new: false };
+  }
+
+  /**
+   * 生成上下文窗口
+   * - 必选当前 active 切片；可选按需召回相关历史 closed 切片
+   * - 总量严格受 max_window_chars 限制，超限优先保留最近消息，裁剪最早消息
+   * - 不自动混入长期记忆检索结果
+   */
+  buildContextWindow(sessionId: string, options?: BuildContextWindowOptions): ContextWindowResult {
+    const config = this.store.getConfig();
+    const maxChars = options?.max_window_chars ?? config.max_window_chars;
+    const includeHistory = options?.include_history !== false;
+    const maxRecalls = options?.max_recall_slices ?? config.max_recall_slices;
+
+    const activeRaw = this.store.getActiveSlice(sessionId);
+    const active = activeRaw && activeRaw.status === 'active' ? activeRaw : null;
+
+    const emptyStats: ContextWindowStats = {
+      included_slice_ids: [],
+      dropped_slices: 0,
+      total_messages: 0,
+      total_chars: 0,
+      truncated: false,
+    };
+
+    if (!active) {
+      return { slice_ids: [], messages: [], total_chars: 0, stats: emptyStats };
+    }
+
+    const sessionSlices = this.store.getSlicesBySession(sessionId);
+    const closedSlices = sessionSlices.filter(
+      (s) => s.status === 'closed' && s.slice_id !== active.slice_id
+    );
+
+    const selectedHistory: ContextSlice[] = [];
+
+    if (includeHistory && maxRecalls > 0 && closedSlices.length > 0) {
+      let queryFp: string[] = [];
+      if (options?.query) {
+        queryFp = extractFingerprint(options.query);
+      } else {
+        queryFp = active.topic_fingerprint;
+      }
+
+      const scored = closedSlices.map((slice) => {
+        let sim = 0;
+        if (queryFp.length > 0 && slice.topic_fingerprint.length > 0) {
+          sim = jaccard(queryFp, slice.topic_fingerprint);
+        }
+        const isPrev = active.prev_slice_id === slice.slice_id;
+        return { slice, sim, isPrev };
+      });
+
+      const candidates = scored.filter((x) => x.isPrev || x.sim >= config.similarity_threshold);
+
+      candidates.sort((a, b) => {
+        if (a.isPrev !== b.isPrev) return a.isPrev ? -1 : 1;
+        if (b.sim !== a.sim) return b.sim - a.sim;
+        return b.slice.last_active_time - a.slice.last_active_time;
+      });
+
+      for (const c of candidates.slice(0, maxRecalls)) {
+        selectedHistory.push(c.slice);
+      }
+    }
+
+    selectedHistory.sort((a, b) => a.last_active_time - b.last_active_time);
+    const allSlices: ContextSlice[] = [...selectedHistory, active];
+
+    type Entry = { sliceId: string; message: ContextMessage };
+    const entries: Entry[] = [];
+    for (const s of allSlices) {
+      for (const m of s.messages) {
+        entries.push({ sliceId: s.slice_id, message: m });
+      }
+    }
+
+    let totalChars = entries.reduce((sum, e) => sum + e.message.content.length, 0);
+    let startIndex = 0;
+    let truncated = false;
+
+    while (totalChars > maxChars && startIndex < entries.length) {
+      totalChars -= entries[startIndex]!.message.content.length;
+      startIndex++;
+      truncated = true;
+    }
+
+    const kept = entries.slice(startIndex);
+
+    const keptSliceIds: string[] = [];
+    const seenKept = new Set<string>();
+    for (const e of kept) {
+      if (!seenKept.has(e.sliceId)) {
+        seenKept.add(e.sliceId);
+        keptSliceIds.push(e.sliceId);
+      }
+    }
+
+    const allSliceIds = new Set(allSlices.map((s) => s.slice_id));
+    const droppedCount = [...allSliceIds].filter((id) => !seenKept.has(id)).length;
+
+    const stats: ContextWindowStats = {
+      included_slice_ids: keptSliceIds,
+      dropped_slices: droppedCount,
+      total_messages: kept.length,
+      total_chars: totalChars,
+      truncated,
+    };
+    stats.active_slice_id = active.slice_id;
+
+    return {
+      slice_ids: keptSliceIds,
+      messages: kept.map((e) => ({ ...e.message })),
+      total_chars: totalChars,
+      stats,
+    };
   }
 }

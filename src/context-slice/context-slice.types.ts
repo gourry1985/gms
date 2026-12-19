@@ -84,3 +84,15 @@ export interface RecordMessageResult {
   created_new: boolean;
   closed_previous_slice_id?: string;
 }
+
+/** 构建上下文窗口的可选参数 */
+export interface BuildContextWindowOptions {
+  /** 用于匹配历史切片的关键词/问句；不传时用当前活跃切片指纹 */
+  query?: string;
+  /** 是否尝试召回相关历史切片，默认 true */
+  include_history?: boolean;
+  /** 最多召回历史切片数，默认取配置 max_recall_slices */
+  max_recall_slices?: number;
+  /** 最大窗口字符数，默认取配置 max_window_chars */
+  max_window_chars?: number;
+}
