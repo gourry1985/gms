@@ -1,5 +1,5 @@
 // GMS 插件入口
-// 职责：初始化梯度域/技能域 Service，注册 DSH 记忆工具
+// 职责：初始化梯度域/技能域 Service、上下文切片、注册 DSH 工具
 import type { Context } from '@deepseek-ai/cordis';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { GradientMemoryStore } from './permanent-memory/store/gradient-memory.store.js';
@@ -13,17 +13,18 @@ export const name = 'gms';
 export const inject = ['tools'];
 
 export function apply(ctx: Context) {
-  // 初始化上下文切片（默认只记录，不替换 DSH 消息；启用 replace 需改配置）
-  const contextSliceStore = new ContextSliceStore();
-  const contextSliceService = new ContextSliceService(contextSliceStore);
-  attachContextSliceToDsh(ctx, contextSliceService, {
-    enable_replace: false, // Step 5B 再开；本步先验证记录链路
-    debug: true,
-  });
   // 初始化梯度域 + 技能域 Service
   const gStore = new GradientMemoryStore();
   const sStore = new GradientMemoryStore(structuredClone(DEFAULT_SKILL_CONFIG));
   const service = new GradientMemoryService(gStore, sStore);
+
+  // 初始化上下文切片（默认只记录不替换 DSH 消息）
+  const contextSliceStore = new ContextSliceStore();
+  const contextSliceService = new ContextSliceService(contextSliceStore);
+  const contextSliceHandle = attachContextSliceToDsh(ctx, contextSliceService, {
+    enable_replace: false,
+    debug: true,
+  });
 
   const splitTags = (s?: string): string[] =>
     s
@@ -213,7 +214,35 @@ export function apply(ctx: Context) {
     })
   );
 
+  // ---------- 6. inspect_context_slices（只读诊断） ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'inspect_context_slices',
+      description:
+        '只读诊断工具：查看当前会话的上下文切片与窗口生成结果（切片列表、每个切片的消息预览、当前窗口包含哪些切片/消息、是否截断）。不会修改切片或对话，也不影响发送给模型的内容。',
+      parameters: {
+        session_id: {
+          type: 'string',
+          description: '可选：指定会话 ID；不传则查看最近一次记录的会话',
+        },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute(args) {
+        const sid =
+          (typeof args.session_id === 'string' && args.session_id) ||
+          contextSliceHandle.last_session_id;
+        if (!sid) return '尚未记录任何上下文切片（请先进行对话）。';
+        const snapshot = contextSliceService.getSessionSnapshot(sid);
+        if (snapshot.slices.length === 0) return `会话 ${sid} 暂无上下文切片。`;
+        return JSON.stringify(snapshot, null, 2);
+      },
+    })
+  );
+
   console.log(
-    '[gms] 插件已加载，注册 5 个记忆工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory'
+    '[gms] 插件已加载，注册 6 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices'
   );
 }

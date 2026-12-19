@@ -13,9 +13,10 @@ export interface DshContextAdapterHandle {
   recorded_count: number;
   /** 最近一次记录的 slice_id */
   last_slice_id: string | null;
+  /** 最近一次解析到的 session id（供诊断工具使用） */
+  last_session_id: string | null;
   /** 最近一次替换是否生效（replace 关闭时恒为 false） */
   last_replaced: boolean;
-  /** 解除订阅（如果有） */
   dispose: () => void;
 }
 
@@ -34,6 +35,7 @@ export function attachContextSliceToDsh(
 
   let recordedCount = 0;
   let lastSliceId: string | null = null;
+  let lastSessionId: string | null = null;
   let lastReplaced = false;
 
   const log = (msg: string): void => {
@@ -106,6 +108,8 @@ export function attachContextSliceToDsh(
         return decision;
       }
 
+      lastSessionId = sessionId;
+
       const baseTs = Date.now();
 
       for (const raw of payloadMsgs) {
@@ -127,7 +131,9 @@ export function attachContextSliceToDsh(
         const res = service.recordMessage(sessionId, message);
         recordedCount++;
         lastSliceId = res.slice.slice_id;
-        log(`recorded role=${role} slice=${res.slice.slice_id} created_new=${res.created_new}`);
+        log(
+          `recorded role=${role} session=${sessionId} slice=${res.slice.slice_id} created_new=${res.created_new} preview=${text.slice(0, 20).replace(/\n/g, ' ')}`
+        );
       }
 
       if (enableReplace && decision?.kind === 'enter' && Array.isArray(decision.messages)) {
@@ -200,6 +206,9 @@ export function attachContextSliceToDsh(
     },
     get last_replaced() {
       return lastReplaced;
+    },
+    get last_session_id() {
+      return lastSessionId;
     },
     dispose: () => {
       // Cordis 的 on 注册目前未返回可取消句柄；此处占位

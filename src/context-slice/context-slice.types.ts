@@ -103,3 +103,31 @@ export interface ContextCleanupResult {
   closed_slices: number;
   remaining_slices: number;
 }
+
+/** 单个切片的诊断摘要 */
+export interface ContextSliceSummary {
+  slice_id: string;
+  status: ContextSliceStatus;
+  topic_label: string;
+  turn_count: number;
+  char_count: number;
+  topic_fingerprint: string[];
+  create_time: number;
+  last_active_time: number;
+  prev_slice_id?: string;
+  message_previews: string[];
+}
+
+/** 会话上下文切片诊断快照（只读） */
+export interface ContextSessionSnapshot {
+  session_id: string;
+  active_slice_id: string | null;
+  slices: ContextSliceSummary[];
+  window: {
+    slice_ids: string[];
+    message_count: number;
+    total_chars: number;
+    truncated: boolean;
+    previews: string[];
+  };
+}

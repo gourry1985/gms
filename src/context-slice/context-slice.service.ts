@@ -7,6 +7,8 @@ import type {
   ContextWindowStats,
   RecordMessageOptions,
   RecordMessageResult,
+  ContextSessionSnapshot,
+  ContextSliceSummary,
 } from './context-slice.types.js';
 import { ContextSliceStore } from './context-slice.store.js';
 import { extractFingerprint, jaccard } from './context-slice.utils.js';
@@ -344,6 +346,52 @@ export class ContextSliceService {
       removed_slices: removed,
       closed_slices: closed,
       remaining_slices: this.store.size(),
+    };
+  }
+
+  /**
+   * 只读诊断快照：切片列表 + 窗口生成预览
+   * 不改动任何切片或对话
+   */
+  getSessionSnapshot(sessionId: string, previewChars = 40): ContextSessionSnapshot {
+    const slices = this.store
+      .getSlicesBySession(sessionId)
+      .slice()
+      .sort((a, b) => a.create_time - b.create_time);
+    const active = this.store.getActiveSlice(sessionId);
+
+    const cut = (role: string, content: string): string =>
+      `${role}: ${content.slice(0, previewChars)}${content.length > previewChars ? '…' : ''}`;
+
+    const summaries: ContextSliceSummary[] = slices.map((s) => {
+      const summary: ContextSliceSummary = {
+        slice_id: s.slice_id,
+        status: s.status,
+        topic_label: s.topic_label,
+        turn_count: s.turn_count,
+        char_count: s.char_count,
+        topic_fingerprint: [...s.topic_fingerprint],
+        create_time: s.create_time,
+        last_active_time: s.last_active_time,
+        message_previews: s.messages.map((m) => cut(m.role, m.content)),
+      };
+      if (s.prev_slice_id) summary.prev_slice_id = s.prev_slice_id;
+      return summary;
+    });
+
+    const win = this.buildContextWindow(sessionId);
+
+    return {
+      session_id: sessionId,
+      active_slice_id: active ? active.slice_id : null,
+      slices: summaries,
+      window: {
+        slice_ids: win.slice_ids,
+        message_count: win.messages.length,
+        total_chars: win.total_chars,
+        truncated: win.stats.truncated,
+        previews: win.messages.map((m) => cut(m.role, m.content)),
+      },
     };
   }
 }
