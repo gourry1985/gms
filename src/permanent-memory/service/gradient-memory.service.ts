@@ -331,15 +331,18 @@ export class GradientMemoryService {
    * 加固值取 weight.confirm_boost，默认 +10；权重上限 100
    * 不区分记忆归属角色——确认语义是「内容正确」，与谁说的无关
    */
-  // [修改] 移除「仅 user 角色加固」限制，改为无条件全层级加固
   boostMemoryWeight(memoryId: string): void {
-    const config = this.store.getConfig();
     const entries = this.findMemoryEntries(memoryId);
     if (entries.length === 0) {
+      if (this.skillService && this.skillService.getLocalMemoryById(memoryId)) {
+        this.skillService.boostMemoryWeight(memoryId);
+        return;
+      }
       console.debug(`[GradientMemory] 权重加固跳过：记忆 ${memoryId} 不存在`);
       return;
     }
 
+    const config = this.store.getConfig();
     const before = entries.map((entry) => ({
       layer_id: entry.layerConfig.layer_id,
       content: entry.item.content,
@@ -375,6 +378,10 @@ export class GradientMemoryService {
   resetMemoryWeight(memoryId: string, newContent?: string): void {
     const entries = this.findMemoryEntries(memoryId);
     if (entries.length === 0) {
+      if (this.skillService && this.skillService.getLocalMemoryById(memoryId)) {
+        this.skillService.resetMemoryWeight(memoryId, newContent);
+        return;
+      }
       console.debug(`[GradientMemory] 权重重置跳过：记忆 ${memoryId} 不存在`);
       return;
     }
@@ -419,9 +426,9 @@ export class GradientMemoryService {
 
   // ========== 基础操作方法 ==========
   /**
-   * 根据ID全层级查找记忆
+   * 仅在当前实例本域按 ID 查找（不含技能域）
    */
-  getMemoryById(memoryId: string): GradientLayerItem | null {
+  private getLocalMemoryById(memoryId: string): GradientLayerItem | null {
     for (const layerConfig of this.store.getConfig().layers) {
       const store = this.store.getLayerStore(layerConfig.layer_id);
       const item = store?.getItemById(memoryId);
@@ -431,9 +438,27 @@ export class GradientMemoryService {
   }
 
   /**
+   * 根据ID全层级查找记忆：先本域，未命中再查技能域
+   */
+  getMemoryById(memoryId: string): GradientLayerItem | null {
+    const local = this.getLocalMemoryById(memoryId);
+    if (local) return local;
+    if (this.skillService) {
+      return this.skillService.getLocalMemoryById(memoryId);
+    }
+    return null;
+  }
+
+  /**
    * 全层级更新记忆内容
    */
   updateMemoryContent(memoryId: string, newContent: string): void {
+    if (this.findMemoryEntries(memoryId).length === 0) {
+      if (this.skillService && this.skillService.getLocalMemoryById(memoryId)) {
+        this.skillService.updateMemoryContent(memoryId, newContent);
+        return;
+      }
+    }
     const before = this.snapshotEntries(this.findMemoryEntries(memoryId));
     this.forEachStore((store) => {
       store.updateItemContent(memoryId, newContent);
@@ -448,6 +473,12 @@ export class GradientMemoryService {
   }
 
   setMemoryWeight(memoryId: string, weight: number): void {
+    if (this.findMemoryEntries(memoryId).length === 0) {
+      if (this.skillService && this.skillService.getLocalMemoryById(memoryId)) {
+        this.skillService.setMemoryWeight(memoryId, weight);
+        return;
+      }
+    }
     const before = this.snapshotEntries(this.findMemoryEntries(memoryId));
     this.forEachStore((store) => {
       store.setWeight(memoryId, weight);
@@ -963,6 +994,9 @@ export class GradientMemoryService {
 
       const entries = this.findMemoryEntries(memory_id);
       if (entries.length === 0) {
+        if (this.skillService && this.skillService.getLocalMemoryById(memory_id)) {
+          return this.skillService.updateMemory(params);
+        }
         this.metrics.inc('update_failed');
         return { status: 'failed', reason: 'id_not_found' };
       }
@@ -1055,6 +1089,12 @@ export class GradientMemoryService {
 
       if (params.weight_delta !== undefined && !allowed.includes(params.weight_delta)) {
         return { status: 'failed', reason: 'invalid_weight_delta' };
+      }
+
+      if (this.skillService && this.skillService.getLocalMemoryById(params.memory_id)) {
+        if (this.findMemoryEntries(params.memory_id).length === 0) {
+          return this.skillService.adjustMemory(params);
+        }
       }
 
       const updateRes = this.updateMemory({
@@ -1217,6 +1257,9 @@ export class GradientMemoryService {
 
       const entries = this.findMemoryEntries(memory_id);
       if (entries.length === 0) {
+        if (this.skillService && this.skillService.getLocalMemoryById(memory_id)) {
+          return this.skillService.boostMemory(params);
+        }
         return { status: 'failed', reason: 'id_not_found' };
       }
       const oldEntry = entries[0]!;
@@ -1298,7 +1341,12 @@ export class GradientMemoryService {
   forgetMemory(memoryId: string): boolean {
     try {
       const entries = this.findMemoryEntries(memoryId);
-      if (entries.length === 0) return false;
+      if (entries.length === 0) {
+        if (this.skillService && this.skillService.getLocalMemoryById(memoryId)) {
+          return this.skillService.forgetMemory(memoryId);
+        }
+        return false;
+      }
 
       const snapshots = this.snapshotEntries(entries);
       const layers = entries.map((e) => e.layerConfig.layer_id);

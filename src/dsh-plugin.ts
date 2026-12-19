@@ -120,7 +120,7 @@ export function apply(ctx: Context) {
     defineTool({
       name: 'adjust_memory',
       description:
-        '调整一条已有记忆。当用户纠正之前说过的话、或指出你记错了时使用。可追加新内容（追加到原内容末尾，; 分隔）和/或调整权重（只能 +10 / -10 / 0 三档）。传 old_content 会做数据一致性校验；校验失败时新内容自动降级为低权重记忆写入。',
+        '调整一条已有记忆。当用户纠正之前说过的话、或指出你记错了时使用。可追加新内容（追加到原内容末尾，; 分隔）和/或调整权重（只能 +10 / -10 / 0 三档）。传 old_content 会做数据一致性校验；校验失败时新内容自动降级为低权重记忆写入。支持按 memory_id 自动在通用域与技能域查找，无需传 domain。',
       parameters: {
         memory_id: {
           type: 'string',
@@ -166,7 +166,7 @@ export function apply(ctx: Context) {
     defineTool({
       name: 'boost_memory',
       description:
-        '加固一条记忆：在新层写入加固后的版本（权重 +10、内容拼接），并合并删除旧记忆。当用户明确确认某条记忆正确、或强调某事非常重要时使用。',
+        '加固一条记忆：在新层写入加固后的版本（权重 +10、内容拼接），并合并删除旧记忆。当用户明确确认某条记忆正确、或强调某事非常重要时使用。支持按 memory_id 自动在通用域与技能域查找，无需传 domain。',
       parameters: {
         memory_id: { type: 'string', required: true, description: '要加固的记忆 ID' },
         new_content: {
@@ -199,7 +199,7 @@ export function apply(ctx: Context) {
     defineTool({
       name: 'forget_memory',
       description:
-        '删除一条记忆。当用户明确要求忘记某事、或要求删除某条错误记忆时使用。删除是物理删除、全层级清除，不可恢复。',
+        '删除一条记忆。当用户明确要求忘记某事、或要求删除某条错误记忆时使用。删除是物理删除、全层级清除，不可恢复。支持按 memory_id 自动在通用域与技能域查找，无需传 domain。',
       parameters: {
         memory_id: { type: 'string', required: true, description: '要删除的记忆 ID' },
       },
