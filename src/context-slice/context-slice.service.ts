@@ -1,5 +1,6 @@
 import type {
   BuildContextWindowOptions,
+  ContextCleanupResult,
   ContextMessage,
   ContextSlice,
   ContextWindowResult,
@@ -166,6 +167,7 @@ export class ContextSliceService {
 
     this.appendMessage(current, msg);
     this.store.saveSlice(current);
+    this.cleanup(msg.timestamp, sessionId);
     return { slice: current, created_new: false };
   }
 
@@ -282,6 +284,66 @@ export class ContextSliceService {
       messages: kept.map((e) => ({ ...e.message })),
       total_chars: totalChars,
       stats,
+    };
+  }
+
+  /**
+   * 清理超限与过期切片
+   * 1) TTL 超限移除
+   * 2) 单 session 活跃切片超限：关闭最久未活跃的（LRU）
+   * 3) 全局切片池超限：优先移除已关闭的，再按最久未活跃移除
+   */
+  cleanup(now = Date.now(), sessionId?: string): ContextCleanupResult {
+    const config = this.store.getConfig();
+    let removed = 0;
+    let closed = 0;
+
+    const slices = sessionId ? this.store.getSlicesBySession(sessionId) : this.store.getAllSlices();
+
+    // 1. TTL
+    for (const s of slices) {
+      if (now - s.last_active_time > config.slice_ttl_ms) {
+        if (this.store.removeSlice(s.slice_id)) removed++;
+      }
+    }
+
+    // 2. 单 session 活跃切片 LRU 关闭
+    const activeGroups = new Map<string, ContextSlice[]>();
+    for (const s of this.store.getAllSlices()) {
+      if (s.status !== 'active') continue;
+      if (sessionId && s.session_id !== sessionId) continue;
+      const arr = activeGroups.get(s.session_id) ?? [];
+      arr.push(s);
+      activeGroups.set(s.session_id, arr);
+    }
+    for (const arr of activeGroups.values()) {
+      if (arr.length <= config.max_active_slices) continue;
+      arr.sort((a, b) => a.last_active_time - b.last_active_time);
+      const excess = arr.length - config.max_active_slices;
+      for (const s of arr.slice(0, excess)) {
+        s.status = 'closed';
+        this.store.saveSlice(s);
+        closed++;
+      }
+    }
+
+    // 3. 全局池上限
+    const remaining = this.store.getAllSlices();
+    if (remaining.length > config.max_total_slices) {
+      const sorted = [...remaining].sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'closed' ? -1 : 1;
+        return a.last_active_time - b.last_active_time;
+      });
+      const overflow = remaining.length - config.max_total_slices;
+      for (const s of sorted.slice(0, overflow)) {
+        if (this.store.removeSlice(s.slice_id)) removed++;
+      }
+    }
+
+    return {
+      removed_slices: removed,
+      closed_slices: closed,
+      remaining_slices: this.store.size(),
     };
   }
 }

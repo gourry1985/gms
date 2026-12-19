@@ -96,3 +96,10 @@ export interface BuildContextWindowOptions {
   /** 最大窗口字符数，默认取配置 max_window_chars */
   max_window_chars?: number;
 }
+
+/** 清理结果 */
+export interface ContextCleanupResult {
+  removed_slices: number;
+  closed_slices: number;
+  remaining_slices: number;
+}
