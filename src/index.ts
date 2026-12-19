@@ -3,3 +3,8 @@
  * DSH 插件入口仍然是 src/dsh-plugin.ts，由 cordis.patch.yml 加载 lib/dsh-plugin.js
  */
 export * from './permanent-memory/index.js';
+export type * from './context-slice/context-slice.types.js';
+export { ContextSliceStore } from './context-slice/context-slice.store.js';
+export { ContextSliceService } from './context-slice/context-slice.service.js';
+export { DEFAULT_CONTEXT_SLICE_CONFIG } from './context-slice/context-slice.default.js';
+export { formatSessionTranscript } from './context-slice/context-slice.formatter.js';

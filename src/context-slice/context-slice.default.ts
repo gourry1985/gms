@@ -17,4 +17,6 @@ export const DEFAULT_CONTEXT_SLICE_CONFIG: ContextSliceConfig = {
   max_window_chars: 8000,
   eviction_policy: 'ttl+lru',
   integration_mode: 'replace',
+  persist_enabled: false,
+  persist_dir: './data/context-slices',
 };

@@ -2,20 +2,20 @@ import type {
   BuildContextWindowOptions,
   ContextCleanupResult,
   ContextMessage,
+  ContextSessionSnapshot,
   ContextSlice,
+  ContextSliceSummary,
   ContextWindowResult,
   ContextWindowStats,
   RecordMessageOptions,
   RecordMessageResult,
-  ContextSessionSnapshot,
-  ContextSliceSummary,
 } from './context-slice.types.js';
 import { ContextSliceStore } from './context-slice.store.js';
 import { extractFingerprint, jaccard } from './context-slice.utils.js';
 
 /**
  * 上下文切片服务
- * 负责自动切分、延续判定与上下文窗口生成；只保存原文，不改写、不摘要
+ * 负责自动切分、延续判定、上下文窗口生成与只读诊断；只保存原文，不改写、不摘要
  */
 export class ContextSliceService {
   private store: ContextSliceStore;
@@ -67,6 +67,27 @@ export class ContextSliceService {
     this.store.saveSlice(slice);
   }
 
+  private saveAndPersist(slice: ContextSlice, sessionId: string): void {
+    this.store.saveSlice(slice);
+    this.store.schedulePersistSession(sessionId);
+  }
+
+  private finishRecord(
+    slice: ContextSlice,
+    sessionId: string,
+    createdNew: boolean,
+    closedPrev?: string,
+    timestamp?: number
+  ): RecordMessageResult {
+    this.saveAndPersist(slice, sessionId);
+    if (timestamp !== undefined) {
+      this.cleanup(timestamp, sessionId);
+    }
+    const result: RecordMessageResult = { slice, created_new: createdNew };
+    if (closedPrev) result.closed_previous_slice_id = closedPrev;
+    return result;
+  }
+
   /**
    * 记录一条对话消息，按规则决定延续当前切片或新开切片
    */
@@ -85,8 +106,7 @@ export class ContextSliceService {
       const existing = this.store.getSlice(options.slice_id);
       if (existing && existing.session_id === sessionId) {
         this.appendMessage(existing, msg);
-        this.store.saveSlice(existing);
-        return { slice: existing, created_new: false };
+        return this.finishRecord(existing, sessionId, false, undefined, msg.timestamp);
       }
     }
 
@@ -96,32 +116,21 @@ export class ContextSliceService {
     if (!current) {
       const slice = this.createNewSlice(sessionId, msg, options);
       this.appendMessage(slice, msg);
-      this.store.saveSlice(slice);
-      return { slice, created_new: true };
+      return this.finishRecord(slice, sessionId, true, undefined, msg.timestamp);
     }
 
     if (options?.force_new_slice) {
       this.closeSlice(current);
       const slice = this.createNewSlice(sessionId, msg, options, current.slice_id);
       this.appendMessage(slice, msg);
-      this.store.saveSlice(slice);
-      return {
-        slice,
-        created_new: true,
-        closed_previous_slice_id: current.slice_id,
-      };
+      return this.finishRecord(slice, sessionId, true, current.slice_id, msg.timestamp);
     }
 
     if (msg.role === 'user' && this.hasSwitchKeyword(msg.content, config.switch_keywords)) {
       this.closeSlice(current);
       const slice = this.createNewSlice(sessionId, msg, options, current.slice_id);
       this.appendMessage(slice, msg);
-      this.store.saveSlice(slice);
-      return {
-        slice,
-        created_new: true,
-        closed_previous_slice_id: current.slice_id,
-      };
+      return this.finishRecord(slice, sessionId, true, current.slice_id, msg.timestamp);
     }
 
     const wouldExceedTurns = current.turn_count >= config.max_slice_turns;
@@ -130,12 +139,7 @@ export class ContextSliceService {
       this.closeSlice(current);
       const slice = this.createNewSlice(sessionId, msg, options, current.slice_id);
       this.appendMessage(slice, msg);
-      this.store.saveSlice(slice);
-      return {
-        slice,
-        created_new: true,
-        closed_previous_slice_id: current.slice_id,
-      };
+      return this.finishRecord(slice, sessionId, true, current.slice_id, msg.timestamp);
     }
 
     const gap = msg.timestamp - current.last_active_time;
@@ -143,12 +147,7 @@ export class ContextSliceService {
       this.closeSlice(current);
       const slice = this.createNewSlice(sessionId, msg, options, current.slice_id);
       this.appendMessage(slice, msg);
-      this.store.saveSlice(slice);
-      return {
-        slice,
-        created_new: true,
-        closed_previous_slice_id: current.slice_id,
-      };
+      return this.finishRecord(slice, sessionId, true, current.slice_id, msg.timestamp);
     }
 
     const incomingFp = options?.topic_fingerprint ?? extractFingerprint(msg.content);
@@ -158,26 +157,91 @@ export class ContextSliceService {
         this.closeSlice(current);
         const slice = this.createNewSlice(sessionId, msg, options, current.slice_id);
         this.appendMessage(slice, msg);
-        this.store.saveSlice(slice);
-        return {
-          slice,
-          created_new: true,
-          closed_previous_slice_id: current.slice_id,
-        };
+        return this.finishRecord(slice, sessionId, true, current.slice_id, msg.timestamp);
       }
     }
 
     this.appendMessage(current, msg);
-    this.store.saveSlice(current);
-    this.cleanup(msg.timestamp, sessionId);
-    return { slice: current, created_new: false };
+    return this.finishRecord(current, sessionId, false, undefined, msg.timestamp);
+  }
+
+  /**
+   * 清理超限与过期切片
+   * 1) TTL 超限移除
+   * 2) 单 session 活跃切片超限：关闭最久未活跃的（LRU）
+   * 3) 全局切片池超限：优先移除已关闭的，再按最久未活跃移除
+   */
+  cleanup(now = Date.now(), sessionId?: string): ContextCleanupResult {
+    const config = this.store.getConfig();
+    let removed = 0;
+    let closed = 0;
+    const affectedSessions = new Set<string>();
+
+    const slices = sessionId ? this.store.getSlicesBySession(sessionId) : this.store.getAllSlices();
+
+    for (const s of [...slices]) {
+      if (now - s.last_active_time > config.slice_ttl_ms) {
+        if (this.store.removeSlice(s.slice_id)) {
+          removed++;
+          affectedSessions.add(s.session_id);
+        }
+      }
+    }
+
+    const activeGroups = new Map<string, ContextSlice[]>();
+    for (const s of this.store.getAllSlices()) {
+      if (s.status !== 'active') continue;
+      if (sessionId && s.session_id !== sessionId) continue;
+      const arr = activeGroups.get(s.session_id) ?? [];
+      arr.push(s);
+      activeGroups.set(s.session_id, arr);
+    }
+    for (const arr of activeGroups.values()) {
+      if (arr.length <= config.max_active_slices) continue;
+      arr.sort((a, b) => a.last_active_time - b.last_active_time);
+      const excess = arr.length - config.max_active_slices;
+      for (const s of arr.slice(0, excess)) {
+        s.status = 'closed';
+        this.store.saveSlice(s);
+        closed++;
+        affectedSessions.add(s.session_id);
+      }
+    }
+
+    const remaining = this.store.getAllSlices();
+    if (remaining.length > config.max_total_slices) {
+      const sorted = [...remaining].sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'closed' ? -1 : 1;
+        return a.last_active_time - b.last_active_time;
+      });
+      const overflow = remaining.length - config.max_total_slices;
+      for (const s of sorted.slice(0, overflow)) {
+        if (this.store.removeSlice(s.slice_id)) {
+          removed++;
+          affectedSessions.add(s.session_id);
+        }
+      }
+    }
+
+    for (const sid of affectedSessions) {
+      if (this.store.getSlicesBySession(sid).length === 0) {
+        this.store.deleteSessionFile(sid);
+      } else {
+        this.store.schedulePersistSession(sid);
+      }
+    }
+
+    return {
+      removed_slices: removed,
+      closed_slices: closed,
+      remaining_slices: this.store.size(),
+    };
   }
 
   /**
    * 生成上下文窗口
-   * - 必选当前 active 切片；可选按需召回相关历史 closed 切片
-   * - 总量严格受 max_window_chars 限制，超限优先保留最近消息，裁剪最早消息
-   * - 不自动混入长期记忆检索结果
+   * 必选当前 active 切片；可选按需召回相关历史 closed 切片
+   * 总量严格受 max_window_chars 限制，超限优先保留最近消息
    */
   buildContextWindow(sessionId: string, options?: BuildContextWindowOptions): ContextWindowResult {
     const config = this.store.getConfig();
@@ -290,70 +354,11 @@ export class ContextSliceService {
   }
 
   /**
-   * 清理超限与过期切片
-   * 1) TTL 超限移除
-   * 2) 单 session 活跃切片超限：关闭最久未活跃的（LRU）
-   * 3) 全局切片池超限：优先移除已关闭的，再按最久未活跃移除
-   */
-  cleanup(now = Date.now(), sessionId?: string): ContextCleanupResult {
-    const config = this.store.getConfig();
-    let removed = 0;
-    let closed = 0;
-
-    const slices = sessionId ? this.store.getSlicesBySession(sessionId) : this.store.getAllSlices();
-
-    // 1. TTL
-    for (const s of slices) {
-      if (now - s.last_active_time > config.slice_ttl_ms) {
-        if (this.store.removeSlice(s.slice_id)) removed++;
-      }
-    }
-
-    // 2. 单 session 活跃切片 LRU 关闭
-    const activeGroups = new Map<string, ContextSlice[]>();
-    for (const s of this.store.getAllSlices()) {
-      if (s.status !== 'active') continue;
-      if (sessionId && s.session_id !== sessionId) continue;
-      const arr = activeGroups.get(s.session_id) ?? [];
-      arr.push(s);
-      activeGroups.set(s.session_id, arr);
-    }
-    for (const arr of activeGroups.values()) {
-      if (arr.length <= config.max_active_slices) continue;
-      arr.sort((a, b) => a.last_active_time - b.last_active_time);
-      const excess = arr.length - config.max_active_slices;
-      for (const s of arr.slice(0, excess)) {
-        s.status = 'closed';
-        this.store.saveSlice(s);
-        closed++;
-      }
-    }
-
-    // 3. 全局池上限
-    const remaining = this.store.getAllSlices();
-    if (remaining.length > config.max_total_slices) {
-      const sorted = [...remaining].sort((a, b) => {
-        if (a.status !== b.status) return a.status === 'closed' ? -1 : 1;
-        return a.last_active_time - b.last_active_time;
-      });
-      const overflow = remaining.length - config.max_total_slices;
-      for (const s of sorted.slice(0, overflow)) {
-        if (this.store.removeSlice(s.slice_id)) removed++;
-      }
-    }
-
-    return {
-      removed_slices: removed,
-      closed_slices: closed,
-      remaining_slices: this.store.size(),
-    };
-  }
-
-  /**
    * 只读诊断快照：切片列表 + 窗口生成预览
    * 不改动任何切片或对话
    */
   getSessionSnapshot(sessionId: string, previewChars = 40): ContextSessionSnapshot {
+    const config = this.store.getConfig();
     const slices = this.store
       .getSlicesBySession(sessionId)
       .slice()
@@ -383,6 +388,8 @@ export class ContextSliceService {
 
     return {
       session_id: sessionId,
+      persist_enabled: config.persist_enabled,
+      persist_dir: config.persist_dir,
       active_slice_id: active ? active.slice_id : null,
       slices: summaries,
       window: {

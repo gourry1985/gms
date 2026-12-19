@@ -10,21 +10,30 @@ import type {
 import { DEFAULT_CONTEXT_SLICE_CONFIG } from './context-slice.default.js';
 import { validateContextSliceConfig } from './validate-context-slice-config.js';
 
+interface PersistedSessionFile {
+  version: number;
+  session_id: string;
+  active_slice_id: string | null;
+  slices: ContextSlice[];
+}
+
 /**
- * 上下文切片内存存储
- * 负责切片存取、活跃索引与可选的原子持久化；不承载切分/召回算法
+ * 上下文切片存储
+ * 默认纯内存；persist_enabled=true 时按会话一个 JSON 文件原子落盘
  */
 export class ContextSliceStore {
   private config: ContextSliceConfig;
   private slices = new Map<string, ContextSlice>();
-  /** 每个 session 当前活跃切片 ID */
   private activeBySession = new Map<string, string>();
-  private dataFilePath: string | null = null;
-  private saveQueue: Promise<void> = Promise.resolve();
+  private persistQueues = new Map<string, Promise<void>>();
+  private ready: Promise<void> = Promise.resolve();
 
   constructor(customConfig?: Partial<ContextSliceConfig>) {
     this.config = { ...DEFAULT_CONTEXT_SLICE_CONFIG, ...customConfig };
     validateContextSliceConfig(this.config);
+    if (this.config.persist_enabled) {
+      this.ready = this.loadFromDiskInternal();
+    }
   }
 
   getConfig(): Readonly<ContextSliceConfig> {
@@ -81,96 +90,157 @@ export class ContextSliceStore {
     return this.slices.size;
   }
 
-  /** 设置可选持久化路径；不调用则不落盘 */
-  setFilePath(filePath: string): void {
-    this.dataFilePath = filePath;
+  /** 等待启动加载完成（persist_enabled=false 时立即完成） */
+  async loadFromDisk(): Promise<void> {
+    await this.ready;
   }
 
-  /** 原子写 + 串行队列保存到磁盘 */
-  async saveToFile(): Promise<void> {
-    if (!this.dataFilePath) {
-      throw new Error('[配置错误] 未设置上下文切片持久化路径');
+  /** 等待所有挂起写队列完成（测试/优雅退出用） */
+  async flush(): Promise<void> {
+    await this.ready;
+    await Promise.all(Array.from(this.persistQueues.values()));
+  }
+
+  /** 异步排队持久化某个会话；persist_enabled=false 时是空操作 */
+  schedulePersistSession(sessionId: string): void {
+    if (!this.config.persist_enabled) return;
+    const prev = this.persistQueues.get(sessionId) ?? Promise.resolve();
+    const next = prev
+      .then(async () => {
+        await this.ready;
+        await this.persistSessionInternal(sessionId);
+      })
+      .catch((err) => {
+        console.error(`[ContextSliceStore] 持久化会话失败 ${sessionId}:`, (err as Error).message);
+      });
+    this.persistQueues.set(sessionId, next);
+  }
+
+  /** 异步排队删除某个会话文件；会话已无切片时调用 */
+  deleteSessionFile(sessionId: string): void {
+    if (!this.config.persist_enabled) return;
+    const prev = this.persistQueues.get(sessionId) ?? Promise.resolve();
+    const next = prev
+      .then(async () => {
+        await this.ready;
+        await this.deleteSessionFileInternal(sessionId);
+      })
+      .catch((err) => {
+        console.error(`[ContextSliceStore] 删除会话文件失败 ${sessionId}:`, (err as Error).message);
+      });
+    this.persistQueues.set(sessionId, next);
+  }
+
+  private hashString(input: string): string {
+    let h = 2166136261;
+    for (let i = 0; i < input.length; i++) {
+      h ^= input.charCodeAt(i);
+      h = Math.imul(h, 16777619);
     }
-    const task = this.saveQueue.then(() => this.saveToFileInternal());
-    this.saveQueue = task.catch(() => {});
-    return task;
+    return (h >>> 0).toString(16).padStart(8, '0');
   }
 
-  private async saveToFileInternal(): Promise<void> {
-    const filePath = this.dataFilePath!;
-    const payload = {
-      slices: Array.from(this.slices.values()),
-      active_sessions: Object.fromEntries(this.activeBySession.entries()),
-    };
-    const content = JSON.stringify(payload, null, 2);
-    const dir = path.dirname(filePath);
-    await fs.mkdir(dir, { recursive: true });
+  private fileNameForSession(sessionId: string): string {
+    const safe = sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
+    return `${safe}_${this.hashString(sessionId)}.json`;
+  }
 
+  private async persistSessionInternal(sessionId: string): Promise<void> {
+    const sessionSlices = this.getSlicesBySession(sessionId);
+    if (sessionSlices.length === 0) {
+      await this.deleteSessionFileInternal(sessionId);
+      return;
+    }
+    const active = this.getActiveSlice(sessionId);
+    const data: PersistedSessionFile = {
+      version: 1,
+      session_id: sessionId,
+      active_slice_id: active ? active.slice_id : null,
+      slices: sessionSlices,
+    };
+
+    const dir = this.config.persist_dir;
+    await fs.mkdir(dir, { recursive: true });
+    const filePath = path.join(dir, this.fileNameForSession(sessionId));
+    const content = JSON.stringify(data, null, 2);
     const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random()
       .toString(36)
       .slice(2, 8)}`;
+
     try {
       await fs.writeFile(tmpPath, content, 'utf-8');
       await fs.rename(tmpPath, filePath);
     } catch (err) {
       await fs.rm(tmpPath, { force: true }).catch(() => {});
-      throw new Error(`上下文切片持久化失败: ${(err as Error).message}`);
+      throw err;
     }
   }
 
-  /**
-   * 从磁盘加载并清洗：顶层非法抛错；无效切片跳过并告警；重复 slice_id 保留首次出现
-   * 文件不存在时初始化为空
-   */
-  async loadFromFile(): Promise<void> {
-    if (!this.dataFilePath) {
-      throw new Error('[配置错误] 未设置上下文切片持久化路径');
-    }
+  private async deleteSessionFileInternal(sessionId: string): Promise<void> {
+    const filePath = path.join(this.config.persist_dir, this.fileNameForSession(sessionId));
+    await fs.rm(filePath, { force: true });
+  }
+
+  private async loadFromDiskInternal(): Promise<void> {
+    const dir = this.config.persist_dir;
+    let files: string[];
     try {
-      const raw = await fs.readFile(this.dataFilePath, 'utf-8');
-      const parsed: unknown = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('数据顶层结构必须为对象');
-      }
-      const obj = parsed as Record<string, unknown>;
-      const rawSlices = Array.isArray(obj.slices) ? obj.slices : [];
-      const rawActive =
-        obj.active_sessions &&
-        typeof obj.active_sessions === 'object' &&
-        !Array.isArray(obj.active_sessions)
-          ? (obj.active_sessions as Record<string, unknown>)
-          : {};
-
-      this.slices.clear();
-      this.activeBySession.clear();
-
-      const seenIds = new Set<string>();
-      for (const candidate of rawSlices) {
-        const slice = this.sanitizeSlice(candidate, seenIds);
-        if (slice) this.slices.set(slice.slice_id, slice);
-      }
-
-      for (const [sessionId, sliceIdRaw] of Object.entries(rawActive)) {
-        if (typeof sliceIdRaw !== 'string') continue;
-        const slice = this.slices.get(sliceIdRaw);
-        if (slice && slice.session_id === sessionId && slice.status === 'active') {
-          this.activeBySession.set(sessionId, sliceIdRaw);
-        }
-      }
+      files = await fs.readdir(dir);
     } catch (err) {
-      const error = err as NodeJS.ErrnoException;
-      if (error.code === 'ENOENT') {
-        this.clear();
-        return;
-      }
-      throw new Error(`上下文切片加载失败: ${error.message}`);
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT') return;
+      throw err;
     }
+
+    const seenSliceIds = new Set<string>();
+    for (const file of files) {
+      if (!file.endsWith('.json')) continue;
+      const full = path.join(dir, file);
+      try {
+        const raw = await fs.readFile(full, 'utf-8');
+        const parsed: unknown = JSON.parse(raw);
+        const data = this.sanitizeSessionFile(parsed, seenSliceIds);
+        if (!data) {
+          console.warn(`[ContextSliceStore] 跳过无效会话文件：${file}`);
+          continue;
+        }
+        for (const slice of data.slices) {
+          this.slices.set(slice.slice_id, slice);
+        }
+        if (data.active_slice_id) {
+          const active = this.slices.get(data.active_slice_id);
+          if (active && active.session_id === data.session_id && active.status === 'active') {
+            this.activeBySession.set(data.session_id, active.slice_id);
+          }
+        }
+      } catch (e) {
+        console.warn(`[ContextSliceStore] 加载会话文件失败 ${file}: ${(e as Error).message}`);
+      }
+    }
+  }
+
+  private sanitizeSessionFile(
+    parsed: unknown,
+    seenSliceIds: Set<string>
+  ): { session_id: string; active_slice_id: string | null; slices: ContextSlice[] } | null {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const obj = parsed as Record<string, unknown>;
+    if (typeof obj.session_id !== 'string' || !obj.session_id.trim()) return null;
+    if (!Array.isArray(obj.slices)) return null;
+
+    const slices: ContextSlice[] = [];
+    for (const cand of obj.slices) {
+      const slice = this.sanitizeSlice(cand, seenSliceIds);
+      if (slice && slice.session_id === obj.session_id) {
+        slices.push(slice);
+      }
+    }
+    const active = typeof obj.active_slice_id === 'string' ? obj.active_slice_id : null;
+    return { session_id: obj.session_id, active_slice_id: active, slices };
   }
 
   private sanitizeSlice(candidate: unknown, seenIds: Set<string>): ContextSlice | null {
-    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
-      return null;
-    }
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return null;
     const c = candidate as Record<string, unknown>;
     if (typeof c.slice_id !== 'string' || !c.slice_id.trim()) return null;
     if (seenIds.has(c.slice_id)) return null;

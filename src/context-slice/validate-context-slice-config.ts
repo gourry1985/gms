@@ -46,6 +46,14 @@ export function validateContextSliceConfig(config: ContextSliceConfig): void {
     throw new Error(`[配置错误] 不支持的淘汰策略：${String(config.eviction_policy)}`);
   }
 
+  if (typeof config.persist_enabled !== 'boolean') {
+    throw new Error('[配置错误] persist_enabled 必须为布尔值');
+  }
+
+  if (typeof config.persist_dir !== 'string' || !config.persist_dir.trim()) {
+    throw new Error('[配置错误] persist_dir 不能为空字符串');
+  }
+
   if (config.integration_mode !== 'replace' && config.integration_mode !== 'window-api') {
     throw new Error(`[配置错误] 不支持的集成模式：${String(config.integration_mode)}`);
   }

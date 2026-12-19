@@ -42,7 +42,7 @@ function testTotalPoolEviction(): void {
   const service = new ContextSliceService(store);
   const t = Date.now();
   service.recordMessage('s1', msg('项目A第一段', t));
-  service.recordMessage('s1', msg('项目B第二段', t + 1000)); // 超时新开，前一个关闭
+  service.recordMessage('s1', msg('项目B第二段', t + 1000));
   service.recordMessage('s2', msg('项目C另一会话', t + 2000));
 
   const res = service.cleanup(t + 3000);
@@ -51,100 +51,113 @@ function testTotalPoolEviction(): void {
   console.log('✅ 清理测试2通过：全局池上限生效，优先淘汰已关闭旧切片');
 }
 
-async function testPersistenceRoundTrip(): Promise<void> {
+async function testPersistenceBySessionFiles(): Promise<void> {
   await withTempDir(async (dir) => {
-    const filePath = path.join(dir, 'context-slices.json');
-    const store = new ContextSliceStore();
-    store.setFilePath(filePath);
+    const store = new ContextSliceStore({
+      persist_enabled: true,
+      persist_dir: dir,
+    });
     const service = new ContextSliceService(store);
     const t = Date.now();
     service.recordMessage('s1', msg('项目A原话', t));
     service.recordMessage('s1', msg('项目A补充', t + 1000));
+    service.recordMessage('s2', msg('另一个会话', t + 2000));
 
-    await store.saveToFile();
-    const raw = await fs.readFile(filePath, 'utf-8');
-    const parsed = JSON.parse(raw);
-    assert.equal(parsed.slices.length, 1);
-    assert.equal(parsed.active_sessions.s1, parsed.slices[0].slice_id);
+    await store.flush();
 
-    const store2 = new ContextSliceStore();
-    store2.setFilePath(filePath);
-    await store2.loadFromFile();
-    assert.equal(store2.size(), 1);
+    const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.json'));
+    assert.equal(files.length, 2, '一个会话一个 JSON 文件，应有 2 个文件');
+    assert.equal(files.filter((f) => f.includes('.tmp-')).length, 0, '不应残留临时文件');
+
+    let s1Data: any = null;
+    for (const f of files) {
+      const data = JSON.parse(await fs.readFile(path.join(dir, f), 'utf-8'));
+      if (data.session_id === 's1') s1Data = data;
+    }
+    assert.ok(s1Data, '应存在 s1 会话文件');
+    assert.equal(s1Data.slices.length, 1);
+    assert.equal(s1Data.slices[0].messages.length, 2);
+    assert.equal(s1Data.slices[0].messages[0].content, '项目A原话');
+    assert.equal(s1Data.active_slice_id, s1Data.slices[0].slice_id);
+
+    const store2 = new ContextSliceStore({
+      persist_enabled: true,
+      persist_dir: dir,
+    });
+    await store2.loadFromDisk();
     assert.equal(store2.getActiveSlice('s1')?.messages.length, 2);
     assert.equal(store2.getActiveSlice('s1')?.messages[0]?.content, '项目A原话');
-
-    const files = await fs.readdir(dir);
-    assert.equal(files.filter((f) => f.includes('.tmp-')).length, 0);
+    assert.equal(store2.getActiveSlice('s2')?.messages[0]?.content, '另一个会话');
   });
-  console.log('✅ 清理测试3通过：原子保存与加载往返正确，无临时文件残留');
+  console.log('✅ 清理测试3通过：按会话原子落盘与加载恢复正确');
 }
 
-async function testLoadSanitizeAndInvalidTopLevel(): Promise<void> {
+async function testLoadSkipsInvalidFiles(): Promise<void> {
   await withTempDir(async (dir) => {
-    const filePath = path.join(dir, 'context-slices.json');
-    await fs.writeFile(
-      filePath,
-      JSON.stringify({
-        slices: [
-          {
-            slice_id: 'ok_1',
-            session_id: 's1',
-            topic_label: 'unknown',
-            messages: [{ role: 'user', content: '有效原文', timestamp: 1 }],
-            turn_count: 1,
-            char_count: 4,
-            topic_fingerprint: [],
-            status: 'active',
-            create_time: 1,
-            last_active_time: 1,
-          },
-          {
-            slice_id: 'ok_1',
-            session_id: 's1',
-            topic_label: 'unknown',
-            messages: [{ role: 'user', content: '重复ID', timestamp: 2 }],
-            turn_count: 1,
-            char_count: 3,
-            topic_fingerprint: [],
-            status: 'closed',
-            create_time: 2,
-            last_active_time: 2,
-          },
-          { slice_id: 'bad', session_id: 's1', messages: 'not-array' },
-        ],
-        active_sessions: { s1: 'ok_1' },
-      }),
-      'utf-8'
-    );
+    const valid = {
+      version: 1,
+      session_id: 's1',
+      active_slice_id: 'sl1',
+      slices: [
+        {
+          slice_id: 'sl1',
+          session_id: 's1',
+          topic_label: 'unknown',
+          messages: [{ role: 'user', content: '有效原文', timestamp: 1 }],
+          turn_count: 1,
+          char_count: 4,
+          topic_fingerprint: [],
+          status: 'active',
+          create_time: 1,
+          last_active_time: 1,
+        },
+      ],
+    };
+    await fs.writeFile(path.join(dir, 'valid.json'), JSON.stringify(valid), 'utf-8');
+    await fs.writeFile(path.join(dir, 'broken.json'), '{broken', 'utf-8');
+    await fs.writeFile(path.join(dir, 'array.json'), JSON.stringify([1, 2, 3]), 'utf-8');
 
-    const store = new ContextSliceStore();
-    store.setFilePath(filePath);
-    await store.loadFromFile();
+    const store = new ContextSliceStore({
+      persist_enabled: true,
+      persist_dir: dir,
+    });
+    await store.loadFromDisk();
     assert.equal(store.size(), 1);
-    assert.equal(store.getSlice('ok_1')?.messages[0]?.content, '有效原文');
-    assert.equal(store.getActiveSlice('s1')?.slice_id, 'ok_1');
-
-    const badPath = path.join(dir, 'bad.json');
-    await fs.writeFile(badPath, JSON.stringify([1, 2, 3]), 'utf-8');
-    const store2 = new ContextSliceStore();
-    store2.setFilePath(badPath);
-    await assert.rejects(() => store2.loadFromFile(), /顶层结构/);
+    assert.equal(store.getActiveSlice('s1')?.messages[0]?.content, '有效原文');
   });
-  console.log('✅ 清理测试4通过：加载清洗无效/重复切片，非法顶层抛错');
+  console.log('✅ 清理测试4通过：损坏/非法会话文件被跳过，不影响有效数据');
+}
+
+function testSnapshotPersistFields(): void {
+  const store = new ContextSliceStore({
+    persist_enabled: true,
+    persist_dir: 'custom_dir',
+  });
+  const service = new ContextSliceService(store);
+  service.recordMessage('s1', msg('诊断字段测试', Date.now()));
+  const snap = service.getSessionSnapshot('s1');
+  assert.equal(snap.persist_enabled, true);
+  assert.equal(snap.persist_dir, 'custom_dir');
+
+  const storeDefault = new ContextSliceStore();
+  const serviceDefault = new ContextSliceService(storeDefault);
+  serviceDefault.recordMessage('s2', msg('默认字段测试', Date.now()));
+  const snapDefault = serviceDefault.getSessionSnapshot('s2');
+  assert.equal(snapDefault.persist_enabled, false);
+  assert.equal(snapDefault.persist_dir, './data/context-slices');
+  console.log('✅ 清理测试5通过：诊断快照返回 persist_enabled / persist_dir');
 }
 
 async function runCleanupPersistenceTests(): Promise<void> {
   testTtlCleanup();
   testTotalPoolEviction();
-  await testPersistenceRoundTrip();
-  await testLoadSanitizeAndInvalidTopLevel();
-  console.log('\n🎉 上下文切片清理与持久化测试全部通过（4项）');
+  await testPersistenceBySessionFiles();
+  await testLoadSkipsInvalidFiles();
+  testSnapshotPersistFields();
+  console.log('\n🎉 上下文切片清理与持久化测试全部通过（5项）');
 }
 
 runCleanupPersistenceTests().catch((err) => {
   console.error(err);
   throw err;
 });
-
-// npx tsx src\context-slice\__tests__\context-slice-cleanup-persistence.test.ts

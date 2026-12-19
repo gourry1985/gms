@@ -64,6 +64,8 @@ export interface ContextSliceConfig {
   max_window_chars: number;
   eviction_policy: ContextEvictionPolicy;
   integration_mode: ContextIntegrationMode;
+  persist_enabled: boolean;
+  persist_dir: string;
 }
 
 /** 记录单条消息时的可选控制参数 */
@@ -130,4 +132,6 @@ export interface ContextSessionSnapshot {
     truncated: boolean;
     previews: string[];
   };
+  persist_enabled: boolean;
+  persist_dir: string;
 }
