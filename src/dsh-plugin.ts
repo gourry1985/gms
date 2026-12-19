@@ -5,11 +5,21 @@ import { defineTool } from '@deepseek-ai/dsh-tools';
 import { GradientMemoryStore } from './permanent-memory/store/gradient-memory.store.js';
 import { GradientMemoryService } from './permanent-memory/service/gradient-memory.service.js';
 import { DEFAULT_SKILL_CONFIG } from './permanent-memory/config/skill-memory.default.js';
+import { ContextSliceStore } from './context-slice/context-slice.store.js';
+import { ContextSliceService } from './context-slice/context-slice.service.js';
+import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapter.js';
 
 export const name = 'gms';
 export const inject = ['tools'];
 
 export function apply(ctx: Context) {
+  // 初始化上下文切片（默认只记录，不替换 DSH 消息；启用 replace 需改配置）
+  const contextSliceStore = new ContextSliceStore();
+  const contextSliceService = new ContextSliceService(contextSliceStore);
+  attachContextSliceToDsh(ctx, contextSliceService, {
+    enable_replace: false, // Step 5B 再开；本步先验证记录链路
+    debug: true,
+  });
   // 初始化梯度域 + 技能域 Service
   const gStore = new GradientMemoryStore();
   const sStore = new GradientMemoryStore(structuredClone(DEFAULT_SKILL_CONFIG));
