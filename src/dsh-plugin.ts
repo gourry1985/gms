@@ -1,10 +1,19 @@
 // GMS 插件入口
-// 职责：初始化梯度域/技能域 Service、上下文切片、注册 DSH 工具
+// 职责：初始化记忆服务、上下文切片、数据持久化；注册 DSH 工具
 import type { Context } from '@deepseek-ai/cordis';
 import { defineTool } from '@deepseek-ai/dsh-tools';
+import * as path from 'node:path';
 import { GradientMemoryStore } from './permanent-memory/store/gradient-memory.store.js';
 import { GradientMemoryService } from './permanent-memory/service/gradient-memory.service.js';
+import { PermanentMemoryStore } from './permanent-memory/store/permanent-memory.store.js';
+import { PermanentMemoryService } from './permanent-memory/service/permanent-memory.service.js';
+import { MemorySchedulerService } from './permanent-memory/service/memory-scheduler.service.js';
+import { ConfidenceAdapterService } from './permanent-memory/service/confidence-adapter.service.js';
+import { MemoryCorrectionService } from './permanent-memory/service/memory-correction.service.js';
+import { MonitorService } from './permanent-memory/service/monitor.service.js';
 import { DEFAULT_SKILL_CONFIG } from './permanent-memory/config/skill-memory.default.js';
+import { resolveDataDir } from './permanent-memory/config/data-dir.js';
+import { MemorySaveCoordinator } from './permanent-memory/service/save-coordinator.js';
 import { ContextSliceStore } from './context-slice/context-slice.store.js';
 import { ContextSliceService } from './context-slice/context-slice.service.js';
 import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapter.js';
@@ -12,19 +21,103 @@ import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapt
 export const name = 'gms';
 export const inject = ['tools'];
 
-export function apply(ctx: Context) {
-  // 初始化梯度域 + 技能域 Service
+async function loadSafe(label: string, fn: () => Promise<void>): Promise<void> {
+  try {
+    await fn();
+  } catch (err) {
+    console.warn(`[gms] 加载 ${label} 数据失败，降级为内存模式:`, (err as Error).message);
+  }
+}
+
+export async function apply(ctx: Context) {
+  // 1. 解析数据目录（默认 ~/.dsh/gms-data；GMS_DATA_DIR 覆盖；GMS_PERSIST=0 关闭）
+  const resolved = resolveDataDir();
+  const persistEnabled = resolved.persistEnabled;
+  const dataDir = resolved.dataDir;
+
+  // 2. 初始化 Store
   const gStore = new GradientMemoryStore();
   const sStore = new GradientMemoryStore(structuredClone(DEFAULT_SKILL_CONFIG));
-  const service = new GradientMemoryService(gStore, sStore);
+  const pStore = new PermanentMemoryStore({
+    storage_file_path: path.join(dataDir, 'permanent-memory.json'),
+  });
 
-  // 初始化上下文切片（默认只记录不替换 DSH 消息）
-  const contextSliceStore = new ContextSliceStore();
+  if (persistEnabled) {
+    gStore.setFilePaths(
+      path.join(dataDir, 'gradient-memory.config.json'),
+      path.join(dataDir, 'gradient-memory.data.json')
+    );
+    sStore.setFilePaths(
+      path.join(dataDir, 'skill-memory.config.json'),
+      path.join(dataDir, 'skill-memory.data.json')
+    );
+  }
+
+  // 3. 启动加载（失败降级为内存，不阻塞插件）
+  if (persistEnabled) {
+    await Promise.all([
+      loadSafe('梯度记忆', async () => {
+        await gStore.loadConfig();
+        await gStore.loadData();
+      }),
+      loadSafe('技能记忆', async () => {
+        await sStore.loadConfig();
+        await sStore.loadData();
+      }),
+      loadSafe('永久记忆', async () => {
+        await pStore.loadFromFile();
+      }),
+    ]);
+  }
+
+  // 4. 初始化 Service
+  const service = new GradientMemoryService(gStore, sStore);
+  const permanentService = new PermanentMemoryService(pStore);
+  const scheduler = new MemorySchedulerService(permanentService, service);
+  const confidenceAdapter = new ConfidenceAdapterService(service);
+  const correctionService = new MemoryCorrectionService(service);
+  const monitor = new MonitorService(service, permanentService);
+  void scheduler;
+  void confidenceAdapter;
+  void correctionService;
+  void monitor;
+
+  // 5. 上下文切片（跟随持久化开关）
+  const contextSliceStore = new ContextSliceStore({
+    persist_enabled: persistEnabled,
+    persist_dir: path.join(dataDir, 'context-slices'),
+  });
   const contextSliceService = new ContextSliceService(contextSliceStore);
+  if (persistEnabled) {
+    await loadSafe('上下文切片', () => contextSliceStore.loadFromDisk());
+  }
   const contextSliceHandle = attachContextSliceToDsh(ctx, contextSliceService, {
     enable_replace: false,
     debug: true,
   });
+
+  // 6. 保存协调器：写入后 debounce 1s 原子保存
+  const saveCoordinator = new MemorySaveCoordinator(
+    persistEnabled,
+    [
+      { name: '梯度记忆', save: () => gStore.saveData() },
+      { name: '技能记忆', save: () => sStore.saveData() },
+      { name: '永久记忆', save: () => pStore.saveToFile() },
+    ],
+    1000
+  );
+
+  // 7. 退出/重载时 flush
+  const anyCtx = ctx as any;
+  if (typeof anyCtx.on === 'function') {
+    try {
+      anyCtx.on('dispose', () => {
+        void saveCoordinator.flush().finally(() => saveCoordinator.dispose());
+      });
+    } catch {
+      // ignore
+    }
+  }
 
   const splitTags = (s?: string): string[] =>
     s
@@ -53,10 +146,7 @@ export function apply(ctx: Context) {
         render: (_args, value) => [{ type: 'text', text: value as string }],
       },
       async execute(args) {
-        const options: {
-          domain?: 'general' | 'skill';
-          top_n?: number;
-        } = {};
+        const options: { domain?: 'general' | 'skill'; top_n?: number } = {};
         if (args.domain === 'general' || args.domain === 'skill') {
           options.domain = args.domain;
         }
@@ -110,6 +200,7 @@ export function apply(ctx: Context) {
           args.domain as 'general' | 'skill' | undefined
         );
         if (!id) return '记忆写入失败（内容无效或配置异常）。';
+        saveCoordinator.schedule();
         return `记忆已保存，ID: ${id}`;
       },
     })
@@ -151,9 +242,11 @@ export function apply(ctx: Context) {
 
         const res = service.adjustMemory(params);
         if (res.status === 'success') {
+          saveCoordinator.schedule();
           return `记忆 ${args.memory_id} 已更新。`;
         }
         if (res.status === 'failed_fallback_added') {
+          saveCoordinator.schedule();
           return `原记忆未找到或内容不匹配，新内容已作为低权重记忆写入，ID: ${res.new_memory_id}（原因: ${res.reason}）`;
         }
         return `更新失败（原因: ${res.reason}）。`;
@@ -187,6 +280,7 @@ export function apply(ctx: Context) {
           entity_tags: splitTags(args.entity_tags),
         });
         if (res.status === 'success') {
+          saveCoordinator.schedule();
           return `记忆已加固，新 ID: ${res.new_memory_id}（旧 ID ${res.old_memory_id} 已合并删除）。`;
         }
         return `加固失败（原因: ${res.reason}）。`;
@@ -209,6 +303,7 @@ export function apply(ctx: Context) {
       },
       async execute(args) {
         const ok = service.forgetMemory(args.memory_id);
+        if (ok) saveCoordinator.schedule();
         return ok ? `记忆 ${args.memory_id} 已删除。` : `记忆 ${args.memory_id} 不存在或已删除。`;
       },
     })
@@ -243,6 +338,6 @@ export function apply(ctx: Context) {
   );
 
   console.log(
-    '[gms] 插件已加载，注册 6 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices'
+    `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}），注册 6 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices`
   );
 }
