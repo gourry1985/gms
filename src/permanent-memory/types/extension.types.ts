@@ -1,16 +1,6 @@
 // 阶段二扩展模块类型预留
 // 仅定义基础结构，不实现业务逻辑，后续迭代直接扩展
 
-/** 话题上下文类型 */
-export interface TopicContext {
-  topic_id: string;
-  title: string;
-  related_memory_ids: string[];
-  is_active: boolean;
-  create_time: number;
-  last_active_time: number;
-}
-
 /** 轻量提醒类型 */
 export interface ReminderItem {
   reminder_id: string;
