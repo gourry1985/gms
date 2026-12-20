@@ -28,6 +28,11 @@ export interface GlobalMemoryContextInput {
   filter_role?: 'user' | 'assistant';
   /** 语义扩展特征（来自 semantic-extractor） */
   features?: MatchQueryFeatures;
+  /**
+   * 为 true 时同时聚合通用域与技能域召回；
+   * 默认 false，保持原单域路由行为不变（向后兼容）
+   */
+  include_all_domains?: boolean;
 }
 
 /**
@@ -40,9 +45,14 @@ export interface GlobalMemoryContextResult {
     rules: string[];
     matched_entities: string[];
   };
-  /** 梯度/技能域召回结果（按域路由） */
+  /** 梯度/技能域召回结果（单域路由时为该域结果；include_all_domains 时为两域合并结果） */
   recalled: SearchResult;
-  /** 组装完成的上下文 Prompt（永久 → 梯度/技能 三段式） */
+  /** 当 include_all_domains 为 true 时，按域拆分的召回明细 */
+  recalled_by_domain?: {
+    general: SearchResult;
+    skill: SearchResult | null;
+  };
+  /** 组装完成的上下文 Prompt（永久 → 通用/技能 分段） */
   prompt: string;
   /** 元信息 */
   meta: {
@@ -56,14 +66,9 @@ export interface GlobalMemoryContextResult {
  * 跨域记忆上下文编排器
  * 职责：把「永久记忆（基底恒定）」与「梯度/技能记忆（按需召回）」按优先级拼装成统一 Prompt。
  * 优先级规则：
- * 1. 永久记忆永远最前（identity + 生效规则，即使 query 无命中也要出现，这是「基底恒定」）
- * 2. 永久记忆的命中实体紧随其后
- * 3. 梯度/技能域召回结果（按域路由，由 GradientMemoryService.searchByDomain 提供）
- * 遵循底层原则：
- * - 分区隔离：三域独立读取，不交叉覆盖（永久记忆由 PermanentContextProvider 提供，梯度/技能由 GradientMemoryService 提供）
- * - 配置与逻辑分离：本编排器不含任何业务判断，仅做优先级拼装
- * - 无状态：纯函数式，入参出参明确，无内部状态
- * - 统一收口：跨域拼装仅此一处实现，DSH 对话入口、tool 调用、手动测试均走同一条链路
+ * 1. 永久记忆永远最前（identity + 生效规则 + 匹配实体）
+ * 2. 通用域 / 技能域召回结果分段落展示（保留各自时间线与保真前缀）
+ * 遵循底层原则：分区隔离、配置与逻辑分离、无状态、统一收口。
  */
 export class MemoryContextBuilder {
   constructor(
@@ -78,23 +83,43 @@ export class MemoryContextBuilder {
     // 1. 永久记忆（基底恒定）：始终读取，不依赖 query 命中
     const permanent = this.permanent.buildDialogContext(input.query);
 
-    // 2. 梯度 / 技能域：按域路由召回
-    // [修复] exactOptionalPropertyTypes 下不能显式传 undefined，条件构造 options
-    const searchOptions: {
+    // 2. 构造基础搜索 options（exactOptionalPropertyTypes：条件构造，不显式传 undefined）
+    const baseOptions: {
       top_n?: number;
       filter_role?: 'user' | 'assistant';
       features?: MatchQueryFeatures;
-      domain?: MemoryDomain;
     } = {};
-    if (input.top_n !== undefined) searchOptions.top_n = input.top_n;
-    if (input.filter_role !== undefined) searchOptions.filter_role = input.filter_role;
-    if (input.features !== undefined) searchOptions.features = input.features;
-    if (input.domain !== undefined) searchOptions.domain = input.domain;
+    if (input.top_n !== undefined) baseOptions.top_n = input.top_n;
+    if (input.filter_role !== undefined) baseOptions.filter_role = input.filter_role;
+    if (input.features !== undefined) baseOptions.features = input.features;
 
-    const recalled = this.gradient.searchByDomain(input.query, searchOptions);
+    let recalled: SearchResult;
+    let recalledByDomain: { general: SearchResult; skill: SearchResult | null } | undefined;
 
-    // 3. 组装 Prompt（永久 → 梯度/技能 三段式）
-    const prompt = this.composePrompt(permanent, recalled);
+    if (input.include_all_domains) {
+      const generalResult = this.gradient.searchByDomain(input.query, {
+        ...baseOptions,
+        domain: 'general',
+      });
+      const skillService = this.gradient.getSkillService();
+      const skillResult = skillService
+        ? this.gradient.searchByDomain(input.query, {
+            ...baseOptions,
+            domain: 'skill',
+          })
+        : null;
+      recalledByDomain = { general: generalResult, skill: skillResult };
+      recalled = this.mergeSearchResults(generalResult, skillResult);
+    } else {
+      const searchOptions: typeof baseOptions & { domain?: MemoryDomain } = {
+        ...baseOptions,
+      };
+      if (input.domain !== undefined) searchOptions.domain = input.domain;
+      recalled = this.gradient.searchByDomain(input.query, searchOptions);
+    }
+
+    // 3. 组装 Prompt
+    const prompt = this.composePrompt(permanent, recalled, recalledByDomain);
 
     // 4. 元信息：域路由结果（AI 显式指定优先，未指定走关键词兜底）
     const domain: MemoryDomain = input.domain ?? this.gradient.routeDomain(input.query);
@@ -102,6 +127,7 @@ export class MemoryContextBuilder {
     return {
       permanent,
       recalled,
+      ...(recalledByDomain ? { recalled_by_domain: recalledByDomain } : {}),
       prompt,
       meta: {
         domain,
@@ -111,39 +137,56 @@ export class MemoryContextBuilder {
     };
   }
 
-  /**
-   * 组装三段式 Prompt
-   * - 段一：永久记忆（基底恒定，最高优先级，永远存在）
-   * - 段二：梯度/技能记忆（按需召回，带保真前缀，无命中则省略）
-   */
+  private mergeSearchResults(a: SearchResult, b: SearchResult | null): SearchResult {
+    if (!b) return a;
+    const items = [...a.items, ...b.items];
+    const layerCounts: Record<string, number> = {};
+    for (const [k, v] of Object.entries(a.layer_counts)) {
+      layerCounts[k] = (layerCounts[k] ?? 0) + v;
+    }
+    for (const [k, v] of Object.entries(b.layer_counts)) {
+      layerCounts[k] = (layerCounts[k] ?? 0) + v;
+    }
+    return {
+      total: items.length,
+      items,
+      layer_counts: layerCounts,
+    };
+  }
+
   private composePrompt(
     permanent: { identity: string; rules: string[]; matched_entities: string[] },
-    recalled: SearchResult
+    recalled: SearchResult,
+    recalledByDomain?: { general: SearchResult; skill: SearchResult | null }
   ): string {
     const sections: string[] = [];
 
     // 段一：永久记忆 · 基底恒定
     const permLines: string[] = ['【永久记忆 · 基底恒定（最高优先级）】'];
-
-    if (permanent.identity) {
-      permLines.push(`身份设定：${permanent.identity}`);
-    }
+    if (permanent.identity) permLines.push(`身份设定：${permanent.identity}`);
     if (permanent.rules.length > 0) {
       permLines.push('生效规则：');
-      for (const r of permanent.rules) {
-        permLines.push(`- ${r}`);
-      }
+      for (const r of permanent.rules) permLines.push(`- ${r}`);
     }
     if (permanent.matched_entities.length > 0) {
       permLines.push('匹配实体：');
-      for (const e of permanent.matched_entities) {
-        permLines.push(`- ${e}`);
-      }
+      for (const e of permanent.matched_entities) permLines.push(`- ${e}`);
     }
     sections.push(permLines.join('\n'));
 
-    // 段二：梯度/技能记忆 · 按需召回
-    if (recalled.items.length > 0) {
+    if (recalledByDomain) {
+      // 段二：通用记忆
+      if (recalledByDomain.general.items.length > 0) {
+        const genText = this.gradient.formatMemoriesForPrompt(recalledByDomain.general.items);
+        if (genText) sections.push(`【通用记忆】\n${genText}`);
+      }
+      // 段三：技能记忆
+      if (recalledByDomain.skill && recalledByDomain.skill.items.length > 0) {
+        const skillText = this.gradient.formatMemoriesForPrompt(recalledByDomain.skill.items);
+        if (skillText) sections.push(`【技能记忆】\n${skillText}`);
+      }
+    } else if (recalled.items.length > 0) {
+      // 原单域路由行为：保持原样（不再叠加额外标题）
       const recalledText = this.gradient.formatMemoriesForPrompt(recalled.items);
       if (recalledText) sections.push(recalledText);
     }

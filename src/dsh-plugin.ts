@@ -19,6 +19,8 @@ import { loadSafe } from './permanent-memory/service/load-safe.js';
 import { ContextSliceStore } from './context-slice/context-slice.store.js';
 import { ContextSliceService } from './context-slice/context-slice.service.js';
 import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapter.js';
+import { MemoryContextBuilder } from './permanent-memory/service/memory-context.builder.js';
+import type { GlobalMemoryContextInput } from './permanent-memory/service/memory-context.builder.js';
 
 export const name = 'gms';
 export const inject = ['tools'];
@@ -91,6 +93,7 @@ export async function apply(ctx: Context) {
   const confidenceAdapter = new ConfidenceAdapterService(service);
   const correctionService = new MemoryCorrectionService(service);
   const monitor = new MonitorService(service, permanentService);
+  const contextBuilder = new MemoryContextBuilder(permanentService, service);
   void scheduler;
   void confidenceAdapter;
   void correctionService;
@@ -371,9 +374,46 @@ export async function apply(ctx: Context) {
     })
   );
 
+  // ---------- 7. get_memory_context（跨域记忆上下文，按需调用） ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'get_memory_context',
+      description:
+        '按需获取跨域记忆上下文：永久记忆基底（身份/规则/匹配实体）+ 通用域召回 + 技能域召回，返回统一格式的记忆档案文本。不会修改模型请求、不自动注入；仅在需要时调用。适合回答涉及用户身份、长期偏好、历史约定或操作经验的场景。',
+      parameters: {
+        query: { type: 'string', required: true, description: '查询关键词或问句' },
+        include_skill: {
+          type: 'boolean',
+          description: '是否同时召回技能域记忆（默认 true）',
+        },
+        top_n: {
+          type: 'number',
+          description: '单域召回上限（默认 5）',
+        },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute(args) {
+        const includeSkill = args.include_skill !== false;
+        const input: GlobalMemoryContextInput = {
+          query: args.query,
+          include_all_domains: includeSkill,
+        };
+        if (typeof args.top_n === 'number') input.top_n = args.top_n;
+        const res = contextBuilder.build(input);
+        if (!res.prompt.trim()) {
+          return '未检索到任何相关记忆上下文。';
+        }
+        return res.prompt;
+      },
+    })
+  );
+
   console.log(
     `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，可保存数据源: ${
       saveTasks.length > 0 ? saveTasks.map((t) => t.name).join('、') : '无'
-    }），注册 6 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices`
+    }），注册 7 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices / get_memory_context`
   );
 }

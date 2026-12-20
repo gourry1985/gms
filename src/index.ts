@@ -8,3 +8,10 @@ export { ContextSliceStore } from './context-slice/context-slice.store.js';
 export { ContextSliceService } from './context-slice/context-slice.service.js';
 export { DEFAULT_CONTEXT_SLICE_CONFIG } from './context-slice/context-slice.default.js';
 export { formatSessionTranscript } from './context-slice/context-slice.formatter.js';
+
+export { MemoryContextBuilder } from './permanent-memory/service/memory-context.builder.js';
+export type {
+  PermanentContextProvider,
+  GlobalMemoryContextInput,
+  GlobalMemoryContextResult,
+} from './permanent-memory/service/memory-context.builder.js';
