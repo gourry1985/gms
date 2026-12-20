@@ -2,6 +2,34 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.4.0] - 2026-12-20
+
+多域记忆闭环与 DSH 持久化集成版本。
+
+### Added
+- 跨域按 ID 操作：`getMemoryById` / `updateMemory` / `adjustMemory` / `boostMemory` / `boostMemoryWeight` / `resetMemoryWeight` / `forgetMemory` 等自动在通用域与技能域查找，无需传 domain
+- DSH 插件完整接线：永久记忆、梯度通用+技能域、调度、置信度、修正、监控初始化；新增第 7 个工具 `get_memory_context`
+- DSH 持久化闭环：默认数据目录 `~/.dsh/gms-data`（`GMS_DATA_DIR` 覆盖、`GMS_PERSIST=0/false/off` 关闭）；启动加载、写入后 debounce 原子保存、退出 flush
+- `MemorySaveCoordinator` 串行保存队列：保存进行中 `schedule` / `flush` 不丢 pending；新增并发测试 4 项（总计 9 项）
+- `loadSafe` 加载安全封装：加载失败的数据源禁用自动保存并告警，避免空数据覆盖原文件；新增 `load-safe.test.ts` 3 项
+- `data-dir` 目录解析与 4 项测试（默认 / 环境变量覆盖 / 关闭持久化 / 空白回退）
+- `MemoryContextBuilder` 扩展 `include_all_domains`：聚合永久基底 + 通用域 + 技能域，分段输出；新增 `memory-context-builder.test.ts` 6 项
+- 上下文切片安全替换：原地截断 `decision.messages`，tool 链保护、未超预算安全跳过；`GMS_ENABLE_CONTEXT_REPLACE=1` 可开启（默认关闭）；新增 `context-slice-replace-safety.test.ts` 5 项
+- 文件级治理 API `MemoryGovernanceService`：记忆包导出/导入（支持备份）、清空记忆（需 `confirm: true`）；新增 `memory-governance.test.ts` 5 项
+- Store 补 `replaceLayerData` / `replaceData` / `replaceAllSlices`
+- 示例 `examples/multi-domain-persistence.ts`；根入口导出 `MemoryContextBuilder`、`MemoryGovernanceService`、`DEFAULT_SKILL_CONFIG` 等
+
+### Changed
+- DSH 注册工具从 6 个增加到 7 个（新增 `get_memory_context`）
+- 上下文切片 `enable_replace` 语义调整为“原地截断”，不再重建 decision 与消息对象
+- `docs/boundaries.md` 新增第 10 节：持久化、治理与跨域边界
+
+### Fixed
+- 保存协调器在保存进行中再次 `schedule`/`flush` 时丢 pending 的问题
+- 加载失败后空 store 可能覆盖损坏原文件的问题
+- 技能域记忆按 ID 操作返回 `id_not_found` 的问题
+- 上下文切片替换重建 decision 对象触发 `Cannot read properties of undefined (reading 'kind')` 的问题
+
 ## [0.3.0] - 2026-12-19
 
 短期上下文切片引擎版本。

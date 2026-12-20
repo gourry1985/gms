@@ -25,3 +25,5 @@ export type {
   ClearMemoryOptions,
   ClearMemoryResult,
 } from './permanent-memory/service/memory-governance.service.js';
+
+export { DEFAULT_SKILL_CONFIG } from './permanent-memory/config/skill-memory.default.js';

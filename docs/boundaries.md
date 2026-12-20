@@ -102,3 +102,14 @@ GMS 不会替调用方回答“哪条记忆是对的”。冲突如何裁决、�
 - **与 DSH 的集成**：默认 `enable_replace: false`，只记录切片、不替换 DSH 发给模型的消息；替换模式需部署方显式开启并自行验证。DSH 手动话题分类不在兼容范围内，本模块服务于单话题、无界面的 AI 机器人场景。
 - **存储与落盘**：默认纯内存，重启后失效；`persist_enabled` 默认关闭，开启后按会话一个 JSON 文件原子写到 `persist_dir`（默认 `./data/context-slices`，已被 `.gitignore` 忽略）。`scripts/read-context-slices.ts` 用于把切片文件渲染为人类可读对话记录。
 - **未启用项**：轻量提醒（小闹钟）归 skill 方向，本版本不做。
+
+## 10. 持久化、治理与跨域边界（v0.4.0）
+
+- **DSH 数据目录**：默认 `~/.dsh/gms-data`，可用 `GMS_DATA_DIR` 覆盖；`GMS_PERSIST=0/false/off` 关闭持久化回退纯内存。运行数据不写入仓库 `data/` 或包安装目录。
+- **保存语义**：写入后 debounce（约 1s）原子保存；退出/重载时 flush；保存队列串行化，保存进行中再次 schedule/flush 不丢 pending。
+- **加载失败降级**：数据源加载失败时告警并禁用该数据源的自动保存，不覆盖原文件；其他数据源正常保存。不自动重命名坏文件，保留供人工排查。
+- **跨域按 ID 操作**：`adjust_memory` / `boost_memory` / `forget_memory` 及对应库方法按 `memory_id` 自动在通用域与技能域查找，无需传 domain；`add_memory` / `search_memory` 保持 domain 路由。
+- **跨域上下文编排**：`MemoryContextBuilder` 聚合永久基底 + 通用域 + 技能域召回，默认单域路由（向后兼容），`include_all_domains: true` 时按段输出。默认不自动追加到每轮模型请求，通过 `get_memory_context` 工具按需调用。
+- **上下文切片安全替换**：`enable_replace` 默认关闭；显式开启（代码或 `GMS_ENABLE_CONTEXT_REPLACE=1`）后仅在无 tool 链且对话消息超出窗口字符预算时原地截断历史对话消息，不重建消息对象、不新建 decision 对象；否则安全跳过。
+- **文件级治理**：`MemoryGovernanceService` 提供记忆包导出/导入（导入前可选备份）与清空（必须 `confirm: true`；默认不清永久记忆，`include_permanent: true` 清实体与能力、保留身份设定与元认知规则）。只提供库 API，不提供记忆列表/单条管理 UI。
+- **未启用项**：轻量提醒（小闹钟）归 skill 方向，本版本不做；向量数据库/向量召回仍为后续可选高配。

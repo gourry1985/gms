@@ -4,6 +4,54 @@
   "active_slice_id": "slice_1797646413330_5h7l71",
   "slices": [
     {
+      "slice_id": "slice_1797729607382_5mjhal",
+      "session_id": "s1",
+      "topic_label": "unknown",
+      "messages": [
+        {
+          "role": "user",
+          "content": "诊断字段测试",
+          "timestamp": 1797729607382
+        }
+      ],
+      "turn_count": 1,
+      "char_count": 6,
+      "topic_fingerprint": [
+        "诊断",
+        "断字",
+        "字段",
+        "段测",
+        "测试"
+      ],
+      "status": "active",
+      "create_time": 1797729607382,
+      "last_active_time": 1797729607382
+    },
+    {
+      "slice_id": "slice_1797729345023_nb56oy",
+      "session_id": "s1",
+      "topic_label": "unknown",
+      "messages": [
+        {
+          "role": "user",
+          "content": "诊断字段测试",
+          "timestamp": 1797729345023
+        }
+      ],
+      "turn_count": 1,
+      "char_count": 6,
+      "topic_fingerprint": [
+        "诊断",
+        "断字",
+        "字段",
+        "段测",
+        "测试"
+      ],
+      "status": "active",
+      "create_time": 1797729345023,
+      "last_active_time": 1797729345023
+    },
+    {
       "slice_id": "slice_1797728677199_uld79g",
       "session_id": "s1",
       "topic_label": "unknown",
