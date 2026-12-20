@@ -14,6 +14,8 @@ import { MonitorService } from './permanent-memory/service/monitor.service.js';
 import { DEFAULT_SKILL_CONFIG } from './permanent-memory/config/skill-memory.default.js';
 import { resolveDataDir } from './permanent-memory/config/data-dir.js';
 import { MemorySaveCoordinator } from './permanent-memory/service/save-coordinator.js';
+import type { SaveTask } from './permanent-memory/service/save-coordinator.js';
+import { loadSafe } from './permanent-memory/service/load-safe.js';
 import { ContextSliceStore } from './context-slice/context-slice.store.js';
 import { ContextSliceService } from './context-slice/context-slice.service.js';
 import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapter.js';
@@ -21,16 +23,21 @@ import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapt
 export const name = 'gms';
 export const inject = ['tools'];
 
-async function loadSafe(label: string, fn: () => Promise<void>): Promise<void> {
-  try {
-    await fn();
-  } catch (err) {
-    console.warn(`[gms] 加载 ${label} 数据失败，降级为内存模式:`, (err as Error).message);
+/** 供宿主或外部显式 flush 的模块级句柄（不是 DSH 工具，不破坏“6 个工具”约束） */
+let activeCoordinator: MemorySaveCoordinator | null = null;
+
+/**
+ * 显式触发一次落盘：供测试或宿主在退出前调用
+ * 若持久化未启用则 no-op
+ */
+export async function flushGmsNow(): Promise<void> {
+  if (activeCoordinator) {
+    await activeCoordinator.flush();
   }
 }
 
 export async function apply(ctx: Context) {
-  // 1. 解析数据目录（默认 ~/.dsh/gms-data；GMS_DATA_DIR 覆盖；GMS_PERSIST=0 关闭）
+  // 1. 解析数据目录
   const resolved = resolveDataDir();
   const persistEnabled = resolved.persistEnabled;
   const dataDir = resolved.dataDir;
@@ -53,9 +60,13 @@ export async function apply(ctx: Context) {
     );
   }
 
-  // 3. 启动加载（失败降级为内存，不阻塞插件）
+  // 3. 启动加载（失败降级为内存，且该数据源禁用后续自动保存）
+  let gradientLoadOk = true;
+  let skillLoadOk = true;
+  let permanentLoadOk = true;
+
   if (persistEnabled) {
-    await Promise.all([
+    const [gRes, sRes, pRes] = await Promise.all([
       loadSafe('梯度记忆', async () => {
         await gStore.loadConfig();
         await gStore.loadData();
@@ -68,6 +79,9 @@ export async function apply(ctx: Context) {
         await pStore.loadFromFile();
       }),
     ]);
+    gradientLoadOk = gRes.ok;
+    skillLoadOk = sRes.ok;
+    permanentLoadOk = pRes.ok;
   }
 
   // 4. 初始化 Service
@@ -82,37 +96,57 @@ export async function apply(ctx: Context) {
   void correctionService;
   void monitor;
 
-  // 5. 上下文切片（跟随持久化开关）
+  // 5. 上下文切片
   const contextSliceStore = new ContextSliceStore({
     persist_enabled: persistEnabled,
     persist_dir: path.join(dataDir, 'context-slices'),
   });
   const contextSliceService = new ContextSliceService(contextSliceStore);
   if (persistEnabled) {
-    await loadSafe('上下文切片', () => contextSliceStore.loadFromDisk());
+    const csRes = await loadSafe('上下文切片', () => contextSliceStore.loadFromDisk());
+    if (!csRes.ok) {
+      // 上下文切片有损坏文件被跳过属于正常行为（不抛错），这里只有目录级读失败才会走到
+      console.warn('[gms] 上下文切片目录加载失败，本次运行禁用切片落盘');
+    }
   }
   const contextSliceHandle = attachContextSliceToDsh(ctx, contextSliceService, {
     enable_replace: false,
     debug: true,
   });
 
-  // 6. 保存协调器：写入后 debounce 1s 原子保存
-  const saveCoordinator = new MemorySaveCoordinator(
-    persistEnabled,
-    [
-      { name: '梯度记忆', save: () => gStore.saveData() },
-      { name: '技能记忆', save: () => sStore.saveData() },
-      { name: '永久记忆', save: () => pStore.saveToFile() },
-    ],
-    1000
-  );
+  // 6. 保存协调器：仅加入加载成功的数据源
+  const saveTasks: SaveTask[] = [];
+  if (persistEnabled) {
+    if (gradientLoadOk) saveTasks.push({ name: '梯度记忆', save: () => gStore.saveData() });
+    if (skillLoadOk) saveTasks.push({ name: '技能记忆', save: () => sStore.saveData() });
+    if (permanentLoadOk) saveTasks.push({ name: '永久记忆', save: () => pStore.saveToFile() });
+    if (saveTasks.length === 0) {
+      console.warn('[gms] 所有数据源加载失败，本次运行完全降级为内存模式，不自动落盘');
+    } else if (saveTasks.length < 3) {
+      console.warn(
+        `[gms] 部分数据源加载失败，已禁用对应自动保存；当前可保存源: ${saveTasks
+          .map((t) => t.name)
+          .join('、')}`
+      );
+    }
+  }
+  const saveCoordinator = new MemorySaveCoordinator(persistEnabled, saveTasks, 1000);
+  activeCoordinator = saveCoordinator;
 
-  // 7. 退出/重载时 flush
+  // 7. 退出 flush：尝试 async await；同时日志说明
   const anyCtx = ctx as any;
   if (typeof anyCtx.on === 'function') {
     try {
-      anyCtx.on('dispose', () => {
-        void saveCoordinator.flush().finally(() => saveCoordinator.dispose());
+      anyCtx.on('dispose', async () => {
+        try {
+          await saveCoordinator.flush();
+          console.debug('[gms] dispose 时已完成落盘 flush');
+        } catch (err) {
+          console.warn('[gms] dispose flush 失败:', (err as Error).message);
+        } finally {
+          saveCoordinator.dispose();
+          if (activeCoordinator === saveCoordinator) activeCoordinator = null;
+        }
       });
     } catch {
       // ignore
@@ -338,6 +372,8 @@ export async function apply(ctx: Context) {
   );
 
   console.log(
-    `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}），注册 6 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices`
+    `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，可保存数据源: ${
+      saveTasks.length > 0 ? saveTasks.map((t) => t.name).join('、') : '无'
+    }），注册 6 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices`
   );
 }
