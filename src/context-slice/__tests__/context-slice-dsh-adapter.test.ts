@@ -13,18 +13,16 @@ function buildFakeCtx() {
   };
   const fire = async (event: string, ...args: any[]) => {
     const list = handlers[event] ?? [];
-    let idx = 0;
-    // 只模拟一层：调用第一个 handler
     if (list.length === 0) return undefined;
     return await list[0]!(...args);
   };
   return { ctx, fire };
 }
 
-function buildUserMsg(text: string) {
+function buildUserMsg(text: string, id: string) {
   return {
     role: 'user',
-    id: `msg_${Math.random().toString(36).slice(2, 8)}`,
+    id,
     content: [{ type: 'text', text }],
   };
 }
@@ -61,7 +59,7 @@ async function testAdapterRecordsOnlyDialogMessages(): Promise<void> {
     'agent/pre-step',
     buildPayload('agent_1', [
       buildSystemReminder('session header'),
-      buildUserMsg('项目A原定下周五交付'),
+      buildUserMsg('项目A原定下周五交付', 'u1'),
     ]),
     next
   );
@@ -83,7 +81,6 @@ async function testAdapterSkipsEmptyPayloadMessages(): Promise<void> {
   const decision = { kind: 'enter', messages: [] };
   const next = async () => decision;
 
-  // step 2 之后 payload.messages 通常为空
   await fire(
     'agent/pre-step',
     { step: 2, messages: [], agent: { id: 'agent_1', session: { id: 'agent_1' } } },
@@ -93,13 +90,13 @@ async function testAdapterSkipsEmptyPayloadMessages(): Promise<void> {
   console.log('✅ 适配器测试2通过：后续 step 空 messages 不重复记录');
 }
 
-async function testAdapterReplaceKeepsSystemAndLatestUser(): Promise<void> {
+async function testAdapterReplaceTruncatesOversizedDialog(): Promise<void> {
   const store = new ContextSliceStore({ time_gap_threshold_ms: 1000 });
   const service = new ContextSliceService(store);
   const { ctx, fire } = buildFakeCtx();
   const handle = attachContextSliceToDsh(ctx, service, { enable_replace: true });
 
-  // 先构建两段不同话题历史，制造窗口选择
+  // 预置切片窗口历史（字符数很小，窗口预算会较小）
   const t = Date.now();
   service.recordMessage('agent_agent_2', {
     role: 'user',
@@ -112,17 +109,19 @@ async function testAdapterReplaceKeepsSystemAndLatestUser(): Promise<void> {
     timestamp: t + 1000,
   });
 
+  // decision.messages 里塞一条超过窗口预算的长历史对话，触发截断
+  const longHistory = buildUserMsg('历史内容'.repeat(500), 'hist_long');
   const sysReminder = buildSystemReminder('ctx');
-  const latestUser = buildUserMsg('项目A现在进度怎样？');
+  const latestUser = buildUserMsg('项目A现在进度怎样？', 'u2');
   const decision = {
     kind: 'enter',
-    messages: [sysReminder, latestUser],
+    messages: [sysReminder, longHistory, latestUser],
   };
   const next = async () => decision;
 
   const newDecision = await fire('agent/pre-step', buildPayload('agent_2', [latestUser]), next);
 
-  assert.ok(newDecision && Array.isArray(newDecision.messages), '应返回新 decision');
+  assert.ok(newDecision && Array.isArray(newDecision.messages), '应返回 decision');
   assert.ok(
     newDecision.messages.some(
       (m: any) =>
@@ -130,15 +129,46 @@ async function testAdapterReplaceKeepsSystemAndLatestUser(): Promise<void> {
     ),
     'system-reminder 应保留'
   );
-  assert.equal(handle.last_replaced, true, 'enable_replace=true 时应尝试替换');
-  console.log('✅ 适配器测试3通过：replace 模式保留 system-reminder 与最新 user 消息');
+  assert.ok(
+    newDecision.messages.some((m: any) => m.id === 'u2'),
+    '最新 user 消息应保留'
+  );
+  assert.equal(
+    newDecision.messages.some((m: any) => m.id === 'hist_long'),
+    false,
+    '超预算的长历史对话应被截掉'
+  );
+  assert.equal(handle.last_replaced, true, '超预算时应触发安全截断');
+  console.log('✅ 适配器测试3通过：超窗口预算时安全截断，保留 system-reminder 与最新 user');
+}
+
+async function testAdapterSafeSkipWhenNoTruncationNeeded(): Promise<void> {
+  const store = new ContextSliceStore();
+  const service = new ContextSliceService(store);
+  const { ctx, fire } = buildFakeCtx();
+  const handle = attachContextSliceToDsh(ctx, service, { enable_replace: true });
+
+  const sysReminder = buildSystemReminder('ctx');
+  const latestUser = buildUserMsg('项目A进度？', 'u3');
+  const decision = {
+    kind: 'enter',
+    messages: [sysReminder, latestUser],
+  };
+  const next = async () => decision;
+
+  const newDecision = await fire('agent/pre-step', buildPayload('agent_3', [latestUser]), next);
+
+  assert.equal(handle.last_replaced, false, '未超预算时应安全跳过，不改消息');
+  assert.equal(newDecision.messages.length, 2);
+  console.log('✅ 适配器测试4通过：未超预算时安全跳过，不修改 decision');
 }
 
 async function runAdapterTests(): Promise<void> {
   await testAdapterRecordsOnlyDialogMessages();
   await testAdapterSkipsEmptyPayloadMessages();
-  await testAdapterReplaceKeepsSystemAndLatestUser();
-  console.log('\n🎉 DSH 上下文适配器测试全部通过（3项）');
+  await testAdapterReplaceTruncatesOversizedDialog();
+  await testAdapterSafeSkipWhenNoTruncationNeeded();
+  console.log('\n🎉 DSH 上下文适配器测试全部通过（4项）');
 }
 
 runAdapterTests().catch((err) => {

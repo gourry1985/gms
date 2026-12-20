@@ -23,10 +23,6 @@ function buildUserMsg(text: string, id: string) {
   return { role: 'user', id, content: [{ type: 'text', text }] };
 }
 
-function buildAssistantMsg(text: string, id: string) {
-  return { role: 'assistant', id, content: [{ type: 'text', text }] };
-}
-
 function buildSystemReminder(text: string) {
   return {
     role: 'user',
@@ -43,15 +39,13 @@ function buildPayload(sessionId: string, messages: any[]) {
   };
 }
 
-// 测试1：纯对话场景 replace 生效，当前 user 消息不重复，system-reminder 保留
-async function testReplacePlainDialogNoDuplicate(): Promise<void> {
+async function testTruncateOversizedDialogKeepsLatestAndNoDuplicate(): Promise<void> {
   const store = new ContextSliceStore({ time_gap_threshold_ms: 1000 });
   const service = new ContextSliceService(store);
   const { ctx, fire } = buildFakeCtx();
   const handle = attachContextSliceToDsh(ctx, service, { enable_replace: true });
 
   const t = Date.now();
-  // 历史两条（同话题、未超时）
   service.recordMessage('agent_agent_1', {
     role: 'user',
     content: '项目A原定下周五交付',
@@ -63,40 +57,32 @@ async function testReplacePlainDialogNoDuplicate(): Promise<void> {
     timestamp: t + 1000,
   });
 
+  const longHistory = buildUserMsg('旧历史'.repeat(500), 'hist_old');
   const sysReminder = buildSystemReminder('ctx');
   const lastUser = buildUserMsg('项目A现在进度如何？', 'u1');
   const decision = {
     kind: 'enter',
-    messages: [sysReminder, lastUser],
+    messages: [sysReminder, longHistory, lastUser],
   };
   const next = async () => decision;
 
   const newDecision = await fire('agent/pre-step', buildPayload('agent_1', [lastUser]), next);
 
-  assert.equal(handle.last_replaced, true, '纯对话场景应触发 replace');
+  assert.equal(handle.last_replaced, true, '对话总字符超窗口预算时应触发安全截断');
   assert.ok(
     newDecision.messages.some((m: any) => JSON.stringify(m.content).includes('system-reminder')),
     'system-reminder 应保留'
   );
-
-  // 当前 user 消息以原对象保留且只出现一次
   const u1Count = newDecision.messages.filter((m: any) => m.id === 'u1').length;
   assert.equal(u1Count, 1, '当前 user 消息不应重复');
-
-  // 历史对话被窗口消息替换（窗口含刚才 record 的 2 条 + 当前 u1，去重后保留 2 条历史）
-  const dialogMessages = newDecision.messages.filter(
-    (m: any) => m.role === 'user' || m.role === 'assistant'
+  assert.equal(
+    newDecision.messages.some((m: any) => m.id === 'hist_old'),
+    false,
+    '超预算的旧历史对话应被截掉'
   );
-  assert.ok(dialogMessages.length >= 2, '替换后应含历史 + 当前 user 消息');
-  assert.ok(
-    JSON.stringify(newDecision.messages).includes('项目A原定下周五交付'),
-    '历史对话应由窗口提供'
-  );
-
-  console.log('✅ 安全替换测试1通过：纯对话场景 replace 生效，不重复当前 user 消息');
+  console.log('✅ 安全替换测试1通过：超预算时安全截断，保留当前 user 且不重复');
 }
 
-// 测试2：tool 链存在时跳过 replace
 async function testReplaceSkippedOnToolChain(): Promise<void> {
   const store = new ContextSliceStore();
   const service = new ContextSliceService(store);
@@ -124,12 +110,11 @@ async function testReplaceSkippedOnToolChain(): Promise<void> {
 
   const newDecision = await fire('agent/pre-step', buildPayload('agent_2', [lastUser]), next);
 
-  assert.equal(handle.last_replaced, false, 'tool 链存在时应跳过 replace');
+  assert.equal(handle.last_replaced, false, 'tool 链存在时应跳过截断');
   assert.equal(newDecision, decision, '应返回原 decision（不修改）');
-  console.log('✅ 安全替换测试2通过：tool 链存在时跳过 replace，返回原 decision');
+  console.log('✅ 安全替换测试2通过：tool 链存在时跳过，返回原 decision');
 }
 
-// 测试3：仅 tool 角色消息也跳过
 async function testReplaceSkippedWhenOnlyToolRole(): Promise<void> {
   const store = new ContextSliceStore();
   const service = new ContextSliceService(store);
@@ -153,10 +138,9 @@ async function testReplaceSkippedWhenOnlyToolRole(): Promise<void> {
 
   assert.equal(handle.last_replaced, false, '存在 tool 消息时应跳过');
   assert.equal(newDecision, decision);
-  console.log('✅ 安全替换测试3通过：存在 role=tool 消息时跳过 replace');
+  console.log('✅ 安全替换测试3通过：存在 role=tool 消息时跳过');
 }
 
-// 测试4：enable_replace=false 时不替换
 async function testNoReplaceWhenDisabled(): Promise<void> {
   const store = new ContextSliceStore();
   const service = new ContextSliceService(store);
@@ -184,8 +168,7 @@ async function testNoReplaceWhenDisabled(): Promise<void> {
   console.log('✅ 安全替换测试4通过：enable_replace=false 时不替换');
 }
 
-// 测试5：单条对话（窗口去重后仅剩当前 user）跳过 replace
-async function testReplaceSkippedOnSingleMessageWindow(): Promise<void> {
+async function testSafeSkipWhenWithinBudget(): Promise<void> {
   const store = new ContextSliceStore();
   const service = new ContextSliceService(store);
   const { ctx, fire } = buildFakeCtx();
@@ -200,18 +183,18 @@ async function testReplaceSkippedOnSingleMessageWindow(): Promise<void> {
 
   const newDecision = await fire('agent/pre-step', buildPayload('agent_5', [lastUser]), next);
 
-  assert.equal(handle.last_replaced, false, '单条对话窗口去重后为空，替换无意义，应跳过');
+  assert.equal(handle.last_replaced, false, '未超预算时安全跳过');
   assert.equal(newDecision, decision);
-  console.log('✅ 安全替换测试5通过：单条对话时跳过 replace，避免无意义替换');
+  console.log('✅ 安全替换测试5通过：未超预算时安全跳过，不修改 decision');
 }
 
 async function runReplaceSafetyTests(): Promise<void> {
-  await testReplacePlainDialogNoDuplicate();
+  await testTruncateOversizedDialogKeepsLatestAndNoDuplicate();
   await testReplaceSkippedOnToolChain();
   await testReplaceSkippedWhenOnlyToolRole();
   await testNoReplaceWhenDisabled();
-  await testReplaceSkippedOnSingleMessageWindow();
-  console.log('\n🎉 上下文切片安全替换测试全部通过（5项）');
+  await testSafeSkipWhenWithinBudget();
+  console.log('\n🎉 上下文切片安全截断测试全部通过（5项）');
 }
 
 runReplaceSafetyTests().catch((err) => {
