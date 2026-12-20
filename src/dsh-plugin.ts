@@ -11,6 +11,10 @@ import { MemorySchedulerService } from './permanent-memory/service/memory-schedu
 import { ConfidenceAdapterService } from './permanent-memory/service/confidence-adapter.service.js';
 import { MemoryCorrectionService } from './permanent-memory/service/memory-correction.service.js';
 import { MonitorService } from './permanent-memory/service/monitor.service.js';
+import { DialogWriterService } from './permanent-memory/service/dialog-writer.service.js';
+import { DialogRetrieverService } from './permanent-memory/service/dialog-retriever.service.js';
+import { MemoryContextBuilder } from './permanent-memory/service/memory-context.builder.js';
+import type { GlobalMemoryContextInput } from './permanent-memory/service/memory-context.builder.js';
 import { DEFAULT_SKILL_CONFIG } from './permanent-memory/config/skill-memory.default.js';
 import { resolveDataDir } from './permanent-memory/config/data-dir.js';
 import { MemorySaveCoordinator } from './permanent-memory/service/save-coordinator.js';
@@ -19,13 +23,11 @@ import { loadSafe } from './permanent-memory/service/load-safe.js';
 import { ContextSliceStore } from './context-slice/context-slice.store.js';
 import { ContextSliceService } from './context-slice/context-slice.service.js';
 import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapter.js';
-import { MemoryContextBuilder } from './permanent-memory/service/memory-context.builder.js';
-import type { GlobalMemoryContextInput } from './permanent-memory/service/memory-context.builder.js';
 
 export const name = 'gms';
 export const inject = ['tools'];
 
-/** 供宿主或外部显式 flush 的模块级句柄（不是 DSH 工具，不破坏“6 个工具”约束） */
+/** 供宿主或外部显式 flush 的模块级句柄（不是 DSH 工具，不破坏工具数量约束） */
 let activeCoordinator: MemorySaveCoordinator | null = null;
 
 /**
@@ -93,11 +95,10 @@ export async function apply(ctx: Context) {
   const confidenceAdapter = new ConfidenceAdapterService(service);
   const correctionService = new MemoryCorrectionService(service);
   const monitor = new MonitorService(service, permanentService);
+  const dialogWriter = new DialogWriterService(service);
+  const dialogRetriever = new DialogRetrieverService(service, scheduler, confidenceAdapter);
   const contextBuilder = new MemoryContextBuilder(permanentService, service);
-  void scheduler;
-  void confidenceAdapter;
   void correctionService;
-  void monitor;
 
   // 5. 上下文切片
   const contextSliceStore = new ContextSliceStore({
@@ -108,7 +109,6 @@ export async function apply(ctx: Context) {
   if (persistEnabled) {
     const csRes = await loadSafe('上下文切片', () => contextSliceStore.loadFromDisk());
     if (!csRes.ok) {
-      // 上下文切片有损坏文件被跳过属于正常行为（不抛错），这里只有目录级读失败才会走到
       console.warn('[gms] 上下文切片目录加载失败，本次运行禁用切片落盘');
     }
   }
@@ -136,7 +136,7 @@ export async function apply(ctx: Context) {
   const saveCoordinator = new MemorySaveCoordinator(persistEnabled, saveTasks, 1000);
   activeCoordinator = saveCoordinator;
 
-  // 7. 退出 flush：尝试 async await；同时日志说明
+  // 7. 退出 flush
   const anyCtx = ctx as any;
   if (typeof anyCtx.on === 'function') {
     try {
@@ -411,9 +411,91 @@ export async function apply(ctx: Context) {
     })
   );
 
+  // ---------- 8. dialog_write（对话式自动写入判定） ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'dialog_write',
+      description:
+        '按对话写入规则判定一条对话是否应写入记忆：命中触发词、未命中排除词、24h 内相同内容去重。返回是否写入、原因与 memory_id。不会绕过规则强制写入；如需强制保存请用 add_memory。',
+      parameters: {
+        content: { type: 'string', required: true, description: '对话内容' },
+        role: {
+          type: 'string',
+          required: true,
+          description: '归属角色：user 或 assistant',
+        },
+        entity_tags: { type: 'string', description: '实体标签，逗号分隔，可选' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute(args) {
+        const role = args.role === 'assistant' ? 'assistant' : args.role === 'user' ? 'user' : null;
+        if (!role) return 'role 必须为 user 或 assistant。';
+        const result = dialogWriter.writeSingle({
+          content: args.content,
+          role,
+          entity_tags: splitTags(args.entity_tags),
+        });
+        if (result.success) {
+          saveCoordinator.schedule();
+          return `已写入记忆，ID: ${result.memory_id}。`;
+        }
+        return `未写入（原因: ${result.reason ?? 'unknown'}）。`;
+      },
+    })
+  );
+
+  // ---------- 9. dialog_retrieve（对话自动检索判定） ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'dialog_retrieve',
+      description:
+        '按对话检索规则判定一句输入是否应触发记忆检索：命中提问/回溯/确认触发词且未命中排除词时，返回格式化后的记忆上下文；否则返回未触发。适合判断在自然对话中是否该主动查记忆。',
+      parameters: {
+        query: { type: 'string', required: true, description: '用户输入或问句' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute(args) {
+        const res = dialogRetriever.getContext(args.query);
+        if (!res.triggered) {
+          return '未触发检索（命中排除词或未命中触发词）。';
+        }
+        if (res.total === 0) {
+          return res.formatted_text || '已触发检索，但未检索到相关记忆。';
+        }
+        return res.formatted_text;
+      },
+    })
+  );
+
+  // ---------- 10. get_memory_metrics（只读监控快照） ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'get_memory_metrics',
+      description:
+        '只读监控快照：返回当前各记忆层容量与使用率、永久实体数、梯度/技能记忆总计、全局容量快照与操作计数。用于排查容量、确认迁移状态与监控基线。',
+      parameters: {},
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute() {
+        const metrics = monitor.getMetrics();
+        const usage = service.getUsage();
+        const skillUsage = service.getSkillUsage();
+        return JSON.stringify({ metrics, usage, skill_usage: skillUsage }, null, 2);
+      },
+    })
+  );
+
   console.log(
     `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，可保存数据源: ${
       saveTasks.length > 0 ? saveTasks.map((t) => t.name).join('、') : '无'
-    }），注册 7 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices / get_memory_context`
+    }），注册 10 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices / get_memory_context / dialog_write / dialog_retrieve / get_memory_metrics`
   );
 }
