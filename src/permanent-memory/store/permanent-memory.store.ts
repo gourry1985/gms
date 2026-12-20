@@ -58,6 +58,13 @@ export class PermanentMemoryStore {
   }
 
   /**
+   * 从已解析对象替换内存数据（记忆包导入用），复用加载清洗逻辑
+   */
+  replaceData(parsed: unknown): void {
+    this.data = this.sanitizeLoadedData(parsed);
+  }
+
+  /**
    * 校验并清洗加载的数据
    * 顶层非法直接抛错；内部无效条目跳过并告警，重复 ID 保留首次出现
    */

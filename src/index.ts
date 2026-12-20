@@ -15,3 +15,13 @@ export type {
   GlobalMemoryContextInput,
   GlobalMemoryContextResult,
 } from './permanent-memory/service/memory-context.builder.js';
+
+export { MemoryGovernanceService } from './permanent-memory/service/memory-governance.service.js';
+export type {
+  MemoryBundle,
+  MemoryGovernanceDeps,
+  ImportMemoryBundleResult,
+  ImportMemoryBundleOptions,
+  ClearMemoryOptions,
+  ClearMemoryResult,
+} from './permanent-memory/service/memory-governance.service.js';

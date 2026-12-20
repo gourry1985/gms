@@ -86,6 +86,26 @@ export class ContextSliceStore {
     this.activeBySession.clear();
   }
 
+  /**
+   * 从记忆包导入切片：清空现有内存切片并按清洗结果替换
+   */
+  replaceAllSlices(parsed: unknown): void {
+    if (!Array.isArray(parsed)) {
+      throw new Error('context_slices 必须为数组');
+    }
+    const seen = new Set<string>();
+    const sanitized: ContextSlice[] = [];
+    for (const candidate of parsed) {
+      const slice = this.sanitizeSlice(candidate, seen);
+      if (slice) sanitized.push(slice);
+    }
+    this.slices.clear();
+    this.activeBySession.clear();
+    for (const slice of sanitized) {
+      this.saveSlice(slice);
+    }
+  }
+
   size(): number {
     return this.slices.size;
   }

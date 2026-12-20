@@ -124,6 +124,34 @@ export class GradientMemoryStore {
   }
 
   /**
+   * 从已解析对象替换所有层级数据（记忆包导入用），复用加载清洗逻辑
+   * 未在对象中出现的已配置层会被清空
+   */
+  replaceLayerData(parsed: unknown): void {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('层级数据顶层必须为对象');
+    }
+    const layerMap = parsed as Record<string, unknown>;
+    const seenIds = new Set<string>();
+
+    for (const [layerId, rawItems] of Object.entries(layerMap)) {
+      const store = this.layerStores.get(layerId);
+      if (!store) continue;
+      if (!Array.isArray(rawItems)) continue;
+      const sanitized: GradientLayerItem[] = [];
+      for (const candidate of rawItems) {
+        const item = this.sanitizeLoadedItem(candidate, seenIds);
+        if (item) sanitized.push(item);
+      }
+      store.replaceAll(sanitized);
+    }
+
+    for (const [layerId, store] of this.layerStores) {
+      if (!(layerId in layerMap)) store.clear();
+    }
+  }
+
+  /**
    * 保存记忆数据到磁盘
    * 原子写（临时文件 + rename）并串行化，避免并发交错或中途崩溃写坏原文件
    */
