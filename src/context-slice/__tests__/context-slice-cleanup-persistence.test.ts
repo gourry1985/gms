@@ -128,16 +128,18 @@ async function testLoadSkipsInvalidFiles(): Promise<void> {
   console.log('✅ 清理测试4通过：损坏/非法会话文件被跳过，不影响有效数据');
 }
 
-function testSnapshotPersistFields(): void {
-  const store = new ContextSliceStore({
-    persist_enabled: true,
-    persist_dir: 'custom_dir',
+async function testSnapshotPersistFields(): Promise<void> {
+  await withTempDir(async (dir) => {
+    const store = new ContextSliceStore({
+      persist_enabled: true,
+      persist_dir: dir,
+    });
+    const service = new ContextSliceService(store);
+    service.recordMessage('s1', msg('诊断字段测试', Date.now()));
+    const snap = service.getSessionSnapshot('s1');
+    assert.equal(snap.persist_enabled, true);
+    assert.equal(snap.persist_dir, dir);
   });
-  const service = new ContextSliceService(store);
-  service.recordMessage('s1', msg('诊断字段测试', Date.now()));
-  const snap = service.getSessionSnapshot('s1');
-  assert.equal(snap.persist_enabled, true);
-  assert.equal(snap.persist_dir, 'custom_dir');
 
   const storeDefault = new ContextSliceStore();
   const serviceDefault = new ContextSliceService(storeDefault);
@@ -153,7 +155,7 @@ async function runCleanupPersistenceTests(): Promise<void> {
   testTotalPoolEviction();
   await testPersistenceBySessionFiles();
   await testLoadSkipsInvalidFiles();
-  testSnapshotPersistFields();
+  await testSnapshotPersistFields();
   console.log('\n🎉 上下文切片清理与持久化测试全部通过（5项）');
 }
 
