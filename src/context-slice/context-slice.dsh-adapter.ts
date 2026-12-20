@@ -2,35 +2,25 @@ import type { ContextMessage } from './context-slice.types.js';
 import { ContextSliceService } from './context-slice.service.js';
 
 export interface DshContextAdapterOptions {
-  /** 是否把切片窗口替换回 decision.messages；默认 false（除非 env 开启） */
+  /** 是否把切片窗口用于截断上下文；默认 false（除非 env 开启） */
   enable_replace?: boolean;
-  /** 日志开关（默认 false），开启时用 console.debug 输出 */
+  /** 日志开关（默认 false） */
   debug?: boolean;
 }
 
 export interface DshContextAdapterHandle {
-  /** 已记录的 user 消息数 */
   recorded_count: number;
-  /** 最近一次记录的 slice_id */
   last_slice_id: string | null;
-  /** 最近一次解析到的 session id（供诊断工具使用） */
   last_session_id: string | null;
-  /** 最近一次替换是否生效（replace 关闭或安全护栏跳过时为 false） */
   last_replaced: boolean;
   dispose: () => void;
 }
 
 /**
  * 把 DSH agent/pre-step 事件桥接到 ContextSliceService
- * - 只处理有新 user 消息的 step；后续工具/生成 step 不重复记录
- * - 默认 enable_replace: false（只记录切片，不替换发给模型的消息）
- *   → 可通过 options.enable_replace: true 或环境变量 GMS_ENABLE_CONTEXT_REPLACE=1/true 开启
- * - enable_replace 开启时，仅在安全条件满足时才替换历史对话为切片窗口：
- *   1) decision.messages 中不存在 tool 角色消息
- *   2) decision.messages 中不存在 assistant 带 tool_calls 的消息
- *   3) decision.messages 中至少有一条对话消息
- *   否则跳过替换，保持原 decision 不变（防破坏工具调用链）
- * - 任何异常都吞掉，绝不影响原对话流程
+ * - 默认只记录切片，不修改发给模型的消息
+ * - enable_replace 开启时，仅在安全条件满足时，按切片窗口字符预算截断历史对话消息
+ *   （原地修改 decision.messages，不新建 decision 对象，不重建消息对象，保留所有原始字段）
  */
 export function attachContextSliceToDsh(
   ctx: any,
@@ -77,7 +67,6 @@ export function attachContextSliceToDsh(
     return t.startsWith('<system-reminder>') || t.startsWith('<system-');
   };
 
-  /** 检测 decision.messages 里是否含 tool 链（tool 消息或 assistant 带 tool_calls） */
   const hasToolChain = (messages: any[]): boolean => {
     for (const m of messages) {
       if (!m || typeof m !== 'object') continue;
@@ -87,6 +76,15 @@ export function attachContextSliceToDsh(
       }
     }
     return false;
+  };
+
+  /** 判断是否为对话消息（参与截断的消息） */
+  const isDialogMessage = (m: any): boolean => {
+    if (!m || typeof m !== 'object') return false;
+    if (m.role !== 'user' && m.role !== 'assistant') return false;
+    const text = extractText(m.content);
+    if (isSystemReminder(text)) return false;
+    return true;
   };
 
   const resolveSessionId = (payload: any): string | null => {
@@ -111,7 +109,6 @@ export function attachContextSliceToDsh(
   };
 
   const handler = async (payload: any, next: any): Promise<any> => {
-    // 无论如何都要把 decision 接力给下游
     const decision = typeof next === 'function' ? await next() : undefined;
 
     try {
@@ -153,11 +150,9 @@ export function attachContextSliceToDsh(
         );
       }
 
-      // 替换逻辑：仅安全场景下生效
       if (enableReplace && decision?.kind === 'enter' && Array.isArray(decision.messages)) {
-        const originalMsgs = decision.messages;
+        const originalMsgs = decision.messages as any[];
 
-        // 安全护栏 1：tool 链检测，有则跳过替换
         if (hasToolChain(originalMsgs)) {
           log('replace skipped: tool chain detected in decision.messages');
           lastReplaced = false;
@@ -165,74 +160,55 @@ export function attachContextSliceToDsh(
         }
 
         const win = service.buildContextWindow(sessionId);
-        if (win.messages.length === 0) {
-          log('replace skipped: window empty');
+        const maxChars = win.total_chars;
+        if (maxChars <= 0) {
+          log('replace skipped: window empty or maxChars=0');
           lastReplaced = false;
           return decision;
         }
 
-        const keptNonDialog: any[] = [];
-        const dialogMsgs: any[] = [];
-
-        for (const m of originalMsgs) {
-          if (!m || typeof m !== 'object') {
-            keptNonDialog.push(m);
-            continue;
-          }
-          const mRole = m.role;
-          const mText = extractText(m.content);
-          if (mRole !== 'user' && mRole !== 'assistant') {
-            keptNonDialog.push(m);
-            continue;
-          }
-          if (isSystemReminder(mText)) {
-            keptNonDialog.push(m);
-            continue;
-          }
-          dialogMsgs.push(m);
+        // 收集对话消息的下标（保持原数组顺序）
+        const dialogIndices: number[] = [];
+        for (let i = 0; i < originalMsgs.length; i++) {
+          if (isDialogMessage(originalMsgs[i])) dialogIndices.push(i);
         }
-
-        if (dialogMsgs.length === 0) {
-          log('replace skipped: no dialog messages to replace');
+        if (dialogIndices.length === 0) {
+          log('replace skipped: no dialog messages');
           lastReplaced = false;
           return decision;
         }
 
-        const lastDialog = dialogMsgs[dialogMsgs.length - 1];
-
-        // 窗口已包含当前 user 消息（handler 先 record 再 buildContextWindow）；
-        // 若窗口尾条就是当前 user 消息，去掉尾条，避免和 lastDialog 重复
-        let windowMsgs = win.messages;
-        if (windowMsgs.length > 0) {
-          const winLast = windowMsgs[windowMsgs.length - 1]!;
-          const lastDialogId = typeof lastDialog.id === 'string' ? lastDialog.id : null;
-          const lastDialogText = extractText(lastDialog.content).trim();
-          const isSameAsCurrent =
-            (lastDialogId !== null && winLast.message_id === lastDialogId) ||
-            (lastDialogId === null && winLast.content.trim() === lastDialogText);
-          if (isSameAsCurrent) {
-            windowMsgs = windowMsgs.slice(0, -1);
+        // 从后往前按字符预算保留对话消息
+        let usedChars = 0;
+        const keepDialogSet = new Set<number>();
+        for (let i = dialogIndices.length - 1; i >= 0; i--) {
+          const idx = dialogIndices[i]!;
+          const msgText = extractText(originalMsgs[idx].content);
+          if (keepDialogSet.size > 0 && usedChars + msgText.length > maxChars) {
+            break;
           }
+          keepDialogSet.add(idx);
+          usedChars += msgText.length;
         }
 
-        // 只有当前一条对话且窗口去重后为空时，替换无意义，跳过
-        if (windowMsgs.length === 0 && dialogMsgs.length === 1) {
-          log('replace skipped: window only contains current user message');
+        if (keepDialogSet.size === dialogIndices.length) {
+          log('replace skipped: dialog messages already within window budget');
           lastReplaced = false;
           return decision;
         }
 
-        const windowAsDshMsgs = windowMsgs.map((m) => ({
-          role: m.role,
-          content: [{ type: 'text', text: m.content }],
-        }));
+        const newMessages = originalMsgs.filter((_m, idx) => {
+          if (isDialogMessage(originalMsgs[idx])) return keepDialogSet.has(idx);
+          return true; // 保留所有非对话消息（system-reminder 等）
+        });
 
-        const newMessages: any[] = [...keptNonDialog, ...windowAsDshMsgs, lastDialog];
-
-        const newDecision = { ...decision, messages: newMessages };
+        // 原地修改，保留原 decision 对象及其原型/不可枚举属性
+        decision.messages = newMessages;
         lastReplaced = true;
-        log(`replaced messages: original=${originalMsgs.length} new=${newMessages.length}`);
-        return newDecision;
+        log(
+          `replaced (truncate) messages: original=${originalMsgs.length} new=${newMessages.length} kept_dialog=${keepDialogSet.size}/${dialogIndices.length} chars=${usedChars}/${maxChars}`
+        );
+        return decision;
       }
     } catch (e) {
       log(`handler error: ${(e as Error).message}`);
@@ -259,7 +235,7 @@ export function attachContextSliceToDsh(
       return lastReplaced;
     },
     dispose: () => {
-      // 占位：Cordis on 注册目前未返回可取消句柄
+      // 占位
     },
   };
 }
