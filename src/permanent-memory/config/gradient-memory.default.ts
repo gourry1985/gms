@@ -179,7 +179,7 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
   },
   dialog_writer: {
     trigger_keywords: {
-      fact: ['我是', '我叫', '我在', '我住在', '我喜欢', '我不喜欢', '我的', '是', '在'],
+      fact: ['我是', '我叫', '我在', '我住在', '我喜欢', '我不喜欢', '我的'],
       event: ['明天', '下周', '约定', '计划', '决定', '要去', '要做'],
       confirm: ['没错', '对的', '就是这样', '确认', '定了'],
     },

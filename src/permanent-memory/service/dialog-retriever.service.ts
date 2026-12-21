@@ -81,12 +81,13 @@ ${adaptedResult.usage_guideline}`;
    * 对话检索统一入口：输入用户文本，返回可直接使用的记忆上下文
    * 补全异常兜底，异常场景返回空上下文，不阻断主流程
    */
-  getContext(input: string): MemoryContextResult {
+  getContext(input: string, options?: { force?: boolean }): MemoryContextResult {
     try {
       const config = this.gradientService.getConfig().dialog_retriever;
+      const force = options?.force === true;
 
-      // 1. 触发判定
-      if (!this.shouldTrigger(input)) {
+      // 1. 触发判定（force 时跳过，直接检索）
+      if (!force && !this.shouldTrigger(input)) {
         return {
           triggered: false,
           formatted_text: '',
@@ -98,6 +99,16 @@ ${adaptedResult.usage_guideline}`;
       // 2. 执行统一检索 + 置信度适配
       const searchResult = this.scheduler.search(input, config.default_recall_count);
       const adaptedResult = this.confidenceAdapter.adaptResult(searchResult);
+
+      // force 模式下无命中时返回空文本（不返回「未检索到」兜底，供自动注入判断）
+      if (force && adaptedResult.total === 0) {
+        return {
+          triggered: true,
+          formatted_text: '',
+          total: 0,
+          raw_items: [],
+        };
+      }
 
       // 3. 格式化输出
       const formattedText = this.formatContext(adaptedResult);
