@@ -37,3 +37,7 @@ export { resolveSemanticExtractorConfig } from './utils/config/semantic-env.js';
 export type { ResolvedSemanticConfig } from './utils/config/semantic-env.js';
 export { SemanticEnhancer } from './permanent-memory/service/semantic-enhance.helper.js';
 export type { SemanticEnhancerOptions } from './permanent-memory/service/semantic-enhance.helper.js';
+
+export type * from './permanent-memory/types/vector-search.types.js';
+export { NoopVectorIndexAdapter } from './permanent-memory/service/vector-index.noop.js';
+export type { PermanentPersonaContext } from './permanent-memory/service/memory-context.builder.js';

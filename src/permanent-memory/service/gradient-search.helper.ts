@@ -125,6 +125,11 @@ export function searchAcrossLayers(
     return true;
   });
 
+  // 【阶段3 预留】向量召回调用点
+  // 阶段3 接入方式：当 config.vector_search?.enabled === true 且调用方注入
+  // VectorIndexAdapter 时，在此调用 adapter.search(features, {...}) 与三维度结果合并，
+  // 再进入去重/排序。v0.5.0 仅预留配置位与适配器接口，不改变当前同步检索行为。
+
   const dedupEnable = config.layers[0]?.match_dedup_enable ?? true;
   const deduped = dedupByFingerprint(filtered, dedupEnable);
   const sortPriority = config.layers[0]?.sort_priority ?? { score: 1, fidelity: 2, weight: 3 };

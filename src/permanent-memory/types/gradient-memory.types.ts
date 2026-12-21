@@ -3,6 +3,7 @@ import type {
   GradientLayerItem,
   PurifyRulesConfig,
 } from './gradient-layer.types.js';
+import type { VectorSearchConfig } from './vector-search.types.js';
 
 export type MemoryRole = 'user' | 'assistant' | 'mixed';
 
@@ -171,6 +172,8 @@ export interface GradientMemoryConfig {
   audit_log: AuditLogConfig;
   /** 技能记忆域路由配置（可选；缺省时用默认关键词） */
   skill_domain?: SkillDomainConfig;
+  /** 向量召回预留配置（阶段3 实现；默认禁用，仅留接口位） */
+  vector_search?: VectorSearchConfig;
   // 异步合并增强配置（可选，兼容旧配置）
   merge_enhance?: MergeEnhanceConfig;
 }

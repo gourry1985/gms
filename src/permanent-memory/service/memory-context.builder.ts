@@ -3,6 +3,18 @@ import type { MatchQueryFeatures } from '../types/gradient-layer.types.js';
 import type { GradientMemoryService } from './gradient-memory.service.js';
 
 /**
+ * 人格设定上下文（阶段3 情感/人格记忆预留）
+ * v0.5.0 不填充；当前 PermanentMemoryService.buildDialogContext 不返回 persona，此段自动省略。
+ */
+export interface PermanentPersonaContext {
+  name?: string;
+  traits?: string[];
+  speech_style?: string;
+  opinion_style?: string;
+  boundaries?: string[];
+}
+
+/**
  * 永久记忆上下文提供者接口
  * PermanentMemoryService 天然满足（已有 buildDialogContext 方法）
  * 用最小接口依赖，便于测试与未来扩展
@@ -12,6 +24,8 @@ export interface PermanentContextProvider {
     identity: string;
     rules: string[];
     matched_entities: string[];
+    /** 阶段3 预留：人格设定（情感记忆），返回空则 Prompt 中省略该段 */
+    persona?: PermanentPersonaContext;
   };
 }
 
@@ -44,6 +58,7 @@ export interface GlobalMemoryContextResult {
     identity: string;
     rules: string[];
     matched_entities: string[];
+    persona?: PermanentPersonaContext;
   };
   /** 梯度/技能域召回结果（单域路由时为该域结果；include_all_domains 时为两域合并结果） */
   recalled: SearchResult;
@@ -52,7 +67,7 @@ export interface GlobalMemoryContextResult {
     general: SearchResult;
     skill: SearchResult | null;
   };
-  /** 组装完成的上下文 Prompt（永久 → 通用/技能 分段） */
+  /** 组装完成的上下文 Prompt（永久 → 人格（预留） → 通用/技能 分段） */
   prompt: string;
   /** 元信息 */
   meta: {
@@ -67,7 +82,8 @@ export interface GlobalMemoryContextResult {
  * 职责：把「永久记忆（基底恒定）」与「梯度/技能记忆（按需召回）」按优先级拼装成统一 Prompt。
  * 优先级规则：
  * 1. 永久记忆永远最前（identity + 生效规则 + 匹配实体）
- * 2. 通用域 / 技能域召回结果分段落展示（保留各自时间线与保真前缀）
+ * 2. 人格设定（阶段3 预留；有内容时出现在永久基底之后）
+ * 3. 通用域 / 技能域召回结果分段落展示（保留各自时间线与保真前缀）
  * 遵循底层原则：分区隔离、配置与逻辑分离、无状态、统一收口。
  */
 export class MemoryContextBuilder {
@@ -154,8 +170,38 @@ export class MemoryContextBuilder {
     };
   }
 
+  private hasPersonaContent(persona: PermanentPersonaContext): boolean {
+    return (
+      (persona.name && persona.name.trim().length > 0) ||
+      (Array.isArray(persona.traits) && persona.traits.length > 0) ||
+      (persona.speech_style && persona.speech_style.trim().length > 0) ||
+      (persona.opinion_style && persona.opinion_style.trim().length > 0) ||
+      (Array.isArray(persona.boundaries) && persona.boundaries.length > 0)
+    );
+  }
+
+  private buildPersonaSection(persona: PermanentPersonaContext): string {
+    const lines: string[] = ['【人格设定】'];
+    if (persona.name) lines.push(`名称：${persona.name}`);
+    if (persona.traits && persona.traits.length > 0) {
+      lines.push(`性格特质：${persona.traits.join('、')}`);
+    }
+    if (persona.speech_style) lines.push(`表达风格：${persona.speech_style}`);
+    if (persona.opinion_style) lines.push(`观点表达：${persona.opinion_style}`);
+    if (persona.boundaries && persona.boundaries.length > 0) {
+      lines.push('边界与禁忌：');
+      for (const b of persona.boundaries) lines.push(`- ${b}`);
+    }
+    return lines.join('\n');
+  }
+
   private composePrompt(
-    permanent: { identity: string; rules: string[]; matched_entities: string[] },
+    permanent: {
+      identity: string;
+      rules: string[];
+      matched_entities: string[];
+      persona?: PermanentPersonaContext;
+    },
     recalled: SearchResult,
     recalledByDomain?: { general: SearchResult; skill: SearchResult | null }
   ): string {
@@ -174,19 +220,24 @@ export class MemoryContextBuilder {
     }
     sections.push(permLines.join('\n'));
 
+    // 段二（预留）：人格设定（阶段3 情感记忆；当前为空则省略）
+    if (permanent.persona && this.hasPersonaContent(permanent.persona)) {
+      sections.push(this.buildPersonaSection(permanent.persona));
+    }
+
     if (recalledByDomain) {
-      // 段二：通用记忆
+      // 通用记忆
       if (recalledByDomain.general.items.length > 0) {
         const genText = this.gradient.formatMemoriesForPrompt(recalledByDomain.general.items);
         if (genText) sections.push(`【通用记忆】\n${genText}`);
       }
-      // 段三：技能记忆
+      // 技能记忆
       if (recalledByDomain.skill && recalledByDomain.skill.items.length > 0) {
         const skillText = this.gradient.formatMemoriesForPrompt(recalledByDomain.skill.items);
         if (skillText) sections.push(`【技能记忆】\n${skillText}`);
       }
     } else if (recalled.items.length > 0) {
-      // 原单域路由行为：保持原样（不再叠加额外标题）
+      // 原单域路由行为：保持原样（不叠加额外标题）
       const recalledText = this.gradient.formatMemoriesForPrompt(recalled.items);
       if (recalledText) sections.push(recalledText);
     }

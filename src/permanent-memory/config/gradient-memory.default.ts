@@ -259,6 +259,11 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
     max_batch: 10,
     candidate_top_n: 5,
   },
+  vector_search: {
+    enabled: false,
+    top_n: 5,
+    min_score: 0.3,
+  },
 };
 
 // 默认配置文件路径

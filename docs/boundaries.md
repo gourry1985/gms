@@ -113,3 +113,10 @@ GMS 不会替调用方回答“哪条记忆是对的”。冲突如何裁决、�
 - **上下文切片安全替换**：`enable_replace` 默认关闭；显式开启（代码或 `GMS_ENABLE_CONTEXT_REPLACE=1`）后仅在无 tool 链且对话消息超出窗口字符预算时原地截断历史对话消息，不重建消息对象、不新建 decision 对象；否则安全跳过。
 - **文件级治理**：`MemoryGovernanceService` 提供记忆包导出/导入（导入前可选备份）与清空（必须 `confirm: true`；默认不清永久记忆，`include_permanent: true` 清实体与能力、保留身份设定与元认知规则）。只提供库 API，不提供记忆列表/单条管理 UI。
 - **未启用项**：轻量提醒（小闹钟）归 skill 方向，本版本不做；向量数据库/向量召回仍为后续可选高配。
+
+## 11. 阶段3 预留接口位（v0.5.0）
+
+v0.5.0 只预留接口与配置位，不实现能力、不改默认行为：
+
+- **向量召回**：`VectorIndexAdapter` 接口 + `NoopVectorIndexAdapter` 默认实现 + `GradientMemoryConfig.vector_search` 配置（默认 `enabled: false`）。`searchAcrossLayers` 内已标注阶段3 接入位置；当前默认三维度检索行为不变，不引入外部依赖。
+- **人格/情感记忆**：`PermanentContextProvider.buildDialogContext` 返回类型增加可选 `persona`（名称、性格特质、表达风格、观点表达、边界与禁忌）；`MemoryContextBuilder` 在永久基底之后预留【人格设定】段，当前无 persona 返回时自动省略；现有 Prompt 输出不变。阶段3 实现时由 `PermanentMemoryService.buildDialogContext` 填充即可，无需改构建器调用方。
