@@ -13,7 +13,6 @@ export type * from './types/dialog-writer.types.js';
 export type * from './types/dialog-retriever.types.js';
 export type * from './types/metrics.types.js';
 export type * from './types/vector-search.types.js';
-export type * from './types/task-memory.types.js';
 
 // ===== 永久记忆 =====
 export { PermanentMemoryStore } from './store/permanent-memory.store.js';
@@ -50,11 +49,6 @@ export { MemoryMetrics } from './service/memory-metrics.js';
 export { MemorySaveCoordinator } from './service/save-coordinator.js';
 export type { SaveTask } from './service/save-coordinator.js';
 export { MemoryAuditLogger } from './service/audit-logger.js';
-
-// ===== 任务级过程记忆 =====
-export { TaskMemoryStore } from './store/task-memory.store.js';
-export { TaskMemoryService } from './service/task-memory.service.js';
-export { DEFAULT_TASK_MEMORY_CONFIG } from './config/task-memory.default.js';
 
 // ===== 向量召回预留（默认 Noop） =====
 export { NoopVectorIndexAdapter } from './service/vector-index.noop.js';

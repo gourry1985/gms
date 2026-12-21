@@ -3,6 +3,7 @@
  * DSH 插件入口仍然是 src/dsh-plugin.ts，由 cordis.patch.yml 加载 lib/dsh-plugin.js
  */
 export * from './permanent-memory/index.js';
+export * from './task-memory/index.js';
 
 // ===== 跨域编排与治理（依赖 permanent-memory + context-slice） =====
 export { MemoryContextBuilder } from './permanent-memory/service/memory-context.builder.js';

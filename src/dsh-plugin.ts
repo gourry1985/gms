@@ -15,8 +15,7 @@ import { DialogWriterService } from './permanent-memory/service/dialog-writer.se
 import { DialogRetrieverService } from './permanent-memory/service/dialog-retriever.service.js';
 import { MemoryContextBuilder } from './permanent-memory/service/memory-context.builder.js';
 import type { GlobalMemoryContextInput } from './permanent-memory/service/memory-context.builder.js';
-import { TaskMemoryStore } from './permanent-memory/store/task-memory.store.js';
-import { TaskMemoryService } from './permanent-memory/service/task-memory.service.js';
+import { TaskMemoryStore, TaskMemoryService } from './task-memory/index.js';
 import { SemanticEnhancer } from './permanent-memory/service/semantic-enhance.helper.js';
 import type { MatchQueryFeatures } from './permanent-memory/types/gradient-layer.types.js';
 import { DEFAULT_SKILL_CONFIG } from './permanent-memory/config/skill-memory.default.js';

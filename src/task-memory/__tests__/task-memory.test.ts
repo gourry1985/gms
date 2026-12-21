@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { TaskMemoryStore } from '../store/task-memory.store.js';
 import { TaskMemoryService } from '../service/task-memory.service.js';
-import { GradientMemoryStore } from '../store/gradient-memory.store.js';
-import { GradientMemoryService } from '../service/gradient-memory.service.js';
-import { DEFAULT_SKILL_CONFIG } from '../config/skill-memory.default.js';
+import { GradientMemoryStore } from '../../permanent-memory/store/gradient-memory.store.js';
+import { GradientMemoryService } from '../../permanent-memory/service/gradient-memory.service.js';
+import { DEFAULT_SKILL_CONFIG } from '../../permanent-memory/config/skill-memory.default.js';
 
 function buildEnv(customConfig?: Record<string, unknown>) {
   const tStore = new TaskMemoryStore(customConfig as never);
