@@ -2,6 +2,27 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.5.0] - 2026-12-21
+
+阶段1收尾版本：全链路基础功能打通 + 接口预留 + 基线。
+
+### Added
+- DSH 新增 4 个工具：`dialog_write`、`dialog_retrieve`、`get_memory_metrics`、`task_memory`（工具总数 7 → 11）
+- 任务级过程记忆隔离：`TaskMemoryStore` / `TaskMemoryService` / `DEFAULT_TASK_MEMORY_CONFIG`，纯内存临时工作台，任务结束销毁，不落盘、不进入长期技能记忆
+- `SemanticExtractor` 可选接入 DSH：`GMS_SEMANTIC_EXTRACT=1/true` 开启，支持 `GMS_SEMANTIC_BASE_URL` / `GMS_SEMANTIC_MODEL` / `GMS_SEMANTIC_TIMEOUT_MS` 覆盖；新增 `SemanticEnhancer` 包装器，降级后 60s 冷却，默认关闭
+- 向量召回接口预留：`VectorIndexAdapter` 接口、`NoopVectorIndexAdapter` 默认实现、`GradientMemoryConfig.vector_search` 配置（默认 `enabled: false`）；`searchAcrossLayers` 标注阶段3 接入位
+- 人格/情感记忆结构预留：`PermanentContextProvider` 返回可选 `persona`；`MemoryContextBuilder` 在永久基底后预留【人格设定】段，无 persona 时自动省略
+- 公共导出补齐：`DialogWriterService`、`DialogRetrieverService`、`MonitorService`、`MemoryMetrics`、`MemorySaveCoordinator`、`MemoryAuditLogger`、`GradientLayerStore`、`validateLayerConfig`、`NoopVectorIndexAdapter`、`attachContextSliceToDsh`、`validateContextSliceConfig`、`SemanticExtractor` 等
+- 新增基线脚本 `scripts/bench-baseline.ts`（只测量当前状态，不做优化）
+
+### Changed
+- `MemoryContextBuilder` 支持可选人格设定段（当前默认不输出，行为兼容）
+- DSH 插件日志补充持久化/语义增强状态与工具数量
+
+### Fixed
+- 补齐 `src/permanent-memory/index.ts` 与 `src/index.ts` 的聚合导出，避免外部按需导入缺失
+
+
 ## [0.4.0] - 2026-12-20
 
 多域记忆闭环与 DSH 持久化集成版本。

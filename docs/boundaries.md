@@ -120,3 +120,12 @@ v0.5.0 只预留接口与配置位，不实现能力、不改默认行为：
 
 - **向量召回**：`VectorIndexAdapter` 接口 + `NoopVectorIndexAdapter` 默认实现 + `GradientMemoryConfig.vector_search` 配置（默认 `enabled: false`）。`searchAcrossLayers` 内已标注阶段3 接入位置；当前默认三维度检索行为不变，不引入外部依赖。
 - **人格/情感记忆**：`PermanentContextProvider.buildDialogContext` 返回类型增加可选 `persona`（名称、性格特质、表达风格、观点表达、边界与禁忌）；`MemoryContextBuilder` 在永久基底之后预留【人格设定】段，当前无 persona 返回时自动省略；现有 Prompt 输出不变。阶段3 实现时由 `PermanentMemoryService.buildDialogContext` 填充即可，无需改构建器调用方。
+
+## 12. 阶段1收尾说明（v0.5.0）
+
+- **DSH 工具数量**：v0.5.0 新增 `dialog_write`、`dialog_retrieve`、`get_memory_metrics`、`task_memory`，工具总数 11 个；按项目管理约定，阶段1 先新增，1.0.0 前再做工具合并与精简。
+- **任务级过程记忆**：纯内存临时工作台，按 `task_id` 维度记录 input/observation/thought/action/result 步骤；任务 `endTask` 即销毁；不落盘、不进入长期技能记忆/梯度记忆；默认上限 `max_active_tasks=50`、`max_steps_per_task=200`、`task_ttl_ms=30min`，超步数上限裁剪最早步骤，超活跃上限淘汰最久未活跃任务。
+- **语义增强（可选）**：默认关闭；`GMS_SEMANTIC_EXTRACT=1/true` 开启后，`add_memory` 写入前补全标签（人工标签优先），`search_memory` 检索前生成扩展特征；`SemanticExtractor` 失败时由 `SemanticEnhancer` 捕获并进入 60s 冷却，期间退回原字面/标签检索，不阻塞主流程；不改变默认零依赖路径。
+- **对话读写工具**：`dialog_write` / `dialog_retrieve` 默认按需工具触发，不自动挂到每轮对话，避免意外写入或行为变化。
+- **基线观察（v0.6.0 输入）**：500 条写入基线显示 L1→L2 同步迁移可将 L2 推至超过容量（如 440/120），L3 为 0；原因是同步 `migrateUp()` 只做单层迁移，级联需异步 `triggerMigrationAsync()` 或后续按层整理。0.6.0 需评估同步迁移是否级联、容量配置是否合理，以及更大规模下的检索/保存增长曲线。
+- **接口预留**：向量召回（`VectorIndexAdapter` / Noop / `vector_search` 配置默认禁用）与人格记忆（`persona` 段位）保持阶段3 定位，默认行为不变。
