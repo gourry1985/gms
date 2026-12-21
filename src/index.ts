@@ -27,3 +27,8 @@ export type {
 } from './permanent-memory/service/memory-governance.service.js';
 
 export { DEFAULT_SKILL_CONFIG } from './permanent-memory/config/skill-memory.default.js';
+
+export { TaskMemoryStore } from './permanent-memory/store/task-memory.store.js';
+export { TaskMemoryService } from './permanent-memory/service/task-memory.service.js';
+export { DEFAULT_TASK_MEMORY_CONFIG } from './permanent-memory/config/task-memory.default.js';
+export type * from './permanent-memory/types/task-memory.types.js';

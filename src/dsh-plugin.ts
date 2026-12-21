@@ -1,5 +1,5 @@
 // GMS 插件入口
-// 职责：初始化记忆服务、上下文切片、数据持久化；注册 DSH 工具
+// 职责：初始化记忆服务、上下文切片、任务过程记忆、数据持久化；注册 DSH 工具
 import type { Context } from '@deepseek-ai/cordis';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import * as path from 'node:path';
@@ -15,6 +15,8 @@ import { DialogWriterService } from './permanent-memory/service/dialog-writer.se
 import { DialogRetrieverService } from './permanent-memory/service/dialog-retriever.service.js';
 import { MemoryContextBuilder } from './permanent-memory/service/memory-context.builder.js';
 import type { GlobalMemoryContextInput } from './permanent-memory/service/memory-context.builder.js';
+import { TaskMemoryStore } from './permanent-memory/store/task-memory.store.js';
+import { TaskMemoryService } from './permanent-memory/service/task-memory.service.js';
 import { DEFAULT_SKILL_CONFIG } from './permanent-memory/config/skill-memory.default.js';
 import { resolveDataDir } from './permanent-memory/config/data-dir.js';
 import { MemorySaveCoordinator } from './permanent-memory/service/save-coordinator.js';
@@ -27,7 +29,7 @@ import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapt
 export const name = 'gms';
 export const inject = ['tools'];
 
-/** 供宿主或外部显式 flush 的模块级句柄（不是 DSH 工具，不破坏工具数量约束） */
+/** 供宿主或外部显式 flush 的模块级句柄（不是 DSH 工具） */
 let activeCoordinator: MemorySaveCoordinator | null = null;
 
 /**
@@ -99,6 +101,10 @@ export async function apply(ctx: Context) {
   const dialogRetriever = new DialogRetrieverService(service, scheduler, confidenceAdapter);
   const contextBuilder = new MemoryContextBuilder(permanentService, service);
   void correctionService;
+
+  // 任务级过程记忆（纯内存、临时工作台、不落盘）
+  const taskMemoryStore = new TaskMemoryStore();
+  const taskMemoryService = new TaskMemoryService(taskMemoryStore);
 
   // 5. 上下文切片
   const contextSliceStore = new ContextSliceStore({
@@ -493,9 +499,104 @@ export async function apply(ctx: Context) {
     })
   );
 
+  // ---------- 11. task_memory（任务级过程记忆，临时工作台） ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'task_memory',
+      description:
+        '任务级过程记忆（临时工作台）：用于多步任务中记录过程（输入/观察/思考/动作/结果），任务结束即销毁；不落盘、不进入长期技能记忆。支持 action: start/step/get/end/list。',
+      parameters: {
+        action: {
+          type: 'string',
+          required: true,
+          description:
+            '操作类型：start（新建任务）/ step（记录一步）/ get（查看任务）/ end（结束任务）/ list（列活跃任务）',
+        },
+        task_id: {
+          type: 'string',
+          description: '任务 ID（step/get/end 必填；start 时可选，不传自动生成）',
+        },
+        title: {
+          type: 'string',
+          description: '任务标题（start 必填）',
+        },
+        description: {
+          type: 'string',
+          description: '任务描述（start 可选）',
+        },
+        step_type: {
+          type: 'string',
+          description:
+            '步骤类型：input/observation/thought/action/result（step 可选，默认 observation）',
+        },
+        content: {
+          type: 'string',
+          description: '步骤内容（step 必填）',
+        },
+        status: {
+          type: 'string',
+          description: '结束状态：completed/cancelled（end 可选，默认 completed）',
+        },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute(args) {
+        const action = String(args.action || '').toLowerCase();
+        try {
+          if (action === 'start') {
+            if (!args.title) return 'start 需要 title。';
+            const startParams: { task_id?: string; title: string; description?: string } = {
+              title: args.title,
+            };
+            if (args.task_id) startParams.task_id = args.task_id;
+            if (args.description) startParams.description = args.description;
+            const res = taskMemoryService.startTask(startParams);
+            return JSON.stringify(res, null, 2);
+          }
+          if (action === 'step') {
+            if (!args.task_id || !args.content) return 'step 需要 task_id 和 content。';
+            const stepParams: {
+              task_id: string;
+              content: string;
+              step_type?: 'input' | 'observation' | 'thought' | 'action' | 'result';
+            } = { task_id: args.task_id, content: args.content };
+            if (args.step_type) stepParams.step_type = args.step_type as never;
+            const res = taskMemoryService.recordStep(stepParams);
+            if (!res) return `任务 ${args.task_id} 不存在或已结束。`;
+            return JSON.stringify(res, null, 2);
+          }
+          if (action === 'get') {
+            if (!args.task_id) return 'get 需要 task_id。';
+            const ctxTask = taskMemoryService.getTaskContext(args.task_id);
+            if (!ctxTask) return `任务 ${args.task_id} 不存在或已结束。`;
+            return JSON.stringify(ctxTask, null, 2);
+          }
+          if (action === 'end') {
+            if (!args.task_id) return 'end 需要 task_id。';
+            const status = args.status === 'cancelled' ? 'cancelled' : 'completed';
+            const ok = taskMemoryService.endTask(args.task_id, status);
+            return ok
+              ? `任务 ${args.task_id} 已结束并销毁（${status}）。`
+              : `任务 ${args.task_id} 不存在或已结束。`;
+          }
+          if (action === 'list') {
+            const list = taskMemoryService.listActiveTasks();
+            if (list.length === 0) return '当前无活跃任务。';
+            return JSON.stringify(list, null, 2);
+          }
+          return `未知 action: ${args.action}（支持 start/step/get/end/list）。`;
+        } catch (e) {
+          return `task_memory 执行失败: ${(e as Error).message}`;
+        }
+      },
+    })
+  );
+
   console.log(
     `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，可保存数据源: ${
       saveTasks.length > 0 ? saveTasks.map((t) => t.name).join('、') : '无'
-    }），注册 10 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices / get_memory_context / dialog_write / dialog_retrieve / get_memory_metrics`
+    }），注册 11 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices / get_memory_context / dialog_write / dialog_retrieve / get_memory_metrics / task_memory`
   );
 }
