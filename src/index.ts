@@ -32,3 +32,8 @@ export { TaskMemoryStore } from './permanent-memory/store/task-memory.store.js';
 export { TaskMemoryService } from './permanent-memory/service/task-memory.service.js';
 export { DEFAULT_TASK_MEMORY_CONFIG } from './permanent-memory/config/task-memory.default.js';
 export type * from './permanent-memory/types/task-memory.types.js';
+
+export { resolveSemanticExtractorConfig } from './utils/config/semantic-env.js';
+export type { ResolvedSemanticConfig } from './utils/config/semantic-env.js';
+export { SemanticEnhancer } from './permanent-memory/service/semantic-enhance.helper.js';
+export type { SemanticEnhancerOptions } from './permanent-memory/service/semantic-enhance.helper.js';

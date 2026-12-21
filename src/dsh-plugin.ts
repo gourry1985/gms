@@ -1,5 +1,5 @@
 // GMS 插件入口
-// 职责：初始化记忆服务、上下文切片、任务过程记忆、数据持久化；注册 DSH 工具
+// 职责：初始化记忆服务、上下文切片、任务过程记忆、语义增强、数据持久化；注册 DSH 工具
 import type { Context } from '@deepseek-ai/cordis';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import * as path from 'node:path';
@@ -17,11 +17,16 @@ import { MemoryContextBuilder } from './permanent-memory/service/memory-context.
 import type { GlobalMemoryContextInput } from './permanent-memory/service/memory-context.builder.js';
 import { TaskMemoryStore } from './permanent-memory/store/task-memory.store.js';
 import { TaskMemoryService } from './permanent-memory/service/task-memory.service.js';
+import { SemanticEnhancer } from './permanent-memory/service/semantic-enhance.helper.js';
+import type { MatchQueryFeatures } from './permanent-memory/types/gradient-layer.types.js';
 import { DEFAULT_SKILL_CONFIG } from './permanent-memory/config/skill-memory.default.js';
 import { resolveDataDir } from './permanent-memory/config/data-dir.js';
 import { MemorySaveCoordinator } from './permanent-memory/service/save-coordinator.js';
 import type { SaveTask } from './permanent-memory/service/save-coordinator.js';
 import { loadSafe } from './permanent-memory/service/load-safe.js';
+import { SemanticExtractor } from './utils/semantic-extractor.js';
+import type { ExtractTagsResult } from './utils/semantic-extractor.js';
+import { resolveSemanticExtractorConfig } from './utils/config/semantic-env.js';
 import { ContextSliceStore } from './context-slice/context-slice.store.js';
 import { ContextSliceService } from './context-slice/context-slice.service.js';
 import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapter.js';
@@ -106,6 +111,16 @@ export async function apply(ctx: Context) {
   const taskMemoryStore = new TaskMemoryStore();
   const taskMemoryService = new TaskMemoryService(taskMemoryStore);
 
+  // 语义增强（默认关闭；GMS_SEMANTIC_EXTRACT=1 开启）
+  const semanticResolved = resolveSemanticExtractorConfig();
+  const semanticExtractor = semanticResolved.enabled
+    ? new SemanticExtractor(semanticResolved.config)
+    : null;
+  const semanticEnhancer = new SemanticEnhancer({
+    enabled: semanticResolved.enabled,
+    extractor: semanticExtractor,
+  });
+
   // 5. 上下文切片
   const contextSliceStore = new ContextSliceStore({
     persist_enabled: persistEnabled,
@@ -189,13 +204,19 @@ export async function apply(ctx: Context) {
         render: (_args, value) => [{ type: 'text', text: value as string }],
       },
       async execute(args) {
-        const options: { domain?: 'general' | 'skill'; top_n?: number } = {};
+        const options: {
+          domain?: 'general' | 'skill';
+          top_n?: number;
+          features?: MatchQueryFeatures;
+        } = {};
         if (args.domain === 'general' || args.domain === 'skill') {
           options.domain = args.domain;
         }
         if (typeof args.top_n === 'number') {
           options.top_n = args.top_n;
         }
+        const features = await semanticEnhancer.enhanceSearchFeatures(args.query);
+        if (features) options.features = features;
 
         const res = service.searchByDomain(args.query, options);
         if (res.total === 0) return '没有找到相关记忆。';
@@ -232,13 +253,20 @@ export async function apply(ctx: Context) {
         render: (_args, value) => [{ type: 'text', text: value as string }],
       },
       async execute(args) {
+        const initTags: Partial<ExtractTagsResult> = {
+          entity_tags: splitTags(args.entity_tags),
+          category_tags: splitTags(args.category_tags),
+          emotion_tags: splitTags(args.emotion_tags),
+        };
+        const enhanced = await semanticEnhancer.enhanceTags(args.content, initTags);
+
         const id = service.addMemoryByDomain(
           {
             content: args.content,
             role: args.role as 'user' | 'assistant',
-            entity_tags: splitTags(args.entity_tags),
-            category_tags: splitTags(args.category_tags),
-            emotion_tags: splitTags(args.emotion_tags),
+            entity_tags: enhanced.entity_tags,
+            category_tags: enhanced.category_tags,
+            emotion_tags: enhanced.emotion_tags,
           },
           args.domain as 'general' | 'skill' | undefined
         );
@@ -594,8 +622,11 @@ export async function apply(ctx: Context) {
     })
   );
 
+  const semanticStatus = semanticResolved.enabled
+    ? `开启（${semanticResolved.config.model_name} @ ${semanticResolved.config.base_url}）`
+    : '关闭';
   console.log(
-    `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，可保存数据源: ${
+    `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，语义增强: ${semanticStatus}，可保存数据源: ${
       saveTasks.length > 0 ? saveTasks.map((t) => t.name).join('、') : '无'
     }），注册 11 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices / get_memory_context / dialog_write / dialog_retrieve / get_memory_metrics / task_memory`
   );
