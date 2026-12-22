@@ -387,7 +387,7 @@ npx tsx examples/task-memory-demo.ts
 - `scheduler` / `dialog_writer` / `dialog_retriever`：调度与对话读写规则（自动记忆沿用这里的触发词/排除词/去重窗口；可按需调整）
 - `confidence` / `correction`：话术与纠正意图配置
 - `audit_log`：审计日志开关
-- `vector_search`：向量召回预留配置（默认 `enabled: false`，阶段3 实现）
+- `vector_search`：向量召回预留配置（**阶段3 预留；默认 `enabled: false`，当前不生效、不参与检索**）
 - 上下文切片：`max_slice_turns`、`max_slice_chars`、`max_active_slices`、`max_total_slices`、`slice_ttl_ms`、`time_gap_threshold_ms`、`switch_keywords`、`similarity_threshold`、`max_recall_slices`、`max_window_chars`、`persist_enabled`、`persist_dir`、`integration_mode`
 
 ## 顶层导出
