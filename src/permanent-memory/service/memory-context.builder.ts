@@ -3,8 +3,8 @@ import type { MatchQueryFeatures } from '../types/gradient-layer.types.js';
 import type { GradientMemoryService } from './gradient-memory.service.js';
 
 /**
- * 人格设定上下文（阶段3 情感/人格记忆预留）
- * v0.5.0 不填充；当前 PermanentMemoryService.buildDialogContext 不返回 persona，此段自动省略。
+ * 人格设定上下文（阶段3 情感/人格记忆）
+ * 结构上与 PersonaService.getActivePersonaContext() 返回的 PersonaContext 兼容。
  */
 export interface PermanentPersonaContext {
   name?: string;
@@ -15,16 +15,23 @@ export interface PermanentPersonaContext {
 }
 
 /**
+ * 人格上下文提供者接口（可选接入 MemoryContextBuilder）
+ * 实现方：PersonaService（getActivePersonaContext() 返回已按 max_persona_chars 截断的上下文或 null）
+ */
+export interface PersonaContextProvider {
+  getActivePersonaContext(): PermanentPersonaContext | null;
+}
+
+/**
  * 永久记忆上下文提供者接口
  * PermanentMemoryService 天然满足（已有 buildDialogContext 方法）
- * 用最小接口依赖，便于测试与未来扩展
  */
 export interface PermanentContextProvider {
   buildDialogContext(keyword?: string): {
     identity: string;
     rules: string[];
     matched_entities: string[];
-    /** 阶段3 预留：人格设定（情感记忆），返回空则 Prompt 中省略该段 */
+    /** 阶段3 人格设定（情感记忆），返回空则 Prompt 中省略该段 */
     persona?: PermanentPersonaContext;
   };
 }
@@ -67,7 +74,7 @@ export interface GlobalMemoryContextResult {
     general: SearchResult;
     skill: SearchResult | null;
   };
-  /** 组装完成的上下文 Prompt（永久 → 人格（预留） → 通用/技能 分段） */
+  /** 组装完成的上下文 Prompt（永久 → 人格设定 → 通用/技能 分段） */
   prompt: string;
   /** 元信息 */
   meta: {
@@ -79,27 +86,37 @@ export interface GlobalMemoryContextResult {
 
 /**
  * 跨域记忆上下文编排器
- * 职责：把「永久记忆（基底恒定）」与「梯度/技能记忆（按需召回）」按优先级拼装成统一 Prompt。
  * 优先级规则：
  * 1. 永久记忆永远最前（identity + 生效规则 + 匹配实体）
- * 2. 人格设定（阶段3 预留；有内容时出现在永久基底之后）
+ * 2. 人格设定（有内容时出现在永久基底之后；来源优先级：permanent.persona > personaProvider）
  * 3. 通用域 / 技能域召回结果分段落展示（保留各自时间线与保真前缀）
- * 遵循底层原则：分区隔离、配置与逻辑分离、无状态、统一收口。
  */
 export class MemoryContextBuilder {
   constructor(
     private permanent: PermanentContextProvider,
-    private gradient: GradientMemoryService
+    private gradient: GradientMemoryService,
+    private personaProvider?: PersonaContextProvider
   ) {}
 
-  /**
-   * 构建全局记忆上下文
-   */
   build(input: GlobalMemoryContextInput): GlobalMemoryContextResult {
     // 1. 永久记忆（基底恒定）：始终读取，不依赖 query 命中
-    const permanent = this.permanent.buildDialogContext(input.query);
+    const permanentRaw = this.permanent.buildDialogContext(input.query);
+    let permanent = permanentRaw;
 
-    // 2. 构造基础搜索 options（exactOptionalPropertyTypes：条件构造，不显式传 undefined）
+    // 人格设定填充：permanent.persona 为空时尝试从 personaProvider 获取
+    // PersonaService.getActivePersonaContext() 已按 max_persona_chars 截断；此处不再重复截断
+    if (!permanentRaw.persona && this.personaProvider) {
+      try {
+        const provided = this.personaProvider.getActivePersonaContext();
+        if (provided && this.hasPersonaContent(provided)) {
+          permanent = { ...permanentRaw, persona: provided };
+        }
+      } catch {
+        // provider 异常时忽略，不影响记忆上下文构建
+      }
+    }
+
+    // 2. 构造基础搜索 options（exactOptionalPropertyTypes：条件构造）
     const baseOptions: {
       top_n?: number;
       filter_role?: 'user' | 'assistant';
@@ -137,7 +154,7 @@ export class MemoryContextBuilder {
     // 3. 组装 Prompt
     const prompt = this.composePrompt(permanent, recalled, recalledByDomain);
 
-    // 4. 元信息：域路由结果（AI 显式指定优先，未指定走关键词兜底）
+    // 4. 元信息
     const domain: MemoryDomain = input.domain ?? this.gradient.routeDomain(input.query);
 
     return {
@@ -220,24 +237,21 @@ export class MemoryContextBuilder {
     }
     sections.push(permLines.join('\n'));
 
-    // 段二（预留）：人格设定（阶段3 情感记忆；当前为空则省略）
+    // 段二：人格设定（有内容才输出）
     if (permanent.persona && this.hasPersonaContent(permanent.persona)) {
       sections.push(this.buildPersonaSection(permanent.persona));
     }
 
     if (recalledByDomain) {
-      // 通用记忆
       if (recalledByDomain.general.items.length > 0) {
         const genText = this.gradient.formatMemoriesForPrompt(recalledByDomain.general.items);
         if (genText) sections.push(`【通用记忆】\n${genText}`);
       }
-      // 技能记忆
       if (recalledByDomain.skill && recalledByDomain.skill.items.length > 0) {
         const skillText = this.gradient.formatMemoriesForPrompt(recalledByDomain.skill.items);
         if (skillText) sections.push(`【技能记忆】\n${skillText}`);
       }
     } else if (recalled.items.length > 0) {
-      // 原单域路由行为：保持原样（不叠加额外标题）
       const recalledText = this.gradient.formatMemoriesForPrompt(recalled.items);
       if (recalledText) sections.push(recalledText);
     }

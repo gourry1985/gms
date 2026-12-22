@@ -12,6 +12,7 @@ export { MemoryContextBuilder } from './permanent-memory/service/memory-context.
 export type {
   PermanentContextProvider,
   PermanentPersonaContext,
+  PersonaContextProvider,
   GlobalMemoryContextInput,
   GlobalMemoryContextResult,
 } from './permanent-memory/service/memory-context.builder.js';
