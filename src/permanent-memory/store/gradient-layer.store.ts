@@ -13,6 +13,10 @@ interface LowerCache {
   content: string;
   entity_tags: string[];
   category_tags: string[];
+  /** 预计算的 dedup entity key（小写、排序、| 拼接） */
+  dedup_entity_key: string;
+  /** 预计算的 dedup content key（前 50 字符 trim） */
+  dedup_content_key: string;
 }
 
 /**
@@ -33,10 +37,13 @@ export class GradientLayerStore {
 
   // ========== 小写缓存（检索用，避免每次查询重复 toLowerCase 与数组分配） ==========
   private buildLowerCache(item: GradientLayerItem): LowerCache {
+    const lowerTags = item.entity_tags.map((t) => t.toLowerCase());
     return {
       content: item.content.toLowerCase(),
-      entity_tags: item.entity_tags.map((t) => t.toLowerCase()),
+      entity_tags: lowerTags,
       category_tags: item.category_tags.map((t) => t.toLowerCase()),
+      dedup_entity_key: [...lowerTags].sort().join('|'),
+      dedup_content_key: item.content.slice(0, 50).trim(),
     };
   }
 
@@ -336,5 +343,13 @@ export class GradientLayerStore {
   // ========== 配置读取 ==========
   getConfig(): Readonly<GradientLayerConfig> {
     return this.config;
+  }
+
+  /**
+   * 获取条目预计算的 dedup 指纹 key（内容/标签变更后由缓存失效自动重建）
+   */
+  getDedupKey(item: GradientLayerItem): string {
+    const cache = this.getLowerCache(item);
+    return `${cache.dedup_entity_key}::${cache.dedup_content_key}`;
   }
 }

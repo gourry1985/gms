@@ -5,6 +5,7 @@ import type {
   MatchQueryFeatures,
 } from '../types/gradient-layer.types.js';
 import type { GradientMemoryStore } from '../store/gradient-memory.store.js';
+import type { GradientLayerStore } from '../store/gradient-layer.store.js';
 
 /** 跨层级打分结果内部结构 */
 export type LayeredScoredItem = {
@@ -34,12 +35,16 @@ function buildDedupKey(memory: GradientLayerItem): string {
   return `${entityKey}::${contentKey}`;
 }
 
-function dedupByFingerprint(items: LayeredScoredItem[], enable: boolean): LayeredScoredItem[] {
+function dedupByFingerprint(
+  items: LayeredScoredItem[],
+  enable: boolean,
+  getKey: (item: LayeredScoredItem) => string
+): LayeredScoredItem[] {
   if (!enable) return items;
 
   const map = new Map<string, LayeredScoredItem>();
   for (const item of items) {
-    const key = buildDedupKey(item.memory);
+    const key = getKey(item);
     const existing = map.get(key);
     if (!existing) {
       map.set(key, item);
@@ -55,10 +60,14 @@ function dedupByFingerprint(items: LayeredScoredItem[], enable: boolean): Layere
   return Array.from(map.values());
 }
 
-function sortByPriority(
-  items: LayeredScoredItem[],
-  priority: { score: number; fidelity: number; weight: number }
-): LayeredScoredItem[] {
+function buildComparator(priority: {
+  score: number;
+  fidelity: number;
+  weight: number;
+}): (a: LayeredScoredItem, b: LayeredScoredItem) => number {
+  const order = (Object.keys(priority) as Array<keyof typeof priority>).sort(
+    (x, y) => priority[x] - priority[y]
+  );
   const comparators: Record<
     keyof typeof priority,
     (a: LayeredScoredItem, b: LayeredScoredItem) => number
@@ -67,17 +76,50 @@ function sortByPriority(
     fidelity: (a, b) => a.fidelity_level - b.fidelity_level,
     weight: (a, b) => b.memory.weight - a.memory.weight,
   };
-  const order = (Object.keys(priority) as Array<keyof typeof priority>).sort(
-    (x, y) => priority[x] - priority[y]
-  );
-
-  return [...items].sort((a, b) => {
+  return (a, b) => {
     for (const key of order) {
       const r = comparators[key](a, b);
       if (r !== 0) return r;
     }
     return 0;
-  });
+  };
+}
+
+function sortByPriority(
+  items: LayeredScoredItem[],
+  priority: { score: number; fidelity: number; weight: number }
+): LayeredScoredItem[] {
+  return [...items].sort(buildComparator(priority));
+}
+
+/**
+ * TopK 选择：按三因子优先级取前 K 条（保持与完整排序 + slice 相同的结果）
+ * 小 K 时使用长度 K 的有序数组，避免对全部条目排序。
+ */
+function selectTopKByPriority(
+  items: LayeredScoredItem[],
+  priority: { score: number; fidelity: number; weight: number },
+  k: number
+): LayeredScoredItem[] {
+  if (k <= 0) return [];
+  if (items.length <= k * 2) {
+    return sortByPriority(items, priority).slice(0, k);
+  }
+  const compare = buildComparator(priority);
+  const top: LayeredScoredItem[] = [];
+  for (const item of items) {
+    if (top.length < k) {
+      let i = top.length;
+      while (i > 0 && compare(item, top[i - 1]!) < 0) i--;
+      top.splice(i, 0, item);
+    } else if (compare(item, top[k - 1]!) < 0) {
+      let i = k - 1;
+      while (i > 0 && compare(item, top[i - 1]!) < 0) i--;
+      top.splice(i, 0, item);
+      top.pop();
+    }
+  }
+  return top;
 }
 
 /**
@@ -134,11 +176,19 @@ export function searchAcrossLayers(
   // 再进入去重/排序。v0.5.0 仅预留配置位与适配器接口，不改变当前同步检索行为。
 
   const dedupEnable = config.layers[0]?.match_dedup_enable ?? true;
-  const deduped = dedupByFingerprint(filtered, dedupEnable);
+  const layerStores = new Map<string, GradientLayerStore>();
+  for (const layerConfig of config.layers as GradientLayerConfig[]) {
+    const ls = store.getLayerStore(layerConfig.layer_id);
+    if (ls) layerStores.set(layerConfig.layer_id, ls);
+  }
+  const deduped = dedupByFingerprint(filtered, dedupEnable, (item) => {
+    const ls = layerStores.get(item.layer_id);
+    return ls ? ls.getDedupKey(item.memory) : item.memory.memory_id;
+  });
   const sortPriority = config.layers[0]?.sort_priority ?? { score: 1, fidelity: 2, weight: 3 };
-  const sorted = sortByPriority(deduped, sortPriority);
+  const topItems = selectTopKByPriority(deduped, sortPriority, topN);
 
-  const result: SearchResult['items'] = sorted.slice(0, topN).map((item) => ({
+  const result: SearchResult['items'] = topItems.map((item) => ({
     ...item.memory,
     fidelity_level: item.fidelity_level,
     layer_id: item.layer_id,
