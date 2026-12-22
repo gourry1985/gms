@@ -9,6 +9,12 @@ import type {
   ScoredMatchResult,
 } from '../types/gradient-layer.types.js';
 
+interface LowerCache {
+  content: string;
+  entity_tags: string[];
+  category_tags: string[];
+}
+
 /**
  * 通用梯度层级存储基类
  * 纯数据层实现，收拢所有层级共有的增删改查、排序、检索、权重操作、容量管理能力
@@ -18,10 +24,29 @@ import type {
 export class GradientLayerStore {
   private config: GradientLayerConfig;
   private items: GradientLayerItem[];
+  private lowerCache = new Map<string, LowerCache>();
 
   constructor(config: GradientLayerConfig) {
     this.config = config;
     this.items = [];
+  }
+
+  // ========== 小写缓存（检索用，避免每次查询重复 toLowerCase 与数组分配） ==========
+  private buildLowerCache(item: GradientLayerItem): LowerCache {
+    return {
+      content: item.content.toLowerCase(),
+      entity_tags: item.entity_tags.map((t) => t.toLowerCase()),
+      category_tags: item.category_tags.map((t) => t.toLowerCase()),
+    };
+  }
+
+  private getLowerCache(item: GradientLayerItem): LowerCache {
+    let entry = this.lowerCache.get(item.memory_id);
+    if (!entry) {
+      entry = this.buildLowerCache(item);
+      this.lowerCache.set(item.memory_id, entry);
+    }
+    return entry;
   }
 
   // ========== 新增 ==========
@@ -51,6 +76,7 @@ export class GradientLayerStore {
     };
 
     this.items.push(newItem);
+    this.lowerCache.set(newItem.memory_id, this.buildLowerCache(newItem));
     return memoryId;
   }
 
@@ -61,6 +87,7 @@ export class GradientLayerStore {
    */
   removeItem(memory_id: string): void {
     this.items = this.items.filter((i) => i.memory_id !== memory_id);
+    this.lowerCache.delete(memory_id);
   }
 
   /**
@@ -68,6 +95,7 @@ export class GradientLayerStore {
    */
   clear(): void {
     this.items = [];
+    this.lowerCache.clear();
   }
 
   /**
@@ -76,6 +104,10 @@ export class GradientLayerStore {
    */
   replaceAll(items: GradientLayerItem[]): void {
     this.items = [...items];
+    this.lowerCache.clear();
+    for (const item of this.items) {
+      this.lowerCache.set(item.memory_id, this.buildLowerCache(item));
+    }
   }
 
   // ========== 查询 ==========
@@ -104,50 +136,19 @@ export class GradientLayerStore {
     return [...this.items].sort((a, b) => a.weight - b.weight || a.create_time - b.create_time);
   }
 
-  // ========== 关键词匹配检索 ==========
-  // /**
-  // * 关键词匹配检索
-  // * 统一匹配逻辑：内容命中 + 标签命中综合打分，低于配置阈值自动过滤
-  // * @param keyword 检索关键词
-  // * @returns 匹配结果列表，按得分降序
-  // */
-  // searchByKeyword(keyword: string): MatchResult[] {
-  // if (!keyword.trim()) return [];
-  // const lowerKeyword = keyword.toLowerCase();
-  // const results: MatchResult[] = [];
-
-  // for (const item of this.items) {
-  // let score = 0;
-  // // 内容匹配分
-  // if (item.content.toLowerCase().includes(lowerKeyword)) {
-  // score += 0.6;
-  // }
-  // // 标签匹配分
-  // const tagHit = item.entity_tags.some((tag) =>
-  // tag.toLowerCase().includes(lowerKeyword)
-  // );
-  // if (tagHit) {
-  // score += 0.4;
-  // }
-
-  // if (score >= this.config.match_threshold) {
-  // results.push({ item, score });
-  // }
-  // }
-
-  // // 按得分降序
-  // return results.sort((a, b) => b.score - a.score);
-  // }
   // ========== 三维度加权匹配检索 ==========
   /**
    * 三维度加权打分检索（内容 + 实体 + 分类）
    * 算法全层级通用，差异通过配置的 match_dim_weights 体现
    * 打分结果 0-1 归一化，低于本层 match_threshold 自动过滤
    * @param features 检索特征，未提供扩展特征时退化为纯字面匹配
-   * @returns 匹配结果列表，按得分降序
+   * @param options.skip_sort 为 true 时跳过内部按 score 降序排序（跨层检索会统一排序，避免重复工作）
+   * @returns 匹配结果列表，默认按得分降序
    */
-  // [新增] 主匹配方法，替代原 searchByKeyword 的内部实现
-  searchByDimensions(features: MatchQueryFeatures): ScoredMatchResult[] {
+  searchByDimensions(
+    features: MatchQueryFeatures,
+    options?: { skip_sort?: boolean }
+  ): ScoredMatchResult[] {
     const raw = (features.raw_keyword || '').trim();
     if (!raw) return [];
 
@@ -172,44 +173,58 @@ export class GradientLayerStore {
       }
     }
 
+    if (options?.skip_sort) return results;
     return results.sort((a, b) => b.score - a.score);
   }
 
   /**
-   * 单条记忆三维度加权打分
-   * 每个维度按「命中词数 / 查询词数」计算命中率，再加权求和
+   * 单条记忆三维度加权打分（读取小写缓存，避免重复 toLowerCase）
    */
-  // [新增] 内部打分核心
   private computeDimensionScore(
     item: GradientLayerItem,
     contentWords: string[],
     tagWords: string[],
     weights: MatchDimWeights
   ): DimensionScore {
-    const content = this.ratioHit(contentWords, [item.content]);
-    const entity = this.ratioHit(tagWords, item.entity_tags);
-    const category = this.ratioHit(tagWords, item.category_tags);
+    const cache = this.getLowerCache(item);
+    const content = this.ratioHitContent(contentWords, cache.content);
+    const entity = this.ratioHitTags(tagWords, cache.entity_tags);
+    const category = this.ratioHitTags(tagWords, cache.category_tags);
     const total = content * weights.content + entity * weights.entity + category * weights.category;
     return { content, entity, category, total };
   }
 
-  /** 命中率：命中词数 / 查询词数 */
-  // [新增]
-  private ratioHit(words: string[], targets: string[]): number {
+  /** 内容命中率：命中词数 / 查询词数（双向子串匹配，lowerContent 已小写） */
+  private ratioHitContent(words: string[], lowerContent: string): number {
     if (!words.length) return 0;
-    const lowerTargets = targets.map((t) => t.toLowerCase());
-    const hit = words.filter((w) =>
-      lowerTargets.some((t) => t.includes(w) || w.includes(t))
-    ).length;
+    let hit = 0;
+    for (const w of words) {
+      if (lowerContent.includes(w) || w.includes(lowerContent)) hit++;
+    }
     return hit / words.length;
   }
 
-  // [新增] 归一化：去空格、转小写、去空
+  /** 标签命中率：命中词数 / 查询词数（lowerTags 已小写） */
+  private ratioHitTags(words: string[], lowerTags: string[]): number {
+    if (!words.length || !lowerTags.length) return 0;
+    let hit = 0;
+    for (const w of words) {
+      for (const t of lowerTags) {
+        if (t.includes(w) || w.includes(t)) {
+          hit++;
+          break;
+        }
+      }
+    }
+    return hit / words.length;
+  }
+
+  // 归一化：去空格、转小写、去空
   private normalizeWords(words: string[]): string[] {
     return words.map((w) => (w || '').trim().toLowerCase()).filter(Boolean);
   }
 
-  // [新增] 去重
+  // 去重
   private uniqueWords(words: string[]): string[] {
     return Array.from(new Set(words));
   }
@@ -217,10 +232,7 @@ export class GradientLayerStore {
   /**
    * 关键词匹配检索（兼容旧接口）
    * 内部退化为「仅原文」三维度匹配，返回值尺度与原接口保持一致（0-1）
-   * @param keyword 检索关键词
-   * @param features 可选扩展特征，提供时覆盖默认字面匹配
    */
-  // [修改] 原 searchByKeyword 逻辑替换为对 searchByDimensions 的包装
   searchByKeyword(keyword: string, features?: MatchQueryFeatures): MatchResult[] {
     const effective: MatchQueryFeatures = features ?? {
       raw_keyword: keyword,
@@ -235,9 +247,6 @@ export class GradientLayerStore {
   // ========== 更新 ==========
   /**
    * 更新条目内容
-   * @param memory_id 记忆ID
-   * @param new_content 新内容
-   * @returns 是否更新成功
    */
   updateItemContent(memory_id: string, new_content: string): boolean {
     const item = this.getItemById(memory_id);
@@ -245,12 +254,12 @@ export class GradientLayerStore {
 
     item.content = new_content;
     item.update_time = Date.now();
+    this.lowerCache.delete(memory_id);
     return true;
   }
 
   /**
    * 通用条目字段更新
-   * 用于合并/加固时一次性更新内容、权重、标签
    */
   updateItem(
     memory_id: string,
@@ -272,17 +281,13 @@ export class GradientLayerStore {
     if (patch.category_tags !== undefined) item.category_tags = patch.category_tags;
     if (patch.emotion_tags !== undefined) item.emotion_tags = patch.emotion_tags;
     item.update_time = Date.now();
+    this.lowerCache.delete(memory_id);
     return true;
   }
 
   // ========== 权重操作 ==========
   /**
    * 权重增减
-   * @param memory_id 记忆ID
-   * @param delta 增减量，支持正负
-   * @param min 权重下限，默认0
-   * @param max 权重上限，默认100
-   * @returns 更新后的权重值，条目不存在返回-1
    */
   addWeight(memory_id: string, delta: number, min = 0, max = 100): number {
     const item = this.getItemById(memory_id);
@@ -295,11 +300,6 @@ export class GradientLayerStore {
 
   /**
    * 直接设置权重
-   * @param memory_id 记忆ID
-   * @param weight 目标权重值
-   * @param min 权重下限，默认0
-   * @param max 权重上限，默认100
-   * @returns 是否设置成功
    */
   setWeight(memory_id: string, weight: number, min = 0, max = 100): boolean {
     const item = this.getItemById(memory_id);
@@ -311,9 +311,6 @@ export class GradientLayerStore {
   }
 
   // ========== 容量管理 ==========
-  /**
-   * 获取容量使用情况
-   */
   getUsage(): LayerUsage {
     const count = this.items.length;
     const usageRatio = count / this.config.max_count;
@@ -324,11 +321,6 @@ export class GradientLayerStore {
     };
   }
 
-  /**
-   * 淘汰最低权重的条目
-   * @param count 淘汰数量
-   * @returns 实际淘汰条目数
-   */
   evictLowest(count: number): number {
     if (count <= 0) return 0;
     const sorted = this.getSortedByWeight();
@@ -342,9 +334,6 @@ export class GradientLayerStore {
   }
 
   // ========== 配置读取 ==========
-  /**
-   * 获取当前层级配置
-   */
   getConfig(): Readonly<GradientLayerConfig> {
     return this.config;
   }

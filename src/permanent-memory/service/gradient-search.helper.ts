@@ -105,9 +105,12 @@ export function searchAcrossLayers(
   for (const layerConfig of config.layers as GradientLayerConfig[]) {
     const layerStore = store.getLayerStore(layerConfig.layer_id);
     if (!layerStore) continue;
+    // 空层快速跳过
+    if (layerStore.getList().length === 0) continue;
     if (options?.only_bottom && layerConfig.lower_layer !== null) continue;
 
-    const scored = layerStore.searchByDimensions(features);
+    // 跨层检索会统一按三因子优先级排序，内层跳过按 score 排序避免重复工作
+    const scored = layerStore.searchByDimensions(features, { skip_sort: true });
     for (const s of scored) {
       allScored.push({
         memory: s.item,
