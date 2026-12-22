@@ -233,6 +233,7 @@ export async function apply(ctx: Context) {
         const features = await semanticEnhancer.enhanceSearchFeatures(args.query);
         if (features) options.features = features;
 
+        monitor.recordSearch();
         const res = service.searchByDomain(args.query, options);
         if (res.total === 0) return '没有找到相关记忆。';
         const prompt = service.formatMemoriesForPrompt(res.items);
@@ -286,6 +287,7 @@ export async function apply(ctx: Context) {
           args.domain as 'general' | 'skill' | undefined
         );
         if (!id) return '记忆写入失败（内容无效或配置异常）。';
+        monitor.recordWrite();
         saveCoordinator.schedule();
         return `记忆已保存，ID: ${id}`;
       },
@@ -328,10 +330,12 @@ export async function apply(ctx: Context) {
 
         const res = service.adjustMemory(params);
         if (res.status === 'success') {
+          monitor.recordWrite();
           saveCoordinator.schedule();
           return `记忆 ${args.memory_id} 已更新。`;
         }
         if (res.status === 'failed_fallback_added') {
+          monitor.recordWrite();
           saveCoordinator.schedule();
           return `原记忆未找到或内容不匹配，新内容已作为低权重记忆写入，ID: ${res.new_memory_id}（原因: ${res.reason}）`;
         }
@@ -366,6 +370,7 @@ export async function apply(ctx: Context) {
           entity_tags: splitTags(args.entity_tags),
         });
         if (res.status === 'success') {
+          monitor.recordWrite();
           saveCoordinator.schedule();
           return `记忆已加固，新 ID: ${res.new_memory_id}（旧 ID ${res.old_memory_id} 已合并删除）。`;
         }
@@ -389,7 +394,10 @@ export async function apply(ctx: Context) {
       },
       async execute(args) {
         const ok = service.forgetMemory(args.memory_id);
-        if (ok) saveCoordinator.schedule();
+        if (ok) {
+          monitor.recordWrite();
+          saveCoordinator.schedule();
+        }
         return ok ? `记忆 ${args.memory_id} 已删除。` : `记忆 ${args.memory_id} 不存在或已删除。`;
       },
     })
@@ -451,6 +459,7 @@ export async function apply(ctx: Context) {
           include_all_domains: includeSkill,
         };
         if (typeof args.top_n === 'number') input.top_n = args.top_n;
+        monitor.recordSearch();
         const res = contextBuilder.build(input);
         if (!res.prompt.trim()) {
           return '未检索到任何相关记忆上下文。';
@@ -488,6 +497,7 @@ export async function apply(ctx: Context) {
           entity_tags: splitTags(args.entity_tags),
         });
         if (result.success) {
+          monitor.recordWrite();
           saveCoordinator.schedule();
           return `已写入记忆，ID: ${result.memory_id}。`;
         }
@@ -510,6 +520,7 @@ export async function apply(ctx: Context) {
         render: (_args, value) => [{ type: 'text', text: value as string }],
       },
       async execute(args) {
+        monitor.recordSearch();
         const res = dialogRetriever.getContext(args.query);
         if (!res.triggered) {
           return '未触发检索（命中排除词或未命中触发词）。';

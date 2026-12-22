@@ -324,7 +324,7 @@ npx tsx examples/task-memory-demo.ts
 - `get_memory_context`：按需获取跨域记忆上下文 Prompt（永久基底 + 通用 + 技能）
 - `dialog_write`：按对话写入规则判定并写入（触发词/排除词/去重窗口）
 - `dialog_retrieve`：按对话检索规则判定并返回记忆上下文
-- `get_memory_metrics`：只读监控快照（各层容量/使用率/操作计数）
+- `get_memory_metrics`：只读监控快照（各层容量/使用率/操作计数；`total_write_count` / `total_search_count` 已接入 DSH 工具调用路径，`total_migrate_count` 当前 DSH 侧无迁移触发入口，为预留不计数）
 - `task_memory`：任务级过程记忆（action: start / step / get / end / list）
 
 > 自动记忆（写入 + 检索注入）在 `agent/pre-step` 中自动执行，不依赖 AI 调用上述工具。
