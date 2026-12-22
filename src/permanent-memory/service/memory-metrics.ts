@@ -25,6 +25,7 @@ export class MemoryMetrics {
       add_optimistic: 0,
       add_dedup: 0,
       add_fallback: 0,
+      add_filtered: 0,
       update_success: 0,
       update_failed: 0,
       adjust_success: 0,

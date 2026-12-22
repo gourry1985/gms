@@ -12,3 +12,6 @@ Thumbs.db
 .vscode/
 *.tsbuildinfo
 data/
+docs/ai-daily-log/
+docs/plan/
+docs/benchmarks/

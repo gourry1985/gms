@@ -20,6 +20,7 @@ export interface OperationMetrics {
   add_optimistic: number;
   add_dedup: number;
   add_fallback: number;
+  add_filtered: number;
   // 更新
   update_success: number;
   update_failed: number;

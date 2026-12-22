@@ -648,6 +648,7 @@ export class GradientMemoryService {
   /**
    * 带查重与冲突降权的写入入口
    * 负责在写入前进行去重提权与矛盾静默降权，防止记忆库无限膨胀
+   * 先判后写：无效内容过滤在写入前完成（与 _executeAddMemory 顺序对齐）
    */
   addMemoryWithDeduplication(params: {
     content: string;
@@ -660,6 +661,12 @@ export class GradientMemoryService {
     try {
       const config = this.store.getConfig();
       const conflictConfig = config.conflict_detection;
+
+      // 先判：无效内容过滤（避免先写入再删除）
+      if (config.enable_filter && this.isUselessContent(params.content)) {
+        this.metrics.inc('add_filtered');
+        return '';
+      }
 
       const calculatedWeight = this.calcInitialWeight({
         weight: params.weight,
@@ -734,11 +741,6 @@ export class GradientMemoryService {
         emotion_tags: params.emotion_tags ?? [],
         weight: calculatedWeight,
       });
-
-      if (config.enable_filter && this.isUselessContent(params.content)) {
-        bottomStore.removeItem(memoryId);
-        return '';
-      }
 
       this.logAudit('add', memoryId, {
         source: 'addMemoryWithDeduplication',
