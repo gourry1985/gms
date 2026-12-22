@@ -92,18 +92,6 @@ export class GradientMemoryService {
   }
 
   /**
-   * 获取最高层存储实例（upper_layer 为 null）
-   */
-  private getTopStore(): GradientLayerStore {
-    const config = this.store.getConfig();
-    const topLayer = config.layers.find((l) => l.upper_layer === null);
-    if (!topLayer) throw new Error('[配置错误] 未找到最高层配置');
-    const store = this.store.getLayerStore(topLayer.layer_id);
-    if (!store) throw new Error(`[内部错误] 最高层「${topLayer.layer_id}」存储实例不存在`);
-    return store;
-  }
-
-  /**
    * 遍历所有层级存储实例
    */
   private forEachStore(
