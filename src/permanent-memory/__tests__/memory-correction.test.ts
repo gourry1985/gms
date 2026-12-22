@@ -154,6 +154,59 @@ function testFullConversationHandle() {
   console.log('✅ 修正测试8通过：对话式一键处理正常，意图识别+执行+话术完整');
 }
 
+// ===== 新增 GT2：混合意图 —— 固化 S-7 优先级 correct > forget > boost =====
+
+// 测试9：correct 与 forget 混合 —— correct 优先
+function testMixedIntentCorrectBeatsForget() {
+  const { correctionService } = buildTestEnv();
+  const result = correctionService.recognizeIntent('不对，请忘记这段记忆');
+
+  assert.equal(result.intent, 'correct', 'correct 优先级高于 forget');
+  assert.equal(result.matched_keyword, '不对');
+  assert.equal(result.new_content, '请忘记这段记忆', '去掉「不对」后剩余作为修正内容');
+
+  console.log('✅ 修正测试9通过：correct 与 forget 混合时 correct 优先（固化 S-7）');
+}
+
+// 测试10：forget 与 boost 混合 —— forget 优先
+function testMixedIntentForgetBeatsBoost() {
+  const { correctionService } = buildTestEnv();
+  const result = correctionService.recognizeIntent('请忘记这段记忆，对就是');
+
+  assert.equal(result.intent, 'forget', 'forget 优先级高于 boost');
+  assert.equal(result.matched_keyword, '请忘记这段记忆');
+
+  console.log('✅ 修正测试10通过：forget 与 boost 混合时 forget 优先（固化 S-7）');
+}
+
+// 测试11：correct 与 boost 混合 —— correct 优先
+function testMixedIntentCorrectBeatsBoost() {
+  const { correctionService } = buildTestEnv();
+  const result = correctionService.recognizeIntent('不对，记下来');
+
+  assert.equal(result.intent, 'correct', 'correct 优先级高于 boost');
+  assert.equal(result.matched_keyword, '不对');
+  assert.equal(result.new_content, '记下来', '去掉「不对」后剩余作为修正内容');
+
+  console.log('✅ 修正测试11通过：correct 与 boost 混合时 correct 优先（固化 S-7）');
+}
+
+// 测试12：correct 关键词位置不影响优先级 —— 即使 boost 词在前
+function testPriorityIndependentOfKeywordPosition() {
+  const { correctionService } = buildTestEnv();
+  const result = correctionService.recognizeIntent('对就是，不对');
+
+  assert.equal(result.intent, 'correct', 'correct 优先与关键词位置无关');
+  assert.equal(result.matched_keyword, '不对', '命中关键词为 correct 类第一个匹配项');
+  // 去掉「不对」后剩下「对就是，」，再清理尾部/前导标点视当前实现；此处只断言非空
+  assert.ok(
+    typeof result.new_content === 'string' && result.new_content.length > 0,
+    'new_content 应保留剩余内容'
+  );
+
+  console.log('✅ 修正测试12通过：优先级与关键词出现位置无关（固化 S-7）');
+}
+
 // 执行所有修正测试
 function runCorrectionTests() {
   testRecognizeCorrectIntent();
@@ -164,8 +217,12 @@ function runCorrectionTests() {
   testBoostMemoryAction();
   testForgetMemoryAction();
   testFullConversationHandle();
+  testMixedIntentCorrectBeatsForget();
+  testMixedIntentForgetBeatsBoost();
+  testMixedIntentCorrectBeatsBoost();
+  testPriorityIndependentOfKeywordPosition();
 
-  console.log('\n🎉 对话式记忆修正测试全部通过（8项）');
+  console.log('\n🎉 对话式记忆修正测试全部通过（12项）');
 }
 
 runCorrectionTests();
