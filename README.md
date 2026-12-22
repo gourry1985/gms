@@ -1,10 +1,10 @@
 # GMS — Gradient Memory System
 
-类人梯度记忆系统：配置驱动的多层级记忆存储、压缩、迁移与检索，附带短期上下文切片、跨域上下文编排、任务级过程记忆与文件级记忆治理。
+类人梯度记忆系统：配置驱动的多层级记忆存储、压缩、迁移与检索，附带自动记忆写入/检索注入、短期上下文切片、跨域上下文编排、任务级过程记忆与文件级记忆治理。
 
 优先适配 DSH（DeepSeek Shell），也可作为独立的 TypeScript 库嵌入其它 AI 应用。
 
-> **早期预览版（0.5.x）**：阶段1基础功能已收尾，核心能力可用，目录结构与 API 仍可能调整。
+> **灰度公测版（0.6.x）**：类人记忆第一次正式上线自用测试——默认自动写入、自动检索并注入记忆上下文；文件结构与公开契约已冻结，后续扩展只新增平级模块，不做已有目录搬家（2.0.0 除外）。
 
 ## 设计定位
 
@@ -12,7 +12,7 @@
 
 GMS 只记录**发生过什么**：谁在什么时候说了什么、有哪些实体和分类标签、权重如何变化。它不推断动机、不做因果归因、不自动"理解"用户，也不内置任何 LLM 依赖。
 
-- 写入由显式调用或规则触发（关键词、去重窗口、矛盾词降权）
+- 写入由显式调用或规则触发（自动记忆默认开启：触发词/排除词/24h 去重；可配置触发词）
 - 检索是配置化的字面 + 标签三维打分，不依赖外部模型即可工作
 - 提纯（purify）是压缩摘要，刚性规则为「只减不增」，不是再创作
 - 迁移与淘汰是容量和权重策略，不代表对"记忆重要性"的最终裁决
@@ -23,23 +23,24 @@ GMS 只做**证据整理**，不做**事实裁决**：
 
 | 能力 | GMS 负责 | 外部 AI / 业务层负责 |
 | --- | --- | --- |
-| 记录 | 写入、截断、重复窗口、触发词过滤 | 决定是否调用写入 |
+| 记录 | 写入、截断、重复窗口、触发词过滤、自动写入 | 决定是否额外调用写入 |
 | 压缩 | 提纯钩子注入、压缩比校验、摘要落层 | 实际执行 LLM 提纯 |
 | 冲突 | 矛盾词启发式降权、相似合并、保真排序 | 真假判断、最终事实选择 |
-| 回复 | 按时间线格式化记忆档案 | 组织回复策略、决定采信哪条 |
+| 回复 | 按时间线格式化记忆档案、自动检索并注入上下文 | 组织回复策略、决定采信哪条 |
 
 GMS 不会替调用方回答"哪条记忆是对的"。冲突如何裁决、如何回复用户，由外部 AI 或上层业务决定。
 
 ## 特性
 
 - **配置驱动多层级**：层级数量、容量、阈值、权重衰减、提纯规则全部在 `layers` 配置中定义，新增层级无需改代码
-- **梯度迁移**：低权重先迁移，目标层按规则提纯，顶层超容自动淘汰
-- **三维度检索**：内容 / 实体 / 分类加权打分，支持扩展特征（核心词、同义词、关联实体）
+- **梯度迁移**：低权重先迁移，目标层按规则提纯，顶层超容自动淘汰；级联仅作用于梯度记忆 L1→L2→L3（同步 `migrateUp` 单步，异步 `triggerMigrationAsync` 级联）
+- **三维度检索**：内容 / 实体 / 分类加权打分，支持扩展特征（核心词、同义词、关联实体）；内置小写缓存、dedup key 缓存与 TopK 选择
 - **同源去重**：实体集合 + 内容指纹，同源只保留最高保真版本
 - **永久 + 梯度双存储**：永久实体记忆与梯度记忆统一调度
 - **技能记忆域**：支持 `general` / `skill` 双域独立存储与路由；按 `memory_id` 跨域自动查找操作
+- **自动记忆（默认开启）**：`agent/pre-step` 中对 user 消息自动写入（沿用 DialogWriter 规则）并自动检索，命中则以 `<system-reminder><memory-context>` 注入到当前 user 消息之前；无命中不注入；全程有 `[gms][auto-memory]` 日志可观察
 - **跨域记忆上下文编排**：`MemoryContextBuilder` 聚合永久基底 + 通用域 + 技能域召回，按需输出记忆档案
-- **短期上下文切片**：自动切分对话为话题切片，只保存原文、不改写；按需生成受控上下文窗口；默认内存存储，可选按会话原子落盘；DSH 适配 `agent/pre-step`，安全截断替换默认关闭
+- **短期上下文切片**：自动切分对话为话题切片，只保存原文、不改写；按需生成受控上下文窗口；默认内存存储，可选按会话原子落盘；安全截断替换默认关闭
 - **任务级过程记忆**：临时工作台，记录多步任务过程（输入/观察/思考/动作/结果），任务结束销毁；纯内存、不落盘、不进入长期技能记忆
 - **语义增强（可选）**：`SemanticExtractor` 可选接入 DSH，默认关闭；开启后为写入补全标签、为检索生成扩展特征，模型不可用时自动降级并冷却
 - **DSH 持久化闭环**：默认落盘到 `~/.dsh/gms-data`（可用 `GMS_DATA_DIR` 覆盖、`GMS_PERSIST=0/false/off` 关闭）；写入后 debounce 原子保存、退出 flush、加载失败的数据源禁用自动保存
@@ -114,6 +115,57 @@ service.migrateUp({
   }),
 });
 ```
+
+## 自动记忆（v0.6.0 主线，默认开启）
+
+对单条 user 消息自动完成：**检索 → 注入 → 写入**（非 DSH 平台可直接用 `AutoMemoryService`）：
+
+```ts
+import {
+  AutoMemoryService,
+  DEFAULT_AUTO_MEMORY_CONFIG,
+  DialogWriterService,
+  DialogRetrieverService,
+  GradientMemoryStore,
+  GradientMemoryService,
+  PermanentMemoryStore,
+  PermanentMemoryService,
+  MemorySchedulerService,
+  ConfidenceAdapterService,
+} from '@gourry1985/gms';
+
+const gService = new GradientMemoryService(new GradientMemoryStore());
+const pService = new PermanentMemoryService(new PermanentMemoryStore());
+const scheduler = new MemorySchedulerService(pService, gService);
+const confidenceAdapter = new ConfidenceAdapterService(gService);
+const dialogWriter = new DialogWriterService(gService);
+const dialogRetriever = new DialogRetrieverService(gService, scheduler, confidenceAdapter);
+
+const autoMemory = new AutoMemoryService({
+  gradientService: gService,
+  dialogWriter,
+  dialogRetriever,
+  config: { ...DEFAULT_AUTO_MEMORY_CONFIG },
+  logger: (msg) => console.debug(msg),
+  onWriteSuccess: () => { /* 调度落盘 */ },
+});
+
+const res = autoMemory.processUserMessage({
+  session_id: 'session_1',
+  content: '项目A什么时候交付',
+});
+console.log(res.retrieve.inject_text); // <system-reminder><memory-context>…</memory-context></system-reminder>
+console.log(res.write);                // { written, memory_id? }
+```
+
+说明：
+
+- 先检索后写入，当前消息不会自己命中自己；
+- 自动检索为直接检索（`force`，不依赖触发词），无命中不注入，不返回「未检索到」兜底，避免每轮噪声；
+- 自动写入沿用 `DialogWriter` 规则（触发词 / 排除词 / 24h 去重）；`dialog_writer.trigger_keywords.fact` 已去掉单字 `是`、`在`，保留短语；可按需在配置里调整触发/排除词；
+- 注入文本超过 `max_inject_chars`（默认 4000）时跳过注入；
+- 注入消息与 `<system-reminder>` 会被护栏识别，后续切片记录与自动写入自动跳过；
+- 日志统一前缀 `[gms][auto-memory]`：`retrieve:`、`write ok:` / `write skipped:`、`guard:`。
 
 ## 跨域记忆上下文
 
@@ -256,7 +308,7 @@ npx tsx examples/task-memory-demo.ts
       name: './lib/dsh-plugin.js'
       config:
         greeting: 'GMS 梯度记忆系统已加载。'
-        version: '0.5.0'
+        version: '0.6.0'
 ```
 
 本地开发：`npm run build` 后重启 DSH。
@@ -275,12 +327,18 @@ npx tsx examples/task-memory-demo.ts
 - `get_memory_metrics`：只读监控快照（各层容量/使用率/操作计数）
 - `task_memory`：任务级过程记忆（action: start / step / get / end / list）
 
+> 自动记忆（写入 + 检索注入）在 `agent/pre-step` 中自动执行，不依赖 AI 调用上述工具。
+
 ### 数据持久化与环境变量
 
 | 变量 | 作用 | 默认 |
 | --- | --- | --- |
 | `GMS_DATA_DIR` | 覆盖数据目录 | `~/.dsh/gms-data` |
 | `GMS_PERSIST` | `0` / `false` / `off` 关闭持久化，回退纯内存 | 开启 |
+| `GMS_AUTO_MEMORY` | `0` / `false` / `off` 关闭自动记忆总开关（同时关写入与检索注入） | 开启 |
+| `GMS_AUTO_MEMORY_WRITE` | `0` / `false` / `off` 单独关闭自动写入 | 开启 |
+| `GMS_AUTO_MEMORY_RETRIEVE` | `0` / `false` / `off` 单独关闭自动检索注入 | 开启 |
+| `GMS_AUTO_MEMORY_MAX_INJECT_CHARS` | 注入文本字符上限 | `4000` |
 | `GMS_ENABLE_CONTEXT_REPLACE` | `1` / `true` 开启上下文切片安全截断替换 | 关闭 |
 | `GMS_SEMANTIC_EXTRACT` | `1` / `true` 开启语义提取增强（可选，本地模型） | 关闭 |
 | `GMS_SEMANTIC_BASE_URL` | 覆盖语义模型服务地址 | `http://127.0.0.1:11434/v1` |
@@ -289,7 +347,22 @@ npx tsx examples/task-memory-demo.ts
 
 - 数据文件：`gradient-memory.config.json` / `gradient-memory.data.json`、`skill-memory.config.json` / `skill-memory.data.json`、`permanent-memory.json`、`context-slices/`（按会话一个文件）。
 - 写入后 debounce 约 1s 原子保存；退出/重载时 flush；加载失败的数据源禁用自动保存并告警，避免空数据覆盖原文件。
+- 自动记忆日志前缀 `[gms][auto-memory]`，可在 DSH 日志中观察写入与注入情况，非 DSH 平台也可通过传入的 `logger` 观察。
 - 语义增强开启后若模型不可用，首次失败会进入 60s 冷却，期间直接走原字面/标签检索，不阻塞对话。
+
+## 性能基线（v0.6.0）
+
+饱和查询场景（10k 条记忆均含共同关键词）下，`scripts/bench-baseline.ts --sizes=1000,5000,10000`：
+
+| 规模 | 写入 avg | 检索 avg（v0.5.0 → v0.6.0） | 保存 | 加载 |
+| --- | --- | --- | --- | --- |
+| 1,000 | 0.0117ms | 1.85ms → 0.71ms | 5.56ms / 405KB | 6.88ms |
+| 5,000 | 0.0090ms | 9.09ms → 4.20ms | 10.12ms / 2.03MB | 17.02ms |
+| 10,000 | 0.0078ms | 17.18ms → 7.07ms | 21.91ms / 4.06MB | 31.38ms |
+
+- 优化手段：条目级小写内容/标签缓存 + dedup key 缓存 + 跨层内层跳过排序 + 空层快速跳过 + TopK 选择替代全排序；
+- 检索耗时相对 0.5.0 降低约 54%~62%；以上为饱和查询极端场景，真实查询命中率下耗时更低；
+- 写入、保存、加载保持线性且量级可接受；不引入外部依赖。
 
 ## 核心概念
 
@@ -297,20 +370,21 @@ npx tsx examples/task-memory-demo.ts
 - **保真等级（fidelity_level）**：数字越小保真越高；层级固有属性，不在单条记忆上重复存储
 - **永久记忆**：`PermanentMemoryStore` 管理的核心实体，检索优先级高于梯度记忆
 - **提纯**：向高层迁移时按目标层规则压缩，刚性原则为只减不增
+- **自动记忆**：对 user 消息自动检索注入 + 自动写入；默认开启，可用环境变量或配置关闭/调参
 - **上下文切片**：把连续对话按规则切成话题切片，只保存原文，用于生成受控上下文窗口；与长期记忆平行、互不耦合
 - **任务级过程记忆**：单次任务的工作台，纯内存、任务结束销毁；与长期技能记忆隔离
 - **记忆治理**：导出/导入/清空为文件级操作，不做单条记忆管理 UI
 
 ## 配置
 
-默认配置位于 `src/permanent-memory/config/gradient-memory.default.ts`，通过 `DEFAULT_GRADIENT_CONFIG` 导出。上下文切片默认配置位于 `src/context-slice/context-slice.default.ts`，通过 `DEFAULT_CONTEXT_SLICE_CONFIG` 导出。主要配置块：
+默认配置位于 `src/permanent-memory/config/gradient-memory.default.ts`，通过 `DEFAULT_GRADIENT_CONFIG` 导出。上下文切片默认配置位于 `src/context-slice/context-slice.default.ts`，通过 `DEFAULT_CONTEXT_SLICE_CONFIG` 导出；自动记忆默认配置位于 `src/auto-memory/config/auto-memory.default.ts`。主要配置块：
 
 - `layers`：层级数组（新增层级只改这里）
 - `recall_top_n` / `min_relevance_score`：召回数量与最低相关度
 - `weight`：初始权重公式、确认加固、三档调整值
 - `conflict_detection`：矛盾词与重复相似度阈值
 - `migration` / `merge_enhance`：迁移与异步合并增强
-- `scheduler` / `dialog_writer` / `dialog_retriever`：调度与对话读写规则
+- `scheduler` / `dialog_writer` / `dialog_retriever`：调度与对话读写规则（自动记忆沿用这里的触发词/排除词/去重窗口；可按需调整）
 - `confidence` / `correction`：话术与纠正意图配置
 - `audit_log`：审计日志开关
 - `vector_search`：向量召回预留配置（默认 `enabled: false`，阶段3 实现）
@@ -327,14 +401,15 @@ npx tsx examples/task-memory-demo.ts
 - `MemorySaveCoordinator` / `MemoryAuditLogger`
 - `MemoryContextBuilder` / `MemoryGovernanceService`
 - `TaskMemoryStore` / `TaskMemoryService`
+- `AutoMemoryService` / `wrapMemoryContext` / `DEFAULT_AUTO_MEMORY_CONFIG` / `resolveAutoMemoryConfig`
 - `ContextSliceStore` / `ContextSliceService` / `formatSessionTranscript` / `attachContextSliceToDsh`
 - `SemanticExtractor` / `SemanticEnhancer` / `resolveSemanticExtractorConfig`
 - `NoopVectorIndexAdapter`
 - `DEFAULT_GRADIENT_CONFIG`、`DEFAULT_PERMANENT_MEMORY`、`DEFAULT_MODULE_CONFIG`、`DEFAULT_SKILL_CONFIG`、`DEFAULT_CONTEXT_SLICE_CONFIG`、`DEFAULT_TASK_MEMORY_CONFIG`、`DEFAULT_SEMANTIC_CONFIG`
 - `DEFAULT_CONFIG_PATH`、`DEFAULT_DATA_PATH`
-- 全部公开类型（`GradientLayerConfig`、`GradientLayerItem`、`GradientMemoryConfig`、`ContextSliceConfig`、`TaskMemoryConfig` 等）
+- 全部公开类型（`GradientLayerConfig`、`GradientLayerItem`、`GradientMemoryConfig`、`ContextSliceConfig`、`TaskMemoryConfig`、`AutoMemoryConfig` 等）
 
-## 仓库结构
+## 仓库结构（v0.6.0 冻结）
 
 ```text
 examples/
@@ -345,24 +420,19 @@ examples/
   task-memory-demo.ts           # 任务级过程记忆示例
 scripts/
   read-context-slices.ts        # 上下文切片文件可读渲染工具
-  bench-baseline.ts             # 最简性能/容量基线测量脚本
+  bench-baseline.ts             # 性能/容量基线测量脚本
 src/
   dsh-plugin.ts                 # DSH 插件入口
   index.ts                      # 库入口
-  permanent-memory/
-    config/                     # 默认配置、配置校验、数据目录解析
-    service/                    # 梯度/永久/调度/对话读写/上下文编排/治理/任务记忆/保存协调
-    store/                      # 分层存储（原子写）与任务过程记忆存储
-    types/                      # 类型定义
-    prompt/                     # 提纯 Prompt 与校验
-    extensions/                 # 提醒占位（小闹钟方向）
-    __tests__/                  # 测试
-  context-slice/
-    config / types / store / service / utils / formatter / dsh-adapter
-    __tests__/                  # 上下文切片测试
-  utils/
-    semantic-extractor.ts       # 语义特征提取
+  permanent-memory/             # 长期记忆：梯度/永久/技能域、检索、迁移、治理、上下文编排
+  context-slice/                # 短期上下文切片
+  task-memory/                  # 任务级过程记忆（独立模块）
+  auto-memory/                  # 自动记忆编排（写入 + 检索注入）
+  utils/                        # 语义提取等通用工具
+  extensions/                   # 扩展占位（小闹钟，阶段3）
 ```
+
+冻结承诺：0.6.0 之后只允许新增平级模块目录或模块内文件，不迁移/改名已有顶层目录与公开导出（2.0.0 除外）。
 
 ## 开发
 

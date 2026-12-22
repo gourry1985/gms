@@ -2,6 +2,35 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.6.0] - 2026-12-22
+
+灰度公测版：类人记忆第一次正式上线自用测试（自动写入 + 自动检索注入）+ 检索性能优化 + 文件结构冻结。
+
+### Added
+- 新增 `src/auto-memory/` 自动记忆模块：`AutoMemoryService`、`wrapMemoryContext`、`DEFAULT_AUTO_MEMORY_CONFIG`、`resolveAutoMemoryConfig`，对 user 消息执行「先检索 → 注入 → 再写入」，全程输出 `[gms][auto-memory]` 日志
+- DSH `agent/pre-step` 接入自动记忆：默认开启；命中记忆时以 `<system-reminder><memory-context>` 注入到当前 user 消息之前；无命中不注入；注入消息被护栏跳过切片记录与自动写入；与历史截断替换（默认关闭）解耦
+- 自动记忆开关：`GMS_AUTO_MEMORY`（总开关）、`GMS_AUTO_MEMORY_WRITE`、`GMS_AUTO_MEMORY_RETRIEVE`、`GMS_AUTO_MEMORY_MAX_INJECT_CHARS`
+- `DialogRetrieverService.getContext` 新增 `force` 选项（跳过触发词，供自动检索直接检索；无命中返回空文本）
+- `GradientLayerStore` 新增条目级小写内容/标签缓存与 dedup key 缓存，新增 `getDedupKey`；`searchByDimensions` 新增 `skip_sort` 选项
+- 跨层检索：空层快速跳过、内层跳过按 score 排序、TopK 选择替代全排序后截断
+- `scripts/bench-baseline.ts` 参数化（`--sizes=1000,5000,10000`），新增加载与内存指标，静默业务 debug 输出
+- 新增平级模块 `src/task-memory/`（从 `src/permanent-memory/` 迁出，公开导出名不变）
+- 本地文档：`docs/structure-freeze.md`（结构冻结清单）
+
+### Changed
+- `dialog_writer.trigger_keywords.fact` 默认值去掉单字 `是`、`在`，保留短语（避免自动记忆默认开启后过度写入）
+- DSH 插件启动日志补充自动记忆状态与开关；注册工具仍为 11 个
+- 目录结构冻结：后续只新增平级模块，不做已有目录搬家与导出改名（2.0.0 除外）
+
+### Fixed
+- 自动记忆先检索后写入，避免当前消息自己命中自己
+- 注入消息 `<system-reminder>` / `<system-` 前缀护栏，避免二次切片记录与重复写入
+- `read-context-slices.ts` 与基准脚本补齐 `/// <reference types="node" />`，修复 scripts 目录类型解析
+
+### Performance
+- 10k 条饱和查询检索 avg：17.18ms → 7.07ms（约 -59%）；5k：9.09ms → 4.20ms；1k：1.85ms → 0.71ms
+- 写入/保存/加载保持线性且量级可接受，不引入外部依赖
+
 ## [0.5.0] - 2026-12-21
 
 阶段1收尾版本：全链路基础功能打通 + 接口预留 + 基线。

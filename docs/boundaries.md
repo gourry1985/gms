@@ -129,3 +129,16 @@ v0.5.0 只预留接口与配置位，不实现能力、不改默认行为：
 - **对话读写工具**：`dialog_write` / `dialog_retrieve` 默认按需工具触发，不自动挂到每轮对话，避免意外写入或行为变化。
 - **基线观察（v0.6.0 输入）**：500 条写入基线显示 L1→L2 同步迁移可将 L2 推至超过容量（如 440/120），L3 为 0；原因是同步 `migrateUp()` 只做单层迁移，级联需异步 `triggerMigrationAsync()` 或后续按层整理。0.6.0 需评估同步迁移是否级联、容量配置是否合理，以及更大规模下的检索/保存增长曲线。
 - **接口预留**：向量召回（`VectorIndexAdapter` / Noop / `vector_search` 配置默认禁用）与人格记忆（`persona` 段位）保持阶段3 定位，默认行为不变。
+
+## 13. 灰度公测版说明（v0.6.0）
+
+- **自动记忆默认开启**：`agent/pre-step` 中对 user 消息自动执行「检索 → 注入 → 写入」。assistant 回复不自动写入，仍由 AI 调 `add_memory`。
+- **自动检索直接注入**：不依赖 `dialog_retriever` 触发词（`force` 直接检索）；无命中不注入，不返回「未检索到」兜底。注入格式为 `<system-reminder><memory-context>…</memory-context></system-reminder>`，插在当前 user 消息之前；已有注入时跳过重复注入。
+- **自动写入沿用 DialogWriter 规则**：触发词/排除词/24h 去重；`dialog_writer.trigger_keywords.fact` 已去掉单字 `是`、`在`（原会命中几乎全部句子），保留短语。用户可按需在配置中调整触发/排除词。
+- **注入消息护栏**：以 `<system-reminder>` / `<system-` 开头的内容会被切片记录与自动写入跳过，避免二次记忆与切片污染；自动记忆内部也先做 guard 检查。
+- **开关与降级**：`GMS_AUTO_MEMORY=0/false/off` 关闭总开关；`GMS_AUTO_MEMORY_WRITE=0`、`GMS_AUTO_MEMORY_RETRIEVE=0` 单独关闭；`GMS_AUTO_MEMORY_MAX_INJECT_CHARS` 控制注入字符上限（默认 4000，超限跳过注入）。任一环节异常只记录日志，不阻塞对话。
+- **可观察日志**：统一前缀 `[gms][auto-memory]`，记录 `retrieve: hits=… chars=…` / `write ok:` / `write skipped: reason=…` / `guard:`；非 DSH 平台通过 `AutoMemoryService` 的 `logger` 注入观察。
+- **迁移级联范围**：级联仅作用于梯度记忆 L1→L2→L3；技能域保持单层 `migrateSkillUp`（sl1→sl2）；永久记忆无迁移。同步 `migrateUp()` 单步，异步 `triggerMigrationAsync()` 级联。
+- **性能特征（已知）**：饱和查询（10k 条均含共同关键词）下检索 ~7ms；真实命中率下更低；写入/保存/加载保持线性。dedup key 缓存带来约 3.5KB/条内存成本，属预期。
+- **结构冻结**：目录结构、公开导出、配置 schema、公共服务/Store 签名、DSH 工具集合（11 个）、环境变量表已冻结；后续只新增平级模块，不做已有目录搬家与导出改名（2.0.0 除外）。
+- **未启用项**：小闹钟（阶段3）、人格/情感记忆正式实现（阶段3，仅预留 persona 段位）、向量库实现与向量召回接入（阶段3，仅预留接口位与配置）、上下文切片语义召回增强（阶段3）、工具合并精简（1.0.0 前）、npm 发布与宣传（本轮仅 GitHub Release）。
