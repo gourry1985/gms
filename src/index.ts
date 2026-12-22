@@ -5,6 +5,7 @@
 export * from './permanent-memory/index.js';
 export * from './task-memory/index.js';
 export * from './auto-memory/index.js';
+export * from './persona/index.js';
 
 // ===== 跨域编排与治理（依赖 permanent-memory + context-slice） =====
 export { MemoryContextBuilder } from './permanent-memory/service/memory-context.builder.js';
