@@ -47,6 +47,46 @@ function buildEnv(customConfig?: Partial<AutoMemoryConfig>) {
   };
 }
 
+/**
+ * 测试辅助：支持注入 mock 的 dialogWriter/dialogRetriever
+ * 用于覆盖异常降级与注入长度边界（G1~G3）
+ */
+function buildEnvWithMockedDeps(opts: {
+  writeSingle?: DialogWriterService['writeSingle'];
+  getContext?: DialogRetrieverService['getContext'];
+  customConfig?: Partial<AutoMemoryConfig>;
+}) {
+  const gStore = new GradientMemoryStore();
+  const pStore = new PermanentMemoryStore();
+  const gService = new GradientMemoryService(gStore);
+  const pService = new PermanentMemoryService(pStore);
+  const scheduler = new MemorySchedulerService(pService, gService);
+  const adapter = new ConfidenceAdapterService(gService);
+  const realWriter = new DialogWriterService(gService);
+  const realRetriever = new DialogRetrieverService(gService, scheduler, adapter);
+
+  const dialogWriter = opts.writeSingle
+    ? ({ writeSingle: opts.writeSingle } as unknown as DialogWriterService)
+    : realWriter;
+  const dialogRetriever = opts.getContext
+    ? ({ getContext: opts.getContext } as unknown as DialogRetrieverService)
+    : realRetriever;
+
+  const config: AutoMemoryConfig = { ...DEFAULT_AUTO_MEMORY_CONFIG, ...opts.customConfig };
+  const logs: string[] = [];
+
+  const service = new AutoMemoryService({
+    gradientService: gService,
+    dialogWriter,
+    dialogRetriever,
+    config,
+    logger: (msg) => logs.push(msg),
+    onWriteSuccess: () => {},
+  });
+
+  return { service, gService, getLogs: () => logs };
+}
+
 function testWrapFormat(): void {
   const wrapped = wrapMemoryContext('【记忆参考】\n测试内容');
   assert.ok(wrapped.startsWith('<system-reminder>'));
@@ -226,6 +266,126 @@ function testFactKeywordsNoSingleChars(): void {
   console.log('✅ 自动记忆测试12通过：fact 触发词已去掉单字，保留短语');
 }
 
+// ===== 新增 G1~G4 测试 =====
+
+// G1：DialogRetriever 抛错时自动降级为 skipped_reason=error
+function testRetrieveThrowsDegrades(): void {
+  const { service } = buildEnvWithMockedDeps({
+    getContext: () => {
+      throw new Error('mock retriever boom');
+    },
+  });
+
+  const res = service.processUserMessage({
+    session_id: 's1',
+    content: '我是产品经理，住在上海',
+  });
+
+  assert.equal(res.retrieve.hit, false);
+  assert.equal(res.retrieve.skipped_reason, 'error', '检索抛错应降级为 error');
+  assert.ok(
+    res.log_lines.some((l) => l.includes('retrieve error: mock retriever boom')),
+    '应记录 retrieve error 日志'
+  );
+  console.log('✅ 自动记忆测试13通过：DialogRetriever 抛错时自动降级为 skipped_reason=error');
+}
+
+// G2：DialogWriter 抛错时自动降级为 reason=error
+function testWriteSingleThrowsDegrades(): void {
+  const { service } = buildEnvWithMockedDeps({
+    writeSingle: () => {
+      throw new Error('mock writer boom');
+    },
+  });
+
+  const res = service.processUserMessage({
+    session_id: 's1',
+    content: '我是产品经理，住在上海',
+  });
+
+  assert.equal(res.write.written, false);
+  assert.equal(res.write.reason, 'error', '写入抛错应降级为 error');
+  assert.ok(
+    res.log_lines.some((l) => l.includes('write error: mock writer boom')),
+    '应记录 write error 日志'
+  );
+  console.log('✅ 自动记忆测试14通过：DialogWriter 抛错时自动降级为 write reason=error');
+}
+
+// G3：max_inject_chars 恰好等于包裹后长度时不跳过；少 1 字符时跳过
+function testMaxInjectCharsExactBoundary(): void {
+  const sampleFormatted = '测试记忆内容';
+  const wrapped = wrapMemoryContext(sampleFormatted);
+  const exactLen = wrapped.length;
+
+  const buildMockRetriever = () =>
+    (() => ({
+      triggered: true,
+      total: 1,
+      formatted_text: sampleFormatted,
+      raw_items: [],
+    })) as unknown as DialogRetrieverService['getContext'];
+
+  // 恰好等于上限：不应跳过
+  const { service: svcEqual } = buildEnvWithMockedDeps({
+    getContext: buildMockRetriever(),
+    customConfig: { max_inject_chars: exactLen },
+  });
+  const resEqual = svcEqual.processUserMessage({
+    session_id: 's1',
+    content: '测试查询',
+  });
+  assert.equal(resEqual.retrieve.hit, true, '恰等于上限时不应跳过注入');
+  assert.equal(resEqual.retrieve.skipped_reason, undefined, '恰等于上限时 skipped_reason 应为空');
+
+  // 上限少 1：应跳过
+  const { service: svcOver } = buildEnvWithMockedDeps({
+    getContext: buildMockRetriever(),
+    customConfig: { max_inject_chars: exactLen - 1 },
+  });
+  const resOver = svcOver.processUserMessage({
+    session_id: 's1',
+    content: '测试查询',
+  });
+  assert.equal(resOver.retrieve.hit, false, '超过上限 1 字符时应跳过注入');
+  assert.equal(resOver.retrieve.skipped_reason, 'too_long', '超上限应返回 too_long');
+
+  console.log('✅ 自动记忆测试15通过：max_inject_chars 恰好等于/超出 1 字符边界正确');
+}
+
+// G4：GMS_AUTO_MEMORY=0 + GMS_AUTO_MEMORY_WRITE=1 组合 —— 固化 O-A1 当前行为
+function testEnvTotalSwitchOffOverridesSubSwitch(): void {
+  const resolved = resolveAutoMemoryConfig({
+    GMS_AUTO_MEMORY: '0',
+    GMS_AUTO_MEMORY_WRITE: '1',
+  });
+  assert.equal(resolved.config.enabled, false, 'GMS_AUTO_MEMORY=0 应关闭总开关');
+  assert.equal(
+    resolved.config.write_enabled,
+    true,
+    '当前解析：子开关按自身语义解析为 true（O-A1 当前行为固化）'
+  );
+  assert.equal(resolved.source, 'env');
+  assert.ok(resolved.env_used.includes('GMS_AUTO_MEMORY'));
+  assert.ok(resolved.env_used.includes('GMS_AUTO_MEMORY_WRITE'));
+
+  // 用该配置构造 service，运行时因 enabled=false 全部跳过（即使 write_enabled=true）
+  const { service, gService } = buildEnvWithMockedDeps({
+    customConfig: resolved.config,
+  });
+  const before = gService.getUsage().total_count;
+  const res = service.processUserMessage({
+    session_id: 's1',
+    content: '我是产品经理',
+  });
+  assert.equal(res.write.written, false);
+  assert.equal(res.write.reason, 'disabled', '总开关关闭时写入应为 disabled');
+  assert.equal(res.retrieve.skipped_reason, 'disabled', '总开关关闭时检索应为 disabled');
+  assert.equal(gService.getUsage().total_count, before, '不应写入任何记忆');
+
+  console.log('✅ 自动记忆测试16通过：总开关关闭时子开关解析行为已固化，运行时仍全部跳过');
+}
+
 function runAutoMemoryTests(): void {
   testWrapFormat();
   testRetrieveHitAndInject();
@@ -239,7 +399,11 @@ function runAutoMemoryTests(): void {
   testGuardSystemReminder();
   testEnvResolver();
   testFactKeywordsNoSingleChars();
-  console.log('\n🎉 自动记忆服务测试全部通过（12项）');
+  testRetrieveThrowsDegrades();
+  testWriteSingleThrowsDegrades();
+  testMaxInjectCharsExactBoundary();
+  testEnvTotalSwitchOffOverridesSubSwitch();
+  console.log('\n🎉 自动记忆服务测试全部通过（16项）');
 }
 
 runAutoMemoryTests();
