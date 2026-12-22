@@ -67,9 +67,12 @@ export class MemorySchedulerService {
     gradientItems = gradientItems.filter((item) => item.weight >= minWeight);
 
     // 冲突过滤：永久记忆命中的实体名对应梯度条目被过滤
+    // 仅使用非空、非空白实体名构造集合，避免空字符串误过滤空标签梯度条目
     const enableConflictFilter = config.scheduler.enable_conflict_filter;
     if (enableConflictFilter && permanentItems.length > 0) {
-      const permanentEntityNames = new Set(permanentItems.map((i) => i.entity_tags[0]!));
+      const permanentEntityNames = new Set(
+        permanentItems.map((i) => i.entity_tags[0] ?? '').filter((name) => name.trim().length > 0)
+      );
       gradientItems = gradientItems.filter(
         (item) => !item.entity_tags.some((tag) => permanentEntityNames.has(tag))
       );

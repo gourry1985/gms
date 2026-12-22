@@ -286,6 +286,37 @@ function testUnifiedFormatConsistency() {
   console.log('✅ 调度测试8通过：所有来源返回格式统一，字段完整');
 }
 
+// 测试9：永久实体名为空字符串时，不应误过滤 entity_tags 含空字符串的梯度条目
+function testEmptyEntityNameDoesNotCauseConflictFilter() {
+  const permanentStore = new PermanentMemoryStore();
+  const permanentService = new PermanentMemoryService(permanentStore);
+  const gradientStore = buildGradientStore(10, 20);
+  const gradientService = new GradientMemoryService(gradientStore);
+  const scheduler = new MemorySchedulerService(permanentService, gradientService);
+
+  // 永久实体：entity_name 为空字符串（模拟脏数据或未命名实体），但 content 包含查询词以触发永久命中
+  permanentService.addEntity(buildTestEntity('e_empty_name', '', '测试记忆内容相关的永久实体'));
+
+  // 梯度记忆：entity_tags 含空字符串，内容包含查询词
+  gradientService.addMemory({
+    content: '测试记忆内容',
+    role: 'user',
+    entity_tags: [''],
+    weight: 50,
+  });
+
+  const result = scheduler.search('测试记忆内容');
+
+  // 永久实体命中 + 梯度条目不应被空字符串误过滤
+  const gradientHit = result.items.find((i) => i.source === 'l1');
+  assert.ok(gradientHit, 'entity_name 为空时不应误过滤梯度条目');
+  assert.ok(gradientHit!.entity_tags.includes(''), '空标签应保留');
+  assert.equal(result.breakdown.permanent, 1, '永久实体本身仍命中');
+  assert.equal(result.breakdown.l1, 1, '梯度条目不应被误过滤');
+
+  console.log('✅ 调度测试9通过：空字符串实体名不触发误过滤');
+}
+
 // 执行所有调度测试
 function runSchedulerTests() {
   testEmptyQuery();
@@ -296,7 +327,8 @@ function runSchedulerTests() {
   testConflictFilter();
   testNoConflictNormal();
   testUnifiedFormatConsistency();
-  console.log('\n🎉 统一检索调度层测试全部通过（8项）');
+  testEmptyEntityNameDoesNotCauseConflictFilter();
+  console.log('\n🎉 统一检索调度层测试全部通过（9项）');
 }
 
 runSchedulerTests();
