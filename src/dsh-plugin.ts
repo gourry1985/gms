@@ -29,6 +29,8 @@ import { resolveSemanticExtractorConfig } from './utils/config/semantic-env.js';
 import { ContextSliceStore } from './context-slice/context-slice.store.js';
 import { ContextSliceService } from './context-slice/context-slice.service.js';
 import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapter.js';
+import { AutoMemoryService } from './auto-memory/service/auto-memory.service.js';
+import { resolveAutoMemoryConfig } from './auto-memory/config/auto-memory.env.js';
 
 export const name = 'gms';
 export const inject = ['tools'];
@@ -132,10 +134,6 @@ export async function apply(ctx: Context) {
       console.warn('[gms] 上下文切片目录加载失败，本次运行禁用切片落盘');
     }
   }
-  const contextSliceHandle = attachContextSliceToDsh(ctx, contextSliceService, {
-    enable_replace: false,
-    debug: true,
-  });
 
   // 6. 保存协调器：仅加入加载成功的数据源
   const saveTasks: SaveTask[] = [];
@@ -155,6 +153,24 @@ export async function apply(ctx: Context) {
   }
   const saveCoordinator = new MemorySaveCoordinator(persistEnabled, saveTasks, 1000);
   activeCoordinator = saveCoordinator;
+
+  // 自动记忆（默认开启；可用 GMS_AUTO_MEMORY=0 / GMS_AUTO_MEMORY_WRITE=0 / GMS_AUTO_MEMORY_RETRIEVE=0 控制）
+  const autoMemoryResolved = resolveAutoMemoryConfig();
+  const autoMemoryService = new AutoMemoryService({
+    gradientService: service,
+    dialogWriter,
+    dialogRetriever,
+    config: autoMemoryResolved.config,
+    logger: (msg) => console.debug(msg),
+    onWriteSuccess: () => saveCoordinator.schedule(),
+  });
+
+  // 上下文切片 + 自动记忆统一挂载到 agent/pre-step
+  const contextSliceHandle = attachContextSliceToDsh(ctx, contextSliceService, {
+    enable_replace: false,
+    debug: true,
+    auto_memory: autoMemoryService,
+  });
 
   // 7. 退出 flush
   const anyCtx = ctx as any;
@@ -624,8 +640,13 @@ export async function apply(ctx: Context) {
   const semanticStatus = semanticResolved.enabled
     ? `开启（${semanticResolved.config.model_name} @ ${semanticResolved.config.base_url}）`
     : '关闭';
+  const autoMemoryStatus = autoMemoryResolved.config.enabled
+    ? `开启（写入=${autoMemoryResolved.config.write_enabled ? '开' : '关'}，检索注入=${
+        autoMemoryResolved.config.retrieve_enabled ? '开' : '关'
+      }，max_chars=${autoMemoryResolved.config.max_inject_chars}）`
+    : '关闭';
   console.log(
-    `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，语义增强: ${semanticStatus}，可保存数据源: ${
+    `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，语义增强: ${semanticStatus}，自动记忆: ${autoMemoryStatus}，可保存数据源: ${
       saveTasks.length > 0 ? saveTasks.map((t) => t.name).join('、') : '无'
     }），注册 11 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices / get_memory_context / dialog_write / dialog_retrieve / get_memory_metrics / task_memory`
   );

@@ -1,11 +1,14 @@
 import type { ContextMessage } from './context-slice.types.js';
 import { ContextSliceService } from './context-slice.service.js';
+import type { AutoMemoryService } from '../auto-memory/service/auto-memory.service.js';
 
 export interface DshContextAdapterOptions {
-  /** 是否把切片窗口用于截断上下文；默认 false（除非 env 开启） */
+  /** 是否用切片窗口做安全截断替换；默认 false（除非环境变量开启） */
   enable_replace?: boolean;
-  /** 日志开关（默认 false） */
+  /** 调试日志开关（默认 false） */
   debug?: boolean;
+  /** 自动记忆服务（可选）；传入后对新 user 消息执行自动写入与自动检索注入 */
+  auto_memory?: AutoMemoryService;
 }
 
 export interface DshContextAdapterHandle {
@@ -17,10 +20,14 @@ export interface DshContextAdapterHandle {
 }
 
 /**
- * 把 DSH agent/pre-step 事件桥接到 ContextSliceService
+ * 把 DSH agent/pre-step 事件桥接到上下文切片 + 自动记忆
  * - 默认只记录切片，不修改发给模型的消息
- * - enable_replace 开启时，仅在安全条件满足时，按切片窗口字符预算截断历史对话消息
- *   （原地修改 decision.messages，不新建 decision 对象，不重建消息对象，保留所有原始字段）
+ * - 传入 auto_memory 后：
+ *   1) 新 user 消息自动检索（force），命中则在字符上限内生成 <system-reminder><memory-context> 注入消息
+ *   2) 新 user 消息自动写入（沿用 DialogWriter 触发词/排除词/去重规则）
+ *   3) 注入消息插入到当前 user 消息之前，不重建/不修改原有消息对象；注入消息会被 isSystemReminder 识别，
+ *      后续切片记录与自动写入自动跳过
+ * - enable_replace 开启时，只在无 tool 链且对话超窗口预算时原地截断 decision.messages（默认关闭）
  */
 export function attachContextSliceToDsh(
   ctx: any,
@@ -33,6 +40,7 @@ export function attachContextSliceToDsh(
   const envEnabled = envFlag === '1' || envFlag === 'true';
   const enableReplace = options.enable_replace === true || envEnabled;
   const debug = options.debug === true;
+  const autoMemory = options.auto_memory;
 
   let recordedCount = 0;
   let lastSliceId: string | null = null;
@@ -78,7 +86,6 @@ export function attachContextSliceToDsh(
     return false;
   };
 
-  /** 判断是否为对话消息（参与截断的消息） */
   const isDialogMessage = (m: any): boolean => {
     if (!m || typeof m !== 'object') return false;
     if (m.role !== 'user' && m.role !== 'assistant') return false;
@@ -126,6 +133,7 @@ export function attachContextSliceToDsh(
 
       const baseTs = Date.now();
 
+      // 1. 记录切片（跳过 system-reminder / 注入消息）
       for (const raw of payloadMsgs) {
         if (!raw || typeof raw !== 'object') continue;
         const role = raw.role;
@@ -150,6 +158,63 @@ export function attachContextSliceToDsh(
         );
       }
 
+      // 2. 自动记忆（仅 user 消息；AutoMemoryService 内部先检索后写入）
+      const injectedTexts: string[] = [];
+      if (autoMemory) {
+        for (const raw of payloadMsgs) {
+          if (!raw || typeof raw !== 'object') continue;
+          if (raw.role !== 'user') continue;
+          const text = extractText(raw.content);
+          if (!text.trim() || isSystemReminder(text)) continue;
+          try {
+            const res = autoMemory.processUserMessage({
+              session_id: sessionId,
+              content: text,
+              ...(typeof raw.timestamp === 'number' ? { timestamp: raw.timestamp } : {}),
+            });
+            if (res.retrieve.hit && res.retrieve.inject_text) {
+              injectedTexts.push(res.retrieve.inject_text);
+              log(`auto-memory retrieve hit: chars=${res.retrieve.inject_text.length}`);
+            }
+          } catch (e) {
+            log(`auto-memory error: ${(e as Error).message}`);
+          }
+        }
+      }
+
+      // 3. 注入 memory-context 到 decision.messages（当前 user 消息之前）
+      if (
+        injectedTexts.length > 0 &&
+        decision?.kind === 'enter' &&
+        Array.isArray(decision.messages)
+      ) {
+        const alreadyInjected = decision.messages.some((m: any) => {
+          const t = extractText(m?.content);
+          return t.includes('<memory-context>');
+        });
+        if (!alreadyInjected) {
+          let insertIndex = decision.messages.length;
+          for (let i = decision.messages.length - 1; i >= 0; i--) {
+            if (isDialogMessage(decision.messages[i])) {
+              insertIndex = i;
+              break;
+            }
+          }
+          for (const text of injectedTexts) {
+            decision.messages.splice(insertIndex, 0, {
+              role: 'user',
+              id: `gms_mem_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+              content: [{ type: 'text', text }],
+            });
+            insertIndex++;
+          }
+          log(`auto-memory injected: count=${injectedTexts.length}`);
+        } else {
+          log('auto-memory skip inject: already injected');
+        }
+      }
+
+      // 4. 历史截断替换（enable_replace，默认关闭）
       if (enableReplace && decision?.kind === 'enter' && Array.isArray(decision.messages)) {
         const originalMsgs = decision.messages as any[];
 
@@ -167,7 +232,6 @@ export function attachContextSliceToDsh(
           return decision;
         }
 
-        // 收集对话消息的下标（保持原数组顺序）
         const dialogIndices: number[] = [];
         for (let i = 0; i < originalMsgs.length; i++) {
           if (isDialogMessage(originalMsgs[i])) dialogIndices.push(i);
@@ -178,7 +242,6 @@ export function attachContextSliceToDsh(
           return decision;
         }
 
-        // 从后往前按字符预算保留对话消息
         let usedChars = 0;
         const keepDialogSet = new Set<number>();
         for (let i = dialogIndices.length - 1; i >= 0; i--) {
@@ -199,10 +262,9 @@ export function attachContextSliceToDsh(
 
         const newMessages = originalMsgs.filter((_m, idx) => {
           if (isDialogMessage(originalMsgs[idx])) return keepDialogSet.has(idx);
-          return true; // 保留所有非对话消息（system-reminder 等）
+          return true;
         });
 
-        // 原地修改，保留原 decision 对象及其原型/不可枚举属性
         decision.messages = newMessages;
         lastReplaced = true;
         log(
