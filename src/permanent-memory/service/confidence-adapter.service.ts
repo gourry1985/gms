@@ -7,6 +7,7 @@ import type {
   AdaptedSearchResult,
 } from '../types/confidence-adapter.types.js';
 import type { UnifiedSearchResult, UnifiedMemoryItem } from '../types/memory-scheduler.types.js';
+import type { GradientMemoryConfig } from '../types/gradient-memory.types.js';
 import type { GradientMemoryService } from './gradient-memory.service.js';
 
 export class ConfidenceAdapterService {
@@ -34,13 +35,18 @@ export class ConfidenceAdapterService {
   /**
    * 单条记忆适配：根据保真等级匹配置信度，拼接限定前缀
    */
-  private adaptSingle(item: UnifiedMemoryItem, config: any): AdaptedMemoryItem {
+  private adaptSingle(
+    item: UnifiedMemoryItem,
+    config: GradientMemoryConfig['confidence']
+  ): AdaptedMemoryItem {
     const level = this.mapFidelityToConfidence(item.fidelity_level);
     let prefix = '';
 
-    // 仅中置信强制加限定前缀
+    // 仅中置信强制加限定前缀；空数组或首项为空白时回退安全值「我记得」，避免拼出「undefined，」
     if (level === 'medium') {
-      prefix = config.medium_prefixes[0] + '，';
+      const firstPrefix = config.medium_prefixes[0];
+      const safePrefix = firstPrefix && firstPrefix.trim().length > 0 ? firstPrefix : '我记得';
+      prefix = `${safePrefix}，`;
     }
 
     return {

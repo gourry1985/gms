@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { GradientMemoryStore } from '../store/gradient-memory.store.js';
 import { GradientMemoryService } from '../service/gradient-memory.service.js';
 import { ConfidenceAdapterService } from '../service/confidence-adapter.service.js';
+import { DEFAULT_GRADIENT_CONFIG } from '../config/gradient-memory.default.js';
 import type { UnifiedMemoryItem, UnifiedSearchResult } from '../types/memory-scheduler.types.js';
 
 /** 测试辅助：快速构造指定保真等级的记忆条目 */
@@ -140,6 +141,30 @@ function testValidateFail() {
   console.log('✅ 置信度测试6通过：违规内容可被准确拦截');
 }
 
+// 测试7：空 medium_prefixes 回退安全值，不拼出 undefined
+function testMediumConfidenceEmptyPrefixesFallback() {
+  const cfg = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  cfg.confidence.medium_prefixes = [];
+  const store = new GradientMemoryStore(cfg);
+  const gradientService = new GradientMemoryService(store);
+  const adapter = new ConfidenceAdapterService(gradientService);
+
+  const item = buildTestItem('medium', '上周聊过项目排期');
+  const result = adapter.adaptResult({
+    total: 1,
+    items: [item],
+    breakdown: { permanent: 0, l1: 0, l2: 1 },
+  });
+
+  const text = result.items[0]!.content_with_confidence;
+  assert.equal(result.items[0]!.confidence_level, 'medium');
+  assert.equal(text.includes('undefined'), false, '空 prefixes 时不应拼出 undefined');
+  assert.ok(text.startsWith('我记得，'), '空 prefixes 时回退安全值「我记得」');
+  assert.ok(text.includes('上周聊过项目排期'));
+
+  console.log('✅ 置信度测试7通过：空 medium_prefixes 回退安全值，不出现 undefined');
+}
+
 // 执行所有置信度测试
 function runConfidenceTests() {
   testHighConfidenceAdapt();
@@ -148,8 +173,9 @@ function runConfidenceTests() {
   testNoResultAdapt();
   testValidatePass();
   testValidateFail();
+  testMediumConfidenceEmptyPrefixesFallback();
 
-  console.log('\n🎉 置信度适配层测试全部通过（6项）');
+  console.log('\n🎉 置信度适配层测试全部通过（7项）');
 }
 
 runConfidenceTests();
