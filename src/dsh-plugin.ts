@@ -184,7 +184,10 @@ export async function apply(ctx: Context) {
     dialogRetriever,
     config: autoMemoryResolved.config,
     logger: (msg) => console.debug(msg),
-    onWriteSuccess: () => saveCoordinator.schedule(),
+    onWriteSuccess: () => {
+      monitor.recordWrite();
+      saveCoordinator.schedule();
+    },
     personaProvider: personaService,
     persona_auto_inject: personaResolved.enabled && personaResolved.auto_inject,
   });

@@ -5,6 +5,7 @@ import { PermanentMemoryStore } from '../../permanent-memory/store/permanent-mem
 import { PermanentMemoryService } from '../../permanent-memory/service/permanent-memory.service.js';
 import { MemorySchedulerService } from '../../permanent-memory/service/memory-scheduler.service.js';
 import { ConfidenceAdapterService } from '../../permanent-memory/service/confidence-adapter.service.js';
+import { MonitorService } from '../../permanent-memory/service/monitor.service.js';
 import { DialogWriterService } from '../../permanent-memory/service/dialog-writer.service.js';
 import { DialogRetrieverService } from '../../permanent-memory/service/dialog-retriever.service.js';
 import { AutoMemoryService, wrapMemoryContext } from '../service/auto-memory.service.js';
@@ -386,6 +387,61 @@ function testEnvTotalSwitchOffOverridesSubSwitch(): void {
   console.log('✅ 自动记忆测试16通过：总开关关闭时子开关解析行为已固化，运行时仍全部跳过');
 }
 
+// ===== 新增 6-1 语义测试：onWriteSuccess 回调触发 monitor.recordWrite =====
+
+// 测试17：写入成功时 onWriteSuccess 回调应能正确调用 monitor.recordWrite，计数随写入增长
+function testOnWriteSuccessTriggersMonitorRecordWrite() {
+  const gStore = new GradientMemoryStore();
+  const pStore = new PermanentMemoryStore();
+  const gService = new GradientMemoryService(gStore);
+  const pService = new PermanentMemoryService(pStore);
+  const scheduler = new MemorySchedulerService(pService, gService);
+  const adapter = new ConfidenceAdapterService(gService);
+  const writer = new DialogWriterService(gService);
+  const retriever = new DialogRetrieverService(gService, scheduler, adapter);
+  const monitor = new MonitorService(gService, pService);
+
+  // 用 monitor.getMetrics().operation.total_write_count 做观测点
+  const beforeWriteCount = monitor.getMetrics().operation.total_write_count;
+  assert.equal(beforeWriteCount, 0, '初始写入计数应为 0');
+
+  const service = new AutoMemoryService({
+    gradientService: gService,
+    dialogWriter: writer,
+    dialogRetriever: retriever,
+    config: { ...DEFAULT_AUTO_MEMORY_CONFIG },
+    logger: () => {},
+    onWriteSuccess: () => {
+      monitor.recordWrite();
+    },
+  });
+
+  const res = service.processUserMessage({
+    session_id: 's1',
+    content: '我是产品经理，住在上海',
+  });
+  assert.equal(res.write.written, true, '触发词命中应写入成功');
+  assert.equal(
+    monitor.getMetrics().operation.total_write_count,
+    beforeWriteCount + 1,
+    '写入成功后 monitor.recordWrite 应被调用，计数增长 1'
+  );
+
+  // 未命中触发词时不写入，计数不变
+  const resFiltered = service.processUserMessage({
+    session_id: 's1',
+    content: '今天天气不错',
+  });
+  assert.equal(resFiltered.write.written, false, '未命中触发词不应写入');
+  assert.equal(
+    monitor.getMetrics().operation.total_write_count,
+    beforeWriteCount + 1,
+    '未写入时 monitor 计数不应增长'
+  );
+
+  console.log('✅ 自动记忆测试17通过：onWriteSuccess 回调正确触发 monitor.recordWrite');
+}
+
 function runAutoMemoryTests(): void {
   testWrapFormat();
   testRetrieveHitAndInject();
@@ -403,7 +459,8 @@ function runAutoMemoryTests(): void {
   testWriteSingleThrowsDegrades();
   testMaxInjectCharsExactBoundary();
   testEnvTotalSwitchOffOverridesSubSwitch();
-  console.log('\n🎉 自动记忆服务测试全部通过（16项）');
+  testOnWriteSuccessTriggersMonitorRecordWrite();
+  console.log('\n🎉 自动记忆服务测试全部通过（17项）');
 }
 
 runAutoMemoryTests();
