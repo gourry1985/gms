@@ -188,13 +188,86 @@ async function testSafeSkipWhenWithinBudget(): Promise<void> {
   console.log('✅ 安全替换测试5通过：未超预算时安全跳过，不修改 decision');
 }
 
+// 新增 4-1：逐项断言原对象保留、旧对话裁掉、顺序不变、只减不增
+async function testReplaceKeepsOriginalMessageObjects(): Promise<void> {
+  const store = new ContextSliceStore({ time_gap_threshold_ms: 1000 });
+  const service = new ContextSliceService(store);
+  const { ctx, fire } = buildFakeCtx();
+  const handle = attachContextSliceToDsh(ctx, service, { enable_replace: true });
+
+  const t = Date.now();
+  service.recordMessage('agent_agent_6', {
+    role: 'user',
+    content: '项目A原定下周五交付',
+    timestamp: t,
+  });
+
+  const longHistory1 = buildUserMsg('旧历史一段'.repeat(300), 'hist_old1');
+  const longHistory2 = buildUserMsg('旧历史二段'.repeat(300), 'hist_old2');
+  const sysReminder = buildSystemReminder('ctx preserved text');
+  const lastUser = buildUserMsg('项目A现在进度如何？', 'u6');
+  const decision = {
+    kind: 'enter',
+    messages: [sysReminder, longHistory1, longHistory2, lastUser],
+  };
+  const next = async () => decision;
+
+  const newDecision = await fire('agent/pre-step', buildPayload('agent_6', [lastUser]), next);
+
+  assert.equal(handle.last_replaced, true, '超预算时应触发截断');
+
+  // 断言 A：原地截断，不新建 decision 对象
+  assert.equal(newDecision, decision, '应原地截断 decision，不新建对象');
+
+  // 断言 B：system-reminder 原对象保留，字段完整
+  assert.ok(
+    newDecision.messages.includes(sysReminder),
+    'system-reminder 应保留原对象引用（不被重建）'
+  );
+  assert.ok(sysReminder.id.startsWith('sys_'), 'system-reminder id 不变');
+  assert.equal(sysReminder.role, 'user', 'system-reminder role 不变');
+  assert.ok(
+    JSON.stringify(sysReminder.content).includes('ctx preserved text'),
+    'system-reminder 内容完整保留'
+  );
+
+  // 断言 C：当前 user 原对象保留，字段完整
+  assert.ok(newDecision.messages.includes(lastUser), '当前 user 应保留原对象引用（不被重建）');
+  assert.equal(lastUser.id, 'u6', '当前 user id 不变');
+  assert.equal(lastUser.role, 'user', '当前 user role 不变');
+  assert.equal(lastUser.content[0]?.text, '项目A现在进度如何？', '当前 user 内容不变');
+
+  // 断言 D：超预算旧对话全部被裁掉
+  assert.equal(
+    newDecision.messages.some((m: any) => m.id === 'hist_old1'),
+    false,
+    '旧历史对话 1 应被裁掉'
+  );
+  assert.equal(
+    newDecision.messages.some((m: any) => m.id === 'hist_old2'),
+    false,
+    '旧历史对话 2 应被裁掉'
+  );
+
+  // 断言 E：system-reminder 保留在当前 user 之前（相对顺序不变）
+  const sysIdx = newDecision.messages.indexOf(sysReminder);
+  const userIdx = newDecision.messages.indexOf(lastUser);
+  assert.ok(sysIdx >= 0 && userIdx > sysIdx, 'system-reminder 应保留在当前 user 之前');
+
+  // 断言 F：只减不增
+  assert.ok(newDecision.messages.length <= decision.messages.length, '截断后消息数量只减不增');
+
+  console.log('✅ 安全替换测试6通过：逐项断言原对象保留、旧对话裁掉、顺序不变、只减不增');
+}
+
 async function runReplaceSafetyTests(): Promise<void> {
   await testTruncateOversizedDialogKeepsLatestAndNoDuplicate();
   await testReplaceSkippedOnToolChain();
   await testReplaceSkippedWhenOnlyToolRole();
   await testNoReplaceWhenDisabled();
   await testSafeSkipWhenWithinBudget();
-  console.log('\n🎉 上下文切片安全截断测试全部通过（5项）');
+  await testReplaceKeepsOriginalMessageObjects();
+  console.log('\n🎉 上下文切片安全截断测试全部通过（6项）');
 }
 
 runReplaceSafetyTests().catch((err) => {
