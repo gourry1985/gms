@@ -50,6 +50,9 @@ export class GradientMemoryStore {
       const parsed = JSON.parse(raw) as GradientMemoryConfig;
       this.config = { ...DEFAULT_GRADIENT_CONFIG, ...parsed };
 
+      // 清理旧配置中遗留的单字触发词（长度 ≤ 1），避免运行时几乎每句命中
+      this.sanitizeLegacyTriggerKeywords();
+
       // 加载外部配置后重新校验
       validateLayerConfig(this.config.layers);
 
@@ -261,6 +264,59 @@ export class GradientMemoryStore {
       create_time: createTime,
       update_time: updateTime,
     };
+  }
+
+    /**
+   * 清理旧配置中遗留的单字触发词（长度 ≤ 1）
+   * 仅作用于 dialog_writer / dialog_retriever 的 trigger_keywords 6 个子数组
+   * - 被移除时写 warn 日志
+   * - 全部移除后保留空数组，不回退默认值
+   * - 不修改磁盘文件，仅作用于内存配置
+   */
+  private sanitizeLegacyTriggerKeywords(): void {
+    const removed: string[] = [];
+
+    const cleanArray = (arr: string[] | undefined, label: string): string[] | undefined => {
+      if (!Array.isArray(arr)) return arr;
+      const kept: string[] = [];
+      const removedItems: string[] = [];
+      for (const item of arr) {
+        if (typeof item === 'string' && item.trim().length > 1) {
+          kept.push(item);
+        } else {
+          removedItems.push(String(item));
+        }
+      }
+      if (removedItems.length > 0) {
+        removed.push(`${label}: ${removedItems.join(', ')}`);
+        return kept;
+      }
+      return arr;
+    };
+
+    const dw = this.config.dialog_writer?.trigger_keywords;
+    if (dw) {
+      const fact = cleanArray(dw.fact, 'dialog_writer.trigger_keywords.fact');
+      if (fact !== undefined) dw.fact = fact;
+      const event = cleanArray(dw.event, 'dialog_writer.trigger_keywords.event');
+      if (event !== undefined) dw.event = event;
+      const confirm = cleanArray(dw.confirm, 'dialog_writer.trigger_keywords.confirm');
+      if (confirm !== undefined) dw.confirm = confirm;
+    }
+
+    const dr = this.config.dialog_retriever?.trigger_keywords;
+    if (dr) {
+      const question = cleanArray(dr.question, 'dialog_retriever.trigger_keywords.question');
+      if (question !== undefined) dr.question = question;
+      const recall = cleanArray(dr.recall, 'dialog_retriever.trigger_keywords.recall');
+      if (recall !== undefined) dr.recall = recall;
+      const confirm = cleanArray(dr.confirm, 'dialog_retriever.trigger_keywords.confirm');
+      if (confirm !== undefined) dr.confirm = confirm;
+    }
+
+    if (removed.length > 0) {
+      console.warn(`[GradientMemory] 已从旧配置中移除单字触发词: ${removed.join(' | ')}`);
+    }
   }
 
   // ========== 通用层级访问（标准入口） ==========
