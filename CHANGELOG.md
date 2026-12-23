@@ -2,6 +2,30 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.7.0] - 2026-12-23
+
+阶段3 第一项：人格/情感记忆独立模块。
+
+### Added
+- 新增独立模块 `src/persona/`：`PersonaStore`、`PersonaService`、`DEFAULT_PERSONA_CONFIG`、`resolvePersonaEnvConfig`、`PersonaProfile` / `PersonaContext` / `PersonaConfig` 等类型
+- 多套人格 profile 并存与显式切换（`setPersona` / `switchPersona` / `removePersona` / `disablePersona`）；不按工作/陪伴模式硬编码
+- 独立持久化 `<dataDir>/persona.json`（原子写 + 加载清洗）；加载失败禁用其自动保存并告警
+- `MemoryContextBuilder` 可选第三参数 `personaProvider`（`PersonaContextProvider` 接口）；有 active persona 时输出【人格设定】段，无内容自动省略；`permanent.persona` 优先于 provider
+- `AutoMemoryService` 新增可选 `personaProvider` 与 `persona_auto_inject`；开启时人格段放在 `<system-reminder>` 内、`<memory-context>` 之前；带人格超 `max_inject_chars` 回退为不带人格的注入文本
+- DSH 新增第 12 个工具 `persona`（action: get / set / switch / list / remove / disable）；`get_memory_context` 自动包含人格设定段（如有）
+- 环境变量：`GMS_PERSONA`、`GMS_PERSONA_AUTO_INJECT`
+- 示例 `examples/persona-demo.ts`；根入口导出 persona 模块与 `PersonaContextProvider`
+- 公开类型 `OperationMetrics.add_filtered`（v0.6.0 期间向后兼容扩展，随本版记录）
+
+### Changed
+- DSH 插件启动日志补充人格记忆状态；数据源可保存列表包含「人格记忆」
+- 文档明确模块分工：`permanent-memory` 主体为事件记忆与梯度迁移；人格/情感、技能经验等不可遗忘锚点由独立模块承担
+- 结构冻结口径明确：已有 11 个工具不改名/不删除；新增工具与平级模块允许
+
+### Fixed
+- 自动记忆人格注入测试以较小 `max_inject_chars` 覆盖「带人格超限回退为不带人格注入」路径
+
+
 ## [0.6.0] - 2026-12-22
 
 灰度公测版：类人记忆第一次正式上线自用测试（自动写入 + 自动检索注入）+ 检索性能优化 + 文件结构冻结。

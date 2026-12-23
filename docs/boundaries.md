@@ -142,3 +142,15 @@ v0.5.0 只预留接口与配置位，不实现能力、不改默认行为：
 - **性能特征（已知）**：饱和查询（10k 条均含共同关键词）下检索 ~7ms；真实命中率下更低；写入/保存/加载保持线性。dedup key 缓存带来约 3.5KB/条内存成本，属预期。
 - **结构冻结**：目录结构、公开导出、配置 schema、公共服务/Store 签名、DSH 工具集合（11 个）、环境变量表已冻结；后续只新增平级模块，不做已有目录搬家与导出改名（2.0.0 除外）。
 - **未启用项**：小闹钟（阶段3）、人格/情感记忆正式实现（阶段3，仅预留 persona 段位）、向量库实现与向量召回接入（阶段3，仅预留接口位与配置）、上下文切片语义召回增强（阶段3）、工具合并精简（1.0.0 前）、npm 发布与宣传（本轮仅 GitHub Release）。
+
+## 14. 人格/情感记忆（v0.7.0）
+
+- **独立模块**：`src/persona/`（types / config / store / service / __tests__），与 `permanent-memory`（事件记忆与梯度迁移）分离，不参与记忆评分、权重衰减与迁移；`PermanentMemoryService.identity_config` 保留兼容，新人设优先使用 persona 模块，二者可共存。
+- **多 profile 并存、显式切换**：不按"工作模式/陪伴模式"硬编码；由显式 `switch` / 代码指定 active profile；上下文有限时通过显式选择与 `max_persona_chars` 预算控制，不自动挤占项目信息。
+- **不自动推断**：不自动推断用户情绪、不自动改变人格；无 active profile 或模块关闭时，Prompt 不输出【人格设定】段，行为与 v0.6.0 一致。
+- **持久化**：独立文件 `<dataDir>/persona.json`（不混入 `permanent-memory.json`），跟随 `GMS_PERSIST`；原子写 + 加载清洗；加载失败禁用其自动保存并告警，不覆盖原文件。
+- **Prompt 渲染**：`MemoryContextBuilder` 可选第三参数 `personaProvider`；来源优先级 `permanent.persona` > `personaProvider`；无内容自动省略；超 `max_persona_chars` 时按 边界→观点→表达→特质→名称 顺序裁剪。
+- **自动记忆注入**：默认不附带人格段；`GMS_PERSONA_AUTO_INJECT=1/true` 时在 `<system-reminder>` 内、`<memory-context>` 之前附加人格段；带人格超 `max_inject_chars` 时回退为不带人格的注入文本。
+- **开关**：`GMS_PERSONA=0/false/off` 关闭模块；`GMS_PERSONA_AUTO_INJECT` 控制自动注入附带人格段（默认关闭）。
+- **工具**：新增 `persona`（action: get / set / switch / list / remove / disable），工具总数 11 → 12；已有 11 个工具不改名、不删除。
+- **未做**：小闹钟（后续）、向量召回接入（后续，保持预留接口与默认 Noop）、上下文切片语义优化（后续）、工具合并精简（1.0.0 前）、npm 发布与宣传。

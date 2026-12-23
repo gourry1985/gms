@@ -1,10 +1,10 @@
 # GMS — Gradient Memory System
 
-类人梯度记忆系统：配置驱动的多层级记忆存储、压缩、迁移与检索，附带自动记忆写入/检索注入、短期上下文切片、跨域上下文编排、任务级过程记忆与文件级记忆治理。
+类人梯度记忆系统：配置驱动的多层级记忆存储、压缩、迁移与检索，附带人格/情感记忆、自动记忆写入/检索注入、短期上下文切片、跨域上下文编排、任务级过程记忆与文件级记忆治理。
 
 优先适配 DSH（DeepSeek Shell），也可作为独立的 TypeScript 库嵌入其它 AI 应用。
 
-> **灰度公测版（0.6.x）**：类人记忆第一次正式上线自用测试——默认自动写入、自动检索并注入记忆上下文；文件结构与公开契约已冻结，后续扩展只新增平级模块，不做已有目录搬家（2.0.0 除外）。
+> **阶段3 版本（0.7.x）**：新增人格/情感记忆独立模块（多 profile、显式切换、独立持久化）。结构冻结继续有效：已有目录、公开导出、配置 schema、已有工具不改名不删除；新增模块与工具允许。
 
 ## 设计定位
 
@@ -30,6 +30,12 @@ GMS 只做**证据整理**，不做**事实裁决**：
 
 GMS 不会替调用方回答"哪条记忆是对的"。冲突如何裁决、如何回复用户，由外部 AI 或上层业务决定。
 
+### 模块分工
+
+- `permanent-memory` 主体：**事件记忆与梯度迁移**（L1→L2→L3 衰减/迁移/提纯、事件/约定等）。
+- **不可遗忘的锚点**由独立模块承担：人格/情感记忆（`src/persona/`）、技能记忆域等。
+- `PermanentMemoryService.identity_config` 保留兼容；新人设优先使用 `persona` 模块，二者可共存。
+
 ## 特性
 
 - **配置驱动多层级**：层级数量、容量、阈值、权重衰减、提纯规则全部在 `layers` 配置中定义，新增层级无需改代码
@@ -38,14 +44,15 @@ GMS 不会替调用方回答"哪条记忆是对的"。冲突如何裁决、如�
 - **同源去重**：实体集合 + 内容指纹，同源只保留最高保真版本
 - **永久 + 梯度双存储**：永久实体记忆与梯度记忆统一调度
 - **技能记忆域**：支持 `general` / `skill` 双域独立存储与路由；按 `memory_id` 跨域自动查找操作
-- **自动记忆（默认开启）**：`agent/pre-step` 中对 user 消息自动写入（沿用 DialogWriter 规则）并自动检索，命中则以 `<system-reminder><memory-context>` 注入到当前 user 消息之前；无命中不注入；全程有 `[gms][auto-memory]` 日志可观察
-- **跨域记忆上下文编排**：`MemoryContextBuilder` 聚合永久基底 + 通用域 + 技能域召回，按需输出记忆档案
+- **人格/情感记忆（v0.7.0）**：独立模块 `src/persona/`，多套 profile 并存、显式切换 active、独立持久化 `persona.json`；在上下文 Prompt 中以【人格设定】段输出（受 `max_persona_chars` 限制）
+- **自动记忆（默认开启）**：`agent/pre-step` 中对 user 消息自动写入（沿用 DialogWriter 规则）并自动检索，命中则以 `<system-reminder><memory-context>` 注入到当前 user 消息之前；无命中不注入；可选附带人格段（`GMS_PERSONA_AUTO_INJECT=1`，默认关闭）
+- **跨域记忆上下文编排**：`MemoryContextBuilder` 聚合永久基底 + 人格设定（如有）+ 通用域 + 技能域召回，按需输出记忆档案
 - **短期上下文切片**：自动切分对话为话题切片，只保存原文、不改写；按需生成受控上下文窗口；默认内存存储，可选按会话原子落盘；安全截断替换默认关闭
 - **任务级过程记忆**：临时工作台，记录多步任务过程（输入/观察/思考/动作/结果），任务结束销毁；纯内存、不落盘、不进入长期技能记忆
 - **语义增强（可选）**：`SemanticExtractor` 可选接入 DSH，默认关闭；开启后为写入补全标签、为检索生成扩展特征，模型不可用时自动降级并冷却
 - **DSH 持久化闭环**：默认落盘到 `~/.dsh/gms-data`（可用 `GMS_DATA_DIR` 覆盖、`GMS_PERSIST=0/false/off` 关闭）；写入后 debounce 原子保存、退出 flush、加载失败的数据源禁用自动保存
 - **文件级记忆治理**：导出 / 导入记忆包（可导入前备份）、清空记忆（需显式 `confirm: true`）
-- **预留接口位（阶段3）**：向量召回 `VectorIndexAdapter`（默认 Noop，禁用）；人格/情感记忆在上下文 Prompt 预留【人格设定】段位
+- **预留接口位（后续）**：向量召回 `VectorIndexAdapter`（默认 Noop，禁用）
 - **可观测**：容量快照、操作指标、审计日志（可选）
 - **ESM + TypeScript**：完整类型导出，Node.js >= 22.6
 
@@ -116,7 +123,42 @@ service.migrateUp({
 });
 ```
 
-## 自动记忆（v0.6.0 主线，默认开启）
+## 人格/情感记忆（v0.7.0）
+
+独立模块，不参与记忆评分与衰减；多套 profile 并存，显式切换 active；不按"工作/陪伴模式"硬编码。
+
+```ts
+import {
+  PersonaStore,
+  PersonaService,
+  MemoryContextBuilder,
+} from '@gourry1985/gms';
+
+const personaService = new PersonaService(new PersonaStore());
+
+const p = personaService.setPersona({
+  name: '工程助手',
+  role: '技术协作',
+  traits: ['严谨', '简洁'],
+  speech_style: '少寒暄，先给结论',
+  opinion_style: '观点明确，附理由与风险',
+  boundaries: ['不编造事实'],
+});
+
+personaService.switchPersona(p.persona_id);
+
+// 接入上下文编排（可选第三参数）；有 active persona 时输出【人格设定】段
+const builder = new MemoryContextBuilder(permanentService, gradientService, personaService);
+const res = builder.build({ query: '项目A什么时候交付' });
+console.log(res.prompt);
+```
+
+- 持久化：独立文件 `<dataDir>/persona.json`，跟随 `GMS_PERSIST`；原子写 + 加载清洗；加载失败禁用其自动保存。
+- 渲染预算：`max_persona_chars`（默认 1200），超限按 边界→观点→表达→特质→名称 顺序裁剪。
+- 自动注入：默认**不**在自动记忆注入中附带人格段；`GMS_PERSONA_AUTO_INJECT=1/true` 开启后，人格段放在 `<system-reminder>` 内、`<memory-context>` 之前；若带人格超过 `max_inject_chars` 则回退为不带人格的注入文本。
+- 模块关闭：`GMS_PERSONA=0/false/off`。
+
+## 自动记忆（默认开启）
 
 对单条 user 消息自动完成：**检索 → 注入 → 写入**（非 DSH 平台可直接用 `AutoMemoryService`）：
 
@@ -154,35 +196,28 @@ const res = autoMemory.processUserMessage({
   session_id: 'session_1',
   content: '项目A什么时候交付',
 });
-console.log(res.retrieve.inject_text); // <system-reminder><memory-context>…</memory-context></system-reminder>
-console.log(res.write);                // { written, memory_id? }
+console.log(res.retrieve.inject_text);
+console.log(res.write);
 ```
 
 说明：
 
 - 先检索后写入，当前消息不会自己命中自己；
-- 自动检索为直接检索（`force`，不依赖触发词），无命中不注入，不返回「未检索到」兜底，避免每轮噪声；
-- 自动写入沿用 `DialogWriter` 规则（触发词 / 排除词 / 24h 去重）；`dialog_writer.trigger_keywords.fact` 已去掉单字 `是`、`在`，保留短语；可按需在配置里调整触发/排除词；
+- 自动检索为直接检索（`force`，不依赖触发词），无命中不注入；
+- 自动写入沿用 `DialogWriter` 规则；`dialog_writer.trigger_keywords.fact` 已去掉单字 `是`、`在`；
 - 注入文本超过 `max_inject_chars`（默认 4000）时跳过注入；
-- 注入消息与 `<system-reminder>` 会被护栏识别，后续切片记录与自动写入自动跳过；
-- 日志统一前缀 `[gms][auto-memory]`：`retrieve:`、`write ok:` / `write skipped:`、`guard:`。
+- 注入消息与 `<system-reminder>` 被护栏识别，后续切片记录与自动写入自动跳过；
+- 日志前缀 `[gms][auto-memory]`。
 
 ## 跨域记忆上下文
 
 ```ts
-import {
-  PermanentMemoryService,
-  PermanentMemoryStore,
-  MemoryContextBuilder,
-} from '@gourry1985/gms';
-
-const permanentService = new PermanentMemoryService(new PermanentMemoryStore());
-const builder = new MemoryContextBuilder(permanentService, service);
+const builder = new MemoryContextBuilder(permanentService, service, personaService);
 
 // 单域路由（默认，向后兼容）
 const single = builder.build({ query: '项目A交付' });
 
-// 聚合通用域 + 技能域，永久基底始终在最前
+// 聚合通用域 + 技能域，永久基底与人格设定在最前
 const all = builder.build({ query: '项目A 部署', include_all_domains: true });
 console.log(all.prompt);
 ```
@@ -208,14 +243,11 @@ taskService.endTask(task_id, 'completed');
 
 ## 上下文切片（短期上下文窗口）
 
-上下文切片是与长期记忆平行的独立模块，用于在长对话中保持单话题连贯、控制 token 成本，不写入记忆库，也不修改 DSH 的对话历史（默认只记录）。
-
 ```ts
 import { ContextSliceStore, ContextSliceService } from '@gourry1985/gms';
 
-// 默认纯内存；需要重启后可读时开启落盘
 const sliceStore = new ContextSliceStore({
-  persist_enabled: false,          // 默认关闭
+  persist_enabled: false,
   // persist_dir: './data/context-slices',
 });
 const sliceService = new ContextSliceService(sliceStore);
@@ -226,22 +258,17 @@ sliceService.recordMessage('session_1', {
   timestamp: Date.now(),
 });
 
-// 查看切片诊断快照（只读）
 console.log(sliceService.getSessionSnapshot('session_1'));
-
-// 生成受控上下文窗口
 const window = sliceService.buildContextWindow('session_1');
 ```
 
 ### DSH 中的上下文切片
 
-- 只读诊断工具 `inspect_context_slices`：查看当前会话切片与窗口结果。
+- 只读诊断工具 `inspect_context_slices`。
 - `agent/pre-step` 适配默认 `enable_replace: false`（只记录切片，不替换发给模型的消息）。
-- 安全截断替换：显式开启（代码 `enable_replace: true` 或环境变量 `GMS_ENABLE_CONTEXT_REPLACE=1`）后，仅在无 tool 链且对话消息超出窗口字符预算时，原地截断 `decision.messages` 中的历史对话消息；否则安全跳过。
+- 安全截断替换：显式开启（`enable_replace: true` 或 `GMS_ENABLE_CONTEXT_REPLACE=1`）后，仅在无 tool 链且对话超窗口字符预算时，原地截断 `decision.messages` 中的历史对话消息；否则安全跳过。
 
 ### 本地阅读切片文件
-
-当 `persist_enabled: true` 时，每个会话保存为一个 JSON 文件到 `persist_dir`（默认 `./data/context-slices`）。可用脚本以人类可读格式查看：
 
 ```bash
 npx tsx scripts/read-context-slices.ts
@@ -261,23 +288,17 @@ const governance = new MemoryGovernanceService({
   contextSliceStore: sliceStore,
 });
 
-// 导出记忆包（对象或文件，原子写）
 const bundle = governance.exportMemoryBundle();
 await governance.exportMemoryBundleToFile('./backups/gms-bundle.json');
-
-// 从文件导入（可选导入前备份当前数据）
 await governance.importMemoryBundleFromFile('./backups/gms-bundle.json', {
   backupFilePath: './backups/gms-before-import.json',
 });
-
-// 清空记忆：必须显式 confirm: true；默认清梯度/技能/上下文切片
-// include_permanent: true 时清空永久实体与能力，保留身份设定与元认知规则
 governance.clearMemoryData({ confirm: true });
 ```
 
 ## 示例
 
-仓库自带五个可运行示例：
+仓库自带六个可运行示例：
 
 ```bash
 # 最小用法：写入 → 检索 → 容量 → 记忆档案
@@ -292,11 +313,14 @@ npx tsx examples/context-slice-demo.ts
 # 多域记忆闭环：通用域/技能域、跨域按 ID 操作、跨域上下文、导出/清空/导入
 npx tsx examples/multi-domain-persistence.ts
 
-# 任务级过程记忆：start → step → get → end → list，演示与长期记忆隔离
+# 任务级过程记忆：start → step → get → end → list
 npx tsx examples/task-memory-demo.ts
+
+# 人格/情感记忆：多 profile、切换、Prompt 段渲染
+npx tsx examples/persona-demo.ts
 ```
 
-五个示例均纯内存运行，不依赖本地模型或外部服务。
+六个示例均纯内存运行，不依赖本地模型或外部服务。
 
 ## 在 DSH 中使用
 
@@ -308,12 +332,12 @@ npx tsx examples/task-memory-demo.ts
       name: './lib/dsh-plugin.js'
       config:
         greeting: 'GMS 梯度记忆系统已加载。'
-        version: '0.6.0'
+        version: '0.7.0'
 ```
 
 本地开发：`npm run build` 后重启 DSH。
 
-### 注册的 11 个工具
+### 注册的 12 个工具
 
 - `search_memory`：按域路由检索记忆
 - `add_memory`：写入新记忆（按域路由）
@@ -321,11 +345,12 @@ npx tsx examples/task-memory-demo.ts
 - `boost_memory`：加固记忆（跨域按 ID）
 - `forget_memory`：删除记忆（跨域按 ID）
 - `inspect_context_slices`：只读诊断当前会话上下文切片
-- `get_memory_context`：按需获取跨域记忆上下文 Prompt（永久基底 + 通用 + 技能）
-- `dialog_write`：按对话写入规则判定并写入（触发词/排除词/去重窗口）
+- `get_memory_context`：按需获取跨域记忆上下文 Prompt（永久基底 + 人格设定（如有）+ 通用 + 技能）
+- `dialog_write`：按对话写入规则判定并写入
 - `dialog_retrieve`：按对话检索规则判定并返回记忆上下文
-- `get_memory_metrics`：只读监控快照（各层容量/使用率/操作计数；`total_write_count` / `total_search_count` 已接入 DSH 工具调用路径，`total_migrate_count` 当前 DSH 侧无迁移触发入口，为预留不计数）
+- `get_memory_metrics`：只读监控快照（各层容量/使用率/操作计数）
 - `task_memory`：任务级过程记忆（action: start / step / get / end / list）
+- `persona`：人格/情感记忆（action: get / set / switch / list / remove / disable）
 
 > 自动记忆（写入 + 检索注入）在 `agent/pre-step` 中自动执行，不依赖 AI 调用上述工具。
 
@@ -339,16 +364,17 @@ npx tsx examples/task-memory-demo.ts
 | `GMS_AUTO_MEMORY_WRITE` | `0` / `false` / `off` 单独关闭自动写入 | 开启 |
 | `GMS_AUTO_MEMORY_RETRIEVE` | `0` / `false` / `off` 单独关闭自动检索注入 | 开启 |
 | `GMS_AUTO_MEMORY_MAX_INJECT_CHARS` | 注入文本字符上限 | `4000` |
+| `GMS_PERSONA` | `0` / `false` / `off` 关闭人格/情感记忆模块 | 开启 |
+| `GMS_PERSONA_AUTO_INJECT` | `1` / `true` 在自动记忆注入中附带人格段 | 关闭 |
 | `GMS_ENABLE_CONTEXT_REPLACE` | `1` / `true` 开启上下文切片安全截断替换 | 关闭 |
 | `GMS_SEMANTIC_EXTRACT` | `1` / `true` 开启语义提取增强（可选，本地模型） | 关闭 |
 | `GMS_SEMANTIC_BASE_URL` | 覆盖语义模型服务地址 | `http://127.0.0.1:11434/v1` |
 | `GMS_SEMANTIC_MODEL` | 覆盖语义模型名 | `qwen3.5:4b` |
 | `GMS_SEMANTIC_TIMEOUT_MS` | 覆盖语义模型超时毫秒 | `6000` |
 
-- 数据文件：`gradient-memory.config.json` / `gradient-memory.data.json`、`skill-memory.config.json` / `skill-memory.data.json`、`permanent-memory.json`、`context-slices/`（按会话一个文件）。
+- 数据文件：`gradient-memory.config.json` / `gradient-memory.data.json`、`skill-memory.config.json` / `skill-memory.data.json`、`permanent-memory.json`、`persona.json`、`context-slices/`（按会话一个文件）。
 - 写入后 debounce 约 1s 原子保存；退出/重载时 flush；加载失败的数据源禁用自动保存并告警，避免空数据覆盖原文件。
-- 自动记忆日志前缀 `[gms][auto-memory]`，可在 DSH 日志中观察写入与注入情况，非 DSH 平台也可通过传入的 `logger` 观察。
-- 语义增强开启后若模型不可用，首次失败会进入 60s 冷却，期间直接走原字面/标签检索，不阻塞对话。
+- 自动记忆日志前缀 `[gms][auto-memory]`；语义增强开启后模型不可用会进入 60s 冷却。
 
 ## 性能基线（v0.6.0）
 
@@ -361,7 +387,6 @@ npx tsx examples/task-memory-demo.ts
 | 10,000 | 0.0078ms | 17.18ms → 7.07ms | 21.91ms / 4.06MB | 31.38ms |
 
 - 优化手段：条目级小写内容/标签缓存 + dedup key 缓存 + 跨层内层跳过排序 + 空层快速跳过 + TopK 选择替代全排序；
-- 检索耗时相对 0.5.0 降低约 54%~62%；以上为饱和查询极端场景，真实查询命中率下耗时更低；
 - 写入、保存、加载保持线性且量级可接受；不引入外部依赖。
 
 ## 核心概念
@@ -369,6 +394,7 @@ npx tsx examples/task-memory-demo.ts
 - **梯度层（layer）**：由 `GradientLayerConfig` 描述，包含容量、迁移阈值、保真等级、权重衰减、提纯规则、排序优先级
 - **保真等级（fidelity_level）**：数字越小保真越高；层级固有属性，不在单条记忆上重复存储
 - **永久记忆**：`PermanentMemoryStore` 管理的核心实体，检索优先级高于梯度记忆
+- **人格/情感记忆**：独立模块 `src/persona/`，用户显式配置与切换；不参与记忆评分与衰减
 - **提纯**：向高层迁移时按目标层规则压缩，刚性原则为只减不增
 - **自动记忆**：对 user 消息自动检索注入 + 自动写入；默认开启，可用环境变量或配置关闭/调参
 - **上下文切片**：把连续对话按规则切成话题切片，只保存原文，用于生成受控上下文窗口；与长期记忆平行、互不耦合
@@ -377,18 +403,19 @@ npx tsx examples/task-memory-demo.ts
 
 ## 配置
 
-默认配置位于 `src/permanent-memory/config/gradient-memory.default.ts`，通过 `DEFAULT_GRADIENT_CONFIG` 导出。上下文切片默认配置位于 `src/context-slice/context-slice.default.ts`，通过 `DEFAULT_CONTEXT_SLICE_CONFIG` 导出；自动记忆默认配置位于 `src/auto-memory/config/auto-memory.default.ts`。主要配置块：
+默认配置位于 `src/permanent-memory/config/gradient-memory.default.ts`，通过 `DEFAULT_GRADIENT_CONFIG` 导出。上下文切片默认配置位于 `src/context-slice/context-slice.default.ts`；自动记忆默认配置位于 `src/auto-memory/config/auto-memory.default.ts`；人格默认配置位于 `src/persona/config/persona.default.ts`。主要配置块：
 
 - `layers`：层级数组（新增层级只改这里）
 - `recall_top_n` / `min_relevance_score`：召回数量与最低相关度
 - `weight`：初始权重公式、确认加固、三档调整值
 - `conflict_detection`：矛盾词与重复相似度阈值
 - `migration` / `merge_enhance`：迁移与异步合并增强
-- `scheduler` / `dialog_writer` / `dialog_retriever`：调度与对话读写规则（自动记忆沿用这里的触发词/排除词/去重窗口；可按需调整）
+- `scheduler` / `dialog_writer` / `dialog_retriever`：调度与对话读写规则
 - `confidence` / `correction`：话术与纠正意图配置
 - `audit_log`：审计日志开关
-- `vector_search`：向量召回预留配置（**阶段3 预留；默认 `enabled: false`，当前不生效、不参与检索**）
+- `vector_search`：**阶段3 预留；默认 `enabled: false`，当前不生效、不参与检索**
 - 上下文切片：`max_slice_turns`、`max_slice_chars`、`max_active_slices`、`max_total_slices`、`slice_ttl_ms`、`time_gap_threshold_ms`、`switch_keywords`、`similarity_threshold`、`max_recall_slices`、`max_window_chars`、`persist_enabled`、`persist_dir`、`integration_mode`
+- 人格：`enabled`、`max_persona_chars`、`auto_inject`、`persist_enabled`、`persist_dir`
 
 ## 顶层导出
 
@@ -402,14 +429,15 @@ npx tsx examples/task-memory-demo.ts
 - `MemoryContextBuilder` / `MemoryGovernanceService`
 - `TaskMemoryStore` / `TaskMemoryService`
 - `AutoMemoryService` / `wrapMemoryContext` / `DEFAULT_AUTO_MEMORY_CONFIG` / `resolveAutoMemoryConfig`
+- `PersonaStore` / `PersonaService` / `DEFAULT_PERSONA_CONFIG` / `resolvePersonaEnvConfig`
 - `ContextSliceStore` / `ContextSliceService` / `formatSessionTranscript` / `attachContextSliceToDsh`
 - `SemanticExtractor` / `SemanticEnhancer` / `resolveSemanticExtractorConfig`
 - `NoopVectorIndexAdapter`
 - `DEFAULT_GRADIENT_CONFIG`、`DEFAULT_PERMANENT_MEMORY`、`DEFAULT_MODULE_CONFIG`、`DEFAULT_SKILL_CONFIG`、`DEFAULT_CONTEXT_SLICE_CONFIG`、`DEFAULT_TASK_MEMORY_CONFIG`、`DEFAULT_SEMANTIC_CONFIG`
 - `DEFAULT_CONFIG_PATH`、`DEFAULT_DATA_PATH`
-- 全部公开类型（`GradientLayerConfig`、`GradientLayerItem`、`GradientMemoryConfig`、`ContextSliceConfig`、`TaskMemoryConfig`、`AutoMemoryConfig` 等）
+- 全部公开类型（含 `PersonaConfig`、`PersonaProfile`、`PersonaContext`、`AutoMemoryConfig`、`ContextSliceConfig`、`TaskMemoryConfig` 等）
 
-## 仓库结构（v0.6.0 冻结）
+## 仓库结构（结构冻结）
 
 ```text
 examples/
@@ -418,21 +446,23 @@ examples/
   context-slice-demo.ts         # 上下文切片示例
   multi-domain-persistence.ts   # 多域闭环与治理示例
   task-memory-demo.ts           # 任务级过程记忆示例
+  persona-demo.ts               # 人格/情感记忆示例
 scripts/
   read-context-slices.ts        # 上下文切片文件可读渲染工具
   bench-baseline.ts             # 性能/容量基线测量脚本
 src/
   dsh-plugin.ts                 # DSH 插件入口
   index.ts                      # 库入口
-  permanent-memory/             # 长期记忆：梯度/永久/技能域、检索、迁移、治理、上下文编排
+  permanent-memory/             # 长期记忆：事件记忆与梯度迁移、检索、治理、上下文编排
   context-slice/                # 短期上下文切片
   task-memory/                  # 任务级过程记忆（独立模块）
   auto-memory/                  # 自动记忆编排（写入 + 检索注入）
+  persona/                      # 人格/情感记忆（独立模块）
   utils/                        # 语义提取等通用工具
-  extensions/                   # 扩展占位（小闹钟，阶段3）
+  extensions/                   # 扩展占位（小闹钟，后续）
 ```
 
-冻结承诺：0.6.0 之后只允许新增平级模块目录或模块内文件，不迁移/改名已有顶层目录与公开导出（2.0.0 除外）。
+冻结承诺：已有目录、公开导出、配置 schema、已有 DSH 工具不改名、不删除、不改语义；后续扩展只新增平级模块目录或模块内文件（2.0.0 除外）。
 
 ## 开发
 
