@@ -11,9 +11,15 @@ export interface AutoMemoryConfig {
   retrieve_enabled: boolean;
   /** 注入文本字符上限，超过则跳过注入；默认 4000 */
   max_inject_chars: number;
+  /** 写入前 LLM 判定开关（v0.8.0）；默认 false，DSH 层由 GMS_LLM_MEMORY + GMS_LLM_WRITE_JUDGE 打开 */
+  llm_judge_enabled?: boolean;
+  /** LLM 判定失败/降级后的冷却时间（毫秒）；默认 60000 */
+  llm_judge_cooldown_ms?: number;
 }
 
-export type AutoMemoryWriteReason = 'disabled' | 'filtered' | 'duplicate' | 'error' | 'guard';
+export type AutoMemoryWriteReason =
+  'disabled' | 'filtered' | 'duplicate' | 'error' | 'guard' | 'llm_filtered';
+
 export type AutoMemoryRetrieveReason = 'disabled' | 'no_hit' | 'too_long' | 'error' | 'guard';
 
 export interface AutoMemoryWriteResult {
@@ -48,6 +54,18 @@ export interface AutoMemoryPersonaProvider {
   getActivePersonaContext(): PersonaContextLike | null;
 }
 
+/** LLM 写入判定结果（与 SemanticExtractor.judgeMemoryValue 兼容） */
+export interface AutoMemoryValueJudgeResult {
+  keep: boolean;
+  reason: string;
+  degraded?: boolean;
+}
+
+/** 与 SemanticExtractor 兼容的最小接口；便于测试与替代实现 */
+export interface AutoMemoryValueJudge {
+  judgeMemoryValue(text: string): Promise<AutoMemoryValueJudgeResult>;
+}
+
 export interface AutoMemoryServiceDeps {
   gradientService: GradientMemoryService;
   dialogWriter: DialogWriterService;
@@ -61,4 +79,6 @@ export interface AutoMemoryServiceDeps {
   personaProvider?: AutoMemoryPersonaProvider;
   /** 是否在注入文本前附加人格段；默认 false */
   persona_auto_inject?: boolean;
+  /** 可选：LLM 写入判定器（SemanticExtractor 实现 judgeMemoryValue） */
+  valueJudge?: AutoMemoryValueJudge;
 }

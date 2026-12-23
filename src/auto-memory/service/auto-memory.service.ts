@@ -7,8 +7,6 @@ import type {
 
 /**
  * 将记忆上下文包裹为可注入模型的 system-reminder 文本
- * - 外层 <system-reminder> 供 DSH 适配器与切片识别并跳过记录
- * - 内层 <memory-context> 标识这是记忆上下文
  */
 export function wrapMemoryContext(formattedText: string): string {
   const trimmed = (formattedText ?? '').trim();
@@ -56,31 +54,84 @@ function renderPersonaSection(persona: PersonaContextLike): string {
  * 自动记忆编排服务（非 DSH 可测）
  * 对单条 user 消息：
  * 1) 先自动检索（force，跳过触发词），命中则在字符上限内生成注入文本
- * 2) 再自动写入（沿用 DialogWriter 触发词/排除词/24h 去重规则）
- * 3) 全程通过 logger 输出可观察日志
+ * 2) 可选 LLM 写入判定（通过外部注入的 valueJudge；冷却与降级内置）
+ * 3) 再自动写入（沿用 DialogWriter 触发词/排除词/24h 去重规则；LLM keep=true 才进入本步）
+ * 4) 全程通过 logger 输出可观察日志
  */
 export class AutoMemoryService {
   private readonly deps: AutoMemoryServiceDeps;
+  /** 冷却结束时间戳（毫秒）；< now 表示无冷却 */
+  private judgeCooldownUntil = 0;
 
   constructor(deps: AutoMemoryServiceDeps) {
     this.deps = deps;
+  }
+
+  private emitLog(msg: string): string {
+    const line = `[gms][auto-memory] ${msg}`;
+    try {
+      if (this.deps.logger) this.deps.logger(line);
+      else console.debug(line);
+    } catch {
+      // ignore
+    }
+    return line;
+  }
+
+  /**
+   * 是否有可用的 LLM 写入判定
+   */
+  hasLlmJudge(): boolean {
+    if (!this.deps.config.llm_judge_enabled) return false;
+    if (!this.deps.valueJudge) return false;
+    if (Date.now() < this.judgeCooldownUntil) return false;
+    return true;
+  }
+
+  /**
+   * 执行一次 LLM 写入判定（含冷却与降级）
+   * - 未开启/提供器缺失：返回 { keep: true, reason: 'judge_disabled' }（视为不过滤）
+   * - 冷却中：返回 { keep: true, reason: 'judge_cooldown' }
+   * - 模型返回 degraded：进入冷却，视为 keep=true
+   * - 模型异常：进入冷却，视为 keep=true
+   */
+  async judgeWriteValue(text: string): Promise<{ keep: boolean; reason: string }> {
+    const config = this.deps.config;
+    if (!config.llm_judge_enabled || !this.deps.valueJudge) {
+      return { keep: true, reason: 'judge_disabled' };
+    }
+    const now = Date.now();
+    if (now < this.judgeCooldownUntil) {
+      this.emitLog('judge: cooldown active, skip');
+      return { keep: true, reason: 'judge_cooldown' };
+    }
+    const cd = config.llm_judge_cooldown_ms ?? 60000;
+    try {
+      const res = await this.deps.valueJudge.judgeMemoryValue(text);
+      if (res.degraded) {
+        this.judgeCooldownUntil = now + cd;
+        this.emitLog(`judge: degraded (${res.reason}), cooldown ${cd}ms`);
+        return { keep: true, reason: `degraded: ${res.reason}` };
+      }
+      this.emitLog(`judge: keep=${res.keep} reason=${res.reason}`);
+      return { keep: res.keep, reason: res.reason };
+    } catch (e) {
+      this.judgeCooldownUntil = now + cd;
+      this.emitLog(`judge: error (${(e as Error).message}), cooldown ${cd}ms`);
+      return { keep: true, reason: `error: ${(e as Error).message}` };
+    }
   }
 
   processUserMessage(params: {
     session_id: string;
     content: string;
     timestamp?: number;
+    /** 可选：由调用方预计算的 LLM 写入判定结果；keep=false 时直接过滤写入（不影响检索） */
+    pre_write_judge?: { keep: boolean; reason: string };
   }): AutoMemoryResult {
     const logs: string[] = [];
     const log = (msg: string): void => {
-      const line = `[gms][auto-memory] ${msg}`;
-      logs.push(line);
-      try {
-        if (this.deps.logger) this.deps.logger(line);
-        else console.debug(line);
-      } catch {
-        // ignore logger failure
-      }
+      logs.push(this.emitLog(msg));
     };
 
     const content = params.content.trim();
@@ -108,7 +159,6 @@ export class AutoMemoryService {
         } else {
           let injectText = wrapMemoryContext(res.formatted_text);
 
-          // 可选：在记忆上下文前附加人格段（默认关闭；超长时回退为不带人格的注入）
           if (this.deps.persona_auto_inject && this.deps.personaProvider) {
             try {
               const personaCtx = this.deps.personaProvider.getActivePersonaContext();
@@ -155,11 +205,16 @@ export class AutoMemoryService {
       }
     }
 
-    // 2. 再写入
+    // 2. 写入：LLM 预判定（如有）→ DialogWriter 规则
     let write: AutoMemoryResult['write'];
     if (!this.deps.config.enabled || !this.deps.config.write_enabled) {
       write = { written: false, reason: 'disabled' };
       log('write: disabled');
+    } else if (params.pre_write_judge && !params.pre_write_judge.keep) {
+      log(
+        `write skipped: llm judge not keep (${params.pre_write_judge.reason}) preview=${content.slice(0, 20)}`
+      );
+      write = { written: false, reason: 'llm_filtered' };
     } else {
       try {
         const res = this.deps.dialogWriter.writeSingle({
