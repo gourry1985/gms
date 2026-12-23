@@ -51,7 +51,17 @@ export class GradientMemoryStore {
       this.config = { ...DEFAULT_GRADIENT_CONFIG, ...parsed };
 
       // 清理旧配置中遗留的单字触发词（长度 ≤ 1），避免运行时几乎每句命中
-      this.sanitizeLegacyTriggerKeywords();
+      const legacyTriggerCleaned = this.sanitizeLegacyTriggerKeywords();
+
+      // 6-2b：检测到旧版单字触发词 → 说明是旧配置；旧配置里的 enable_auto_trigger: false
+      // 视为旧默认值，迁为当前默认 true（v0.7.0 6-2 的默认值升级对老用户生效）。
+      // 无旧特征（新配置或用户改过触发词）→ 保留原值，视为用户显式设置。
+      if (legacyTriggerCleaned && this.config.migration.enable_auto_trigger === false) {
+        this.config.migration.enable_auto_trigger = true;
+        console.warn(
+          '[GradientMemory] 旧配置迁移: migration.enable_auto_trigger false → true（检测到旧版单字触发词，视为旧默认升级）'
+        );
+      }
 
       // 加载外部配置后重新校验
       validateLayerConfig(this.config.layers);
@@ -273,7 +283,7 @@ export class GradientMemoryStore {
    * - 全部移除后保留空数组，不回退默认值
    * - 不修改磁盘文件，仅作用于内存配置
    */
-  private sanitizeLegacyTriggerKeywords(): void {
+  private sanitizeLegacyTriggerKeywords(): boolean {
     const removed: string[] = [];
 
     const cleanArray = (arr: string[] | undefined, label: string): string[] | undefined => {
@@ -316,7 +326,9 @@ export class GradientMemoryStore {
 
     if (removed.length > 0) {
       console.warn(`[GradientMemory] 已从旧配置中移除单字触发词: ${removed.join(' | ')}`);
+      return true;
     }
+    return false;
   }
 
   // ========== 通用层级访问（标准入口） ==========

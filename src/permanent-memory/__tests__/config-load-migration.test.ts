@@ -178,11 +178,169 @@ async function testModernConfigNoWarn(): Promise<void> {
   });
 }
 
+// 测试4：旧配置含单字触发词 + enable_auto_trigger=false → 迁移为 true + warn
+async function testLegacyConfigMigratesAutoTrigger(): Promise<void> {
+  await withTempDir(async (dir) => {
+    const configPath = path.join(dir, 'gradient-memory.config.json');
+    const dataPath = path.join(dir, 'gradient-memory.data.json');
+
+    const legacyConfig = {
+      dialog_writer: {
+        trigger_keywords: {
+          fact: ['是', '在', '我是'],
+          event: ['明天'],
+          confirm: ['没错'],
+        },
+        exclude_keywords: { greeting: [], emotion: [], trivial: [] },
+        duplicate_window_ms: 86400000,
+      },
+      migration: {
+        enable_auto_trigger: false,
+      },
+    };
+
+    await fs.writeFile(configPath, JSON.stringify(legacyConfig), 'utf-8');
+
+    const store = new GradientMemoryStore();
+    store.setFilePaths(configPath, dataPath);
+
+    const originalWarn = console.warn;
+    const warnLines: string[] = [];
+    console.warn = (...args: unknown[]) => {
+      warnLines.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+    };
+
+    try {
+      await store.loadConfig();
+    } finally {
+      console.warn = originalWarn;
+    }
+
+    assert.equal(
+      store.getConfig().migration.enable_auto_trigger,
+      true,
+      '旧配置（含旧单字触发词）的 enable_auto_trigger=false 应被迁为 true'
+    );
+    assert.ok(
+      warnLines.some((l) => l.includes('旧配置迁移: migration.enable_auto_trigger false → true')),
+      '应输出旧配置迁移 warn'
+    );
+
+    console.log('✅ 配置迁移测试4通过：旧配置 enable_auto_trigger=false 迁为 true');
+  });
+}
+
+// 测试5：旧配置含单字触发词，但 migration.enable_auto_trigger 缺失（走默认 true）→ 不输出迁移 warn
+async function testLegacyConfigNoMigrationWhenDefaultTrue(): Promise<void> {
+  await withTempDir(async (dir) => {
+    const configPath = path.join(dir, 'gradient-memory.config.json');
+    const dataPath = path.join(dir, 'gradient-memory.data.json');
+
+    const legacyConfig = {
+      dialog_writer: {
+        trigger_keywords: {
+          fact: ['是', '在', '我是'],
+          event: [],
+          confirm: [],
+        },
+        exclude_keywords: { greeting: [], emotion: [], trivial: [] },
+        duplicate_window_ms: 86400000,
+      },
+    };
+
+    await fs.writeFile(configPath, JSON.stringify(legacyConfig), 'utf-8');
+
+    const store = new GradientMemoryStore();
+    store.setFilePaths(configPath, dataPath);
+
+    const originalWarn = console.warn;
+    const warnLines: string[] = [];
+    console.warn = (...args: unknown[]) => {
+      warnLines.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+    };
+
+    try {
+      await store.loadConfig();
+    } finally {
+      console.warn = originalWarn;
+    }
+
+    assert.equal(
+      store.getConfig().migration.enable_auto_trigger,
+      true,
+      'enable_auto_trigger 缺失时走默认 true'
+    );
+    assert.equal(
+      warnLines.some((l) => l.includes('旧配置迁移: migration.enable_auto_trigger')),
+      false,
+      '默认已为 true 时不应输出迁移 warn'
+    );
+
+    console.log('✅ 配置迁移测试5通过：enable_auto_trigger 缺失走默认 true，不输出迁移 warn');
+  });
+}
+
+// 测试6：新配置（无单字触发词）+ enable_auto_trigger=false → 保留 false（视为用户显式关闭）
+async function testModernConfigExplicitFalsePreserved(): Promise<void> {
+  await withTempDir(async (dir) => {
+    const configPath = path.join(dir, 'gradient-memory.config.json');
+    const dataPath = path.join(dir, 'gradient-memory.data.json');
+
+    const modernConfig = {
+      dialog_writer: {
+        trigger_keywords: {
+          fact: ['我是', '我叫'],
+          event: ['明天'],
+          confirm: ['没错'],
+        },
+        exclude_keywords: { greeting: [], emotion: [], trivial: [] },
+        duplicate_window_ms: 86400000,
+      },
+      migration: {
+        enable_auto_trigger: false,
+      },
+    };
+
+    await fs.writeFile(configPath, JSON.stringify(modernConfig), 'utf-8');
+
+    const store = new GradientMemoryStore();
+    store.setFilePaths(configPath, dataPath);
+
+    const originalWarn = console.warn;
+    const warnLines: string[] = [];
+    console.warn = (...args: unknown[]) => {
+      warnLines.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+    };
+
+    try {
+      await store.loadConfig();
+    } finally {
+      console.warn = originalWarn;
+    }
+
+    assert.equal(
+      store.getConfig().migration.enable_auto_trigger,
+      false,
+      '新配置（无旧单字触发词）的 enable_auto_trigger=false 应保留，视为用户显式关闭'
+    );
+    assert.equal(
+      warnLines.some((l) => l.includes('旧配置迁移: migration.enable_auto_trigger')),
+      false,
+      '新配置不应输出旧配置迁移 warn'
+    );
+
+    console.log('✅ 配置迁移测试6通过：新配置显式 false 被保留（用户显式关闭生效）');
+  });
+}
+
 async function runConfigMigrationTests(): Promise<void> {
   await testLegacySingleCharTriggerKeywordsRemoved();
   await testAllSingleCharBecomesEmptyArray();
   await testModernConfigNoWarn();
-  console.log('\n🎉 旧配置触发词迁移测试全部通过（3项）');
+  await testLegacyConfigMigratesAutoTrigger();
+  await testLegacyConfigNoMigrationWhenDefaultTrue();
+  await testModernConfigExplicitFalsePreserved();
+  console.log('\n🎉 旧配置触发词迁移测试全部通过（6项）');
 }
 
 runConfigMigrationTests().catch((err) => {

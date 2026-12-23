@@ -144,7 +144,7 @@ v0.5.0 只预留接口与配置位，不实现能力、不改默认行为：
   - `total_migrate_count` 当前 **0 处**：DSH 侧无迁移触发入口，为预留不计数。
   - `migrate_triggered` 语义：`triggerMigrationAsync()` 入口被调用次数；`enable_auto_trigger=true` 下每次 `addMemory` 都可能计入（锁占用时走 `migrate_skipped`）；实际迁移数看 `migrate_migrated_count`。
   - `inspect_context_slices`、`get_memory_metrics`、`task_memory`、`persona` 不计入 write/search。
-- **迁移级联范围**：级联仅作用于梯度记忆 L1→L2→L3；技能域保持单层 `migrateSkillUp`（sl1→sl2）；永久记忆无迁移。同步 `migrateUp()` 单步，异步 `triggerMigrationAsync()` 级联。**默认 `migration.enable_auto_trigger: true`**：写入 L1 达 `trigger_threshold` 时自动触发异步级联迁移；可通过配置显式关闭。
+- **迁移级联范围**：级联仅作用于梯度记忆 L1→L2→L3；技能域保持单层 `migrateSkillUp`（sl1→sl2）；永久记忆无迁移。同步 `migrateUp()` 单步，异步 `triggerMigrationAsync()` 级联。**默认 `migration.enable_auto_trigger: true`**：写入 L1 达 `trigger_threshold` 时自动触发异步级联迁移；可通过配置显式关闭。**旧配置迁移**：磁盘旧配置（含旧版单字触发词）里显式写的 `enable_auto_trigger: false` 在加载时会被视为旧默认并迁为 `true`（不改磁盘文件，仅内存生效）；新配置的显式 `false` 保留（视为用户主动关闭）。
 - **性能特征（已知）**：饱和查询（10k 条均含共同关键词）下检索 ~7ms；真实命中率下更低；写入/保存/加载保持线性。dedup key 缓存带来约 3.5KB/条内存成本，属预期。
 - **结构冻结**：目录结构、公开导出、配置 schema、公共服务/Store 签名、DSH 工具集合（11 个）、环境变量表已冻结；后续只新增平级模块，不做已有目录搬家与导出改名（2.0.0 除外）。
 - **未启用项**：小闹钟（阶段3）、人格/情感记忆正式实现（阶段3，仅预留 persona 段位）、向量库实现与向量召回接入（阶段3，仅预留接口位与配置）、上下文切片语义召回增强（阶段3）、工具合并精简（1.0.0 前）、npm 发布与宣传（本轮仅 GitHub Release）。

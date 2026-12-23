@@ -12,6 +12,7 @@ v0.6.0 遗留修复（待 v0.8.0 发布时合并进对应版本条目）。
 
 ### Fixed
 - 自动记忆写入路径补计 `monitor.recordWrite()`，`get_memory_metrics` 的 `total_write_count` 随自动写入增长
+- 旧磁盘配置里显式 `migration.enable_auto_trigger: false` 覆盖 v0.7.0 新默认 `true` 的问题：加载配置时若检测到旧版单字触发词，把 `enable_auto_trigger: false` 视为旧默认迁为 `true`（仅内存生效、不改磁盘文件）；新配置的显式 `false` 保留为「用户主动关闭」。
 
 ## [0.7.0] - 2026-12-23
 
