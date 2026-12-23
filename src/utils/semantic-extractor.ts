@@ -1,9 +1,19 @@
 /**
  * 通用语义提取工具
- * 基于本地 Ollama 轻量模型实现，提供写入侧标签提取、查询侧语义扩展能力
- * 两类任务独立调用模型、独立目标输出，保证效果；内置超时控制、格式校验、异常兜底
+ * 基于本地 Ollama 轻量模型实现，提供写入侧标签提取 / 写入判定 / 迁移提纯、查询侧语义扩展能力
+ * 各类任务独立调用模型、独立目标输出，保证效果；内置超时控制、格式校验、异常兜底
  * 所有配置参数由外部统一传入，工具内不内置默认值
  */
+import type {
+  GradientLayerItem,
+  PurifyRulesConfig,
+} from '../permanent-memory/types/gradient-layer.types.js';
+import {
+  buildPurifySystemPrompt,
+  buildPurifyUserMessage,
+  parsePurifyOutput,
+} from '../permanent-memory/prompt/gradient-memory-purify.prompt.js';
+import { checkPurifiedByRules } from '../permanent-memory/prompt/gradient-memory-purify.check.js';
 
 // ========== 类型定义 ==========
 /**
@@ -34,6 +44,26 @@ export interface FullExtractResult {
 }
 
 /**
+ * 写入判定结果：判断一句话是否值得写入长期记忆
+ * - keep=true：包含事实/偏好/约定/身份/禁忌/明确观点等有价值信息
+ * - keep=false：纯应答、寒暄、复述、无信息增量的对话
+ * - degraded=true：模型不可用/返回非法，降级为 keep=true（由后续 DialogWriter 规则再过滤）
+ */
+export interface JudgeValueResult {
+  keep: boolean;
+  reason: string;
+  degraded?: boolean;
+}
+
+/**
+ * 迁移提纯结果：摘要内容 + 可选分类标签
+ */
+export interface PurifyMemoryResult {
+  content: string;
+  category_tags?: string[];
+}
+
+/**
  * 语义提取器配置
  * 所有参数由外部配置文件统一管理，工具内不内置默认值
  */
@@ -54,6 +84,8 @@ export interface SemanticExtractorConfig {
   extract_tags_prompt: string;
   /** 查询扩展系统提示词，可配置覆盖 */
   expand_query_prompt: string;
+  /** 写入判定系统提示词（v0.8.0 新增） */
+  judge_value_prompt: string;
 }
 
 // ========== 核心实现类 ==========
@@ -72,7 +104,6 @@ export class SemanticExtractor {
     text: string,
     initTags?: Partial<ExtractTagsResult>
   ): Promise<FullExtractResult> {
-    // 并行执行两次独立提炼，互不阻塞
     const [tagsResult, queryResult] = await Promise.all([
       this.extractTags(text, initTags),
       this.expandQuery(text),
@@ -86,14 +117,11 @@ export class SemanticExtractor {
 
   /**
    * 写入侧：从文本中提取结构化标签（独立调用，单一目标：精准）
-   * @param text 原始文本
-   * @param initTags 调用方已传入的初始标签，合并时优先保留
    */
   async extractTags(
     text: string,
     initTags?: Partial<ExtractTagsResult>
   ): Promise<ExtractTagsResult> {
-    // 超长文本直接跳过，返回初始标签
     if (text.length > this.config.max_chars) {
       console.debug(
         `[SemanticExtractor] 文本超长(${text.length}/${this.config.max_chars})，跳过标签提取`
@@ -106,7 +134,6 @@ export class SemanticExtractor {
       const result = await this._request<ExtractTagsResult>(this.config.extract_tags_prompt, text);
       console.debug('[SemanticExtractor] 标签提取成功，原始返回:', JSON.stringify(result));
 
-      // 格式校验：字段类型校验
       if (
         !Array.isArray(result.entity_tags) ||
         !Array.isArray(result.category_tags) ||
@@ -115,7 +142,6 @@ export class SemanticExtractor {
         throw new Error('标签提取返回字段格式异常');
       }
 
-      // 格式校验：情绪标签枚举范围校验
       const invalidEmotion = result.emotion_tags.some(
         (tag) => !this.config.emotion_enum.includes(tag)
       );
@@ -123,7 +149,6 @@ export class SemanticExtractor {
         throw new Error(`情绪标签超出枚举范围: ${result.emotion_tags.join(',')}`);
       }
 
-      // 与初始标签合并，人工传入优先
       return this._mergeTags(initTags, result);
     } catch (err) {
       const error = err as Error;
@@ -134,10 +159,8 @@ export class SemanticExtractor {
 
   /**
    * 查询侧：对查询进行语义扩展（独立调用，单一目标：扩展）
-   * @param query 原始查询文本
    */
   async expandQuery(query: string): Promise<ExpandQueryResult> {
-    // 空查询/极短查询直接返回，不调用模型
     if (!query.trim() || query.trim().length < 2) {
       console.debug('[SemanticExtractor] 空/极短查询，直接返回兜底结果');
       return {
@@ -152,7 +175,6 @@ export class SemanticExtractor {
       const result = await this._request<ExpandQueryResult>(this.config.expand_query_prompt, query);
       console.debug('[SemanticExtractor] 查询扩展成功，原始返回:', JSON.stringify(result));
 
-      // 格式校验
       if (
         !Array.isArray(result.core_keywords) ||
         !Array.isArray(result.synonyms) ||
@@ -161,7 +183,6 @@ export class SemanticExtractor {
         throw new Error('查询扩展返回字段格式异常');
       }
 
-      // 核心关键词兜底
       if (result.core_keywords.length === 0) {
         result.core_keywords = [query.trim()];
       }
@@ -178,9 +199,91 @@ export class SemanticExtractor {
     }
   }
 
+  /**
+   * 写入判定（v0.8.0 新增）：判断文本是否值得写入记忆
+   * - 空文本 → keep=false
+   * - 超长文本 → keep=true（跳过模型，视为有信息量）
+   * - 模型失败/返回非法 → 降级 keep=true 并标 degraded（由后续 DialogWriter 规则再过滤）
+   */
+  async judgeMemoryValue(text: string): Promise<JudgeValueResult> {
+    const trimmed = (text || '').trim();
+    if (!trimmed) {
+      return { keep: false, reason: 'empty_text' };
+    }
+    if (trimmed.length > this.config.max_chars) {
+      console.debug(
+        `[SemanticExtractor] 文本超长(${trimmed.length}/${this.config.max_chars})，视为有信息量，跳过判定`
+      );
+      return { keep: true, reason: 'too_long_skip_judge' };
+    }
+
+    try {
+      console.debug('[SemanticExtractor] 开始调用写入判定');
+      const result = await this._request<Partial<JudgeValueResult>>(
+        this.config.judge_value_prompt,
+        trimmed
+      );
+      console.debug('[SemanticExtractor] 写入判定成功，原始返回:', JSON.stringify(result));
+
+      if (typeof result.keep !== 'boolean') {
+        throw new Error('写入判定返回 keep 字段格式异常');
+      }
+      const reason = typeof result.reason === 'string' ? result.reason : '';
+      return { keep: result.keep, reason };
+    } catch (err) {
+      const error = err as Error;
+      console.debug(`[SemanticExtractor] 写入判定失败，原因：${error.message}，降级为 keep=true`);
+      return { keep: true, reason: `fallback: ${error.message}`, degraded: true };
+    }
+  }
+
+  /**
+   * 迁移提纯（v0.8.0 新增）：调用模型生成摘要，并用提纯规则校验压缩比与事实保留
+   * 校验失败或模型异常时返回 null（调用方降级为原文搬运 + 权重衰减）
+   * 内容与样例同格式：`核心事件：...。关键实体：...。情绪标签：...`
+   */
+  async purifyMemory(
+    item: GradientLayerItem,
+    rules: PurifyRulesConfig
+  ): Promise<PurifyMemoryResult | null> {
+    if (item.content.length > this.config.max_chars) {
+      console.debug(
+        `[SemanticExtractor] 提纯文本超长(${item.content.length}/${this.config.max_chars})，跳过提纯`
+      );
+      return null;
+    }
+
+    try {
+      console.debug('[SemanticExtractor] 开始调用迁移提纯');
+      const systemPrompt = buildPurifySystemPrompt(rules);
+      const userContent = buildPurifyUserMessage(item);
+      const raw = await this._requestText(systemPrompt, userContent);
+      console.debug('[SemanticExtractor] 迁移提纯模型原始返回:', raw.slice(0, 300));
+
+      const parsed = parsePurifyOutput(raw);
+      const purifiedContent = `核心事件：${parsed.core_event}。关键实体：${
+        parsed.entities.length ? parsed.entities.join('、') : '无'
+      }。情绪标签：${parsed.emotion_tag}`;
+      const check = checkPurifiedByRules(item.content, purifiedContent, rules);
+      if (!check.ok || check.missing_facts.length > 0) {
+        console.debug(
+          `[SemanticExtractor] 提纯校验未通过，降级原文搬运: issues=${check.issues.join(
+            '; '
+          )} missing=${check.missing_facts.join(', ')}`
+        );
+        return null;
+      }
+      return { content: purifiedContent };
+    } catch (err) {
+      const error = err as Error;
+      console.debug(`[SemanticExtractor] 迁移提纯失败，降级原文搬运: ${error.message}`);
+      return null;
+    }
+  }
+
   // ========== 内部通用方法 ==========
   /**
-   * 统一模型请求方法：超时控制、格式解析、全链路日志埋点
+   * JSON 模式请求（extractTags / expandQuery / judgeMemoryValue 使用）
    */
   private async _request<T>(systemPrompt: string, userContent: string): Promise<T> {
     const controller = new AbortController();
@@ -203,7 +306,6 @@ export class SemanticExtractor {
       ],
     };
 
-    // 【关键修正】Ollama /v1 忽略 chat_template_kwargs，但识别 reasoning_effort
     if (!this.config.enable_thinking) {
       requestBody.reasoning_effort = 'none';
     }
@@ -244,7 +346,6 @@ export class SemanticExtractor {
     } catch (err) {
       const error = err as Error;
 
-      // 细分错误类型
       if (error.name === 'AbortError') {
         throw new Error(`调用超时(${this.config.timeout_ms}ms)，连接已中断`);
       }
@@ -255,6 +356,60 @@ export class SemanticExtractor {
         throw new Error(`JSON解析失败，模型返回非标准格式: ${error.message.slice(0, 100)}`);
       }
 
+      throw error;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  /**
+   * 纯文本模式请求（purifyMemory 使用；不设 response_format，不强制 JSON）
+   */
+  private async _requestText(systemPrompt: string, userContent: string): Promise<string> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.config.timeout_ms);
+
+    const requestUrl = `${this.config.base_url}/chat/completions`;
+    const requestBody: Record<string, any> = {
+      model: this.config.model_name,
+      temperature: 0.1,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userContent },
+      ],
+    };
+    if (!this.config.enable_thinking) {
+      requestBody.reasoning_effort = 'none';
+    }
+
+    try {
+      console.debug(`[SemanticExtractor] 发送文本请求 → 地址: ${requestUrl}`);
+      const response = await fetch(requestUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`HTTP ${response.status}: ${errorText.slice(0, 200)}`);
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content;
+      if (typeof content !== 'string' || !content.trim()) {
+        throw new Error('模型返回内容为空');
+      }
+      return content;
+    } catch (err) {
+      const error = err as Error;
+      if (error.name === 'AbortError') {
+        throw new Error(`调用超时(${this.config.timeout_ms}ms)，连接已中断`);
+      }
+      if (error.message.includes('ECONNREFUSED') || error.message.includes('Failed to fetch')) {
+        throw new Error(`连接失败，无法访问 ${requestUrl}，请检查 Ollama 服务是否启动`);
+      }
       throw error;
     } finally {
       clearTimeout(timeoutId);

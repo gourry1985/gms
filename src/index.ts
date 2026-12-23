@@ -47,6 +47,8 @@ export type {
   ExpandQueryResult,
   FullExtractResult,
   SemanticExtractorConfig,
+  JudgeValueResult,
+  PurifyMemoryResult,
 } from './utils/semantic-extractor.js';
 export { DEFAULT_SEMANTIC_CONFIG } from './utils/config/semantic-extractor.default.js';
 export { resolveSemanticExtractorConfig } from './utils/config/semantic-env.js';
