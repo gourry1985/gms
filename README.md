@@ -109,6 +109,7 @@ await store.loadData();   // 不存在时初始化为空
 // ... 写入 / 检索
 await store.saveData();
 ```
+> 说明：`GradientMemoryStore` 未调用 `setFilePaths` 时的默认路径为 `DEFAULT_CONFIG_PATH` / `DEFAULT_DATA_PATH`（`./data/gradient-memory.config.json` / `./data/gradient-memory.data.json`）；DSH 场景下插件会通过 `resolveDataDir()` 覆盖为 `~/.dsh/gms-data`（见下方「数据持久化与环境变量」）。**作为库嵌入其他应用时，建议显式 `setFilePaths` 到自己的数据目录，避免写进当前工作目录的 `data/`。**
 
 ### 提纯钩子（压缩由外部提供）
 
@@ -266,7 +267,7 @@ const window = sliceService.buildContextWindow('session_1');
 
 - 只读诊断工具 `inspect_context_slices`。
 - `agent/pre-step` 适配默认 `enable_replace: false`（只记录切片，不替换发给模型的消息）。
-- 安全截断替换：显式开启（`enable_replace: true` 或 `GMS_ENABLE_CONTEXT_REPLACE=1`）后，仅在无 tool 链且对话超窗口字符预算时，原地截断 `decision.messages` 中的历史对话消息；否则安全跳过。
+- 安全截断替换：显式开启（`enable_replace: true` 或 `GMS_ENABLE_CONTEXT_REPLACE=1`）后，仅在无 tool 链且对话超窗口字符预算时，原地截断 `decision.messages` 中的历史对话消息；否则安全跳过。**这是超预算时的保护性截断，不是常规路径**——对话消息未超窗口字符预算时（大多数短会话）会安全跳过不替换。
 
 ### 本地阅读切片文件
 

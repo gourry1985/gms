@@ -110,7 +110,7 @@ GMS 不会替调用方回答“哪条记忆是对的”。冲突如何裁决、�
 - **加载失败降级**：数据源加载失败时告警并禁用该数据源的自动保存，不覆盖原文件；其他数据源正常保存。不自动重命名坏文件，保留供人工排查。
 - **跨域按 ID 操作**：`adjust_memory` / `boost_memory` / `forget_memory` 及对应库方法按 `memory_id` 自动在通用域与技能域查找，无需传 domain；`add_memory` / `search_memory` 保持 domain 路由。
 - **跨域上下文编排**：`MemoryContextBuilder` 聚合永久基底 + 通用域 + 技能域召回，默认单域路由（向后兼容），`include_all_domains: true` 时按段输出。默认不自动追加到每轮模型请求，通过 `get_memory_context` 工具按需调用。
-- **上下文切片安全替换**：`enable_replace` 默认关闭；显式开启（代码或 `GMS_ENABLE_CONTEXT_REPLACE=1`）后仅在无 tool 链且对话消息超出窗口字符预算时原地截断历史对话消息，不重建消息对象、不新建 decision 对象；否则安全跳过。
+- **上下文切片安全替换**：`enable_replace` 默认关闭；显式开启（代码或 `GMS_ENABLE_CONTEXT_REPLACE=1`）后仅在无 tool 链且对话消息超出窗口字符预算时原地截断历史对话消息，不重建消息对象、不新建 decision 对象；否则安全跳过。这是**超预算时的保护性截断，非常规路径**：对话消息未超窗口字符预算时（大多数短会话）会安全跳过，不替换。
 - **文件级治理**：`MemoryGovernanceService` 提供记忆包导出/导入（导入前可选备份）与清空（必须 `confirm: true`；默认不清永久记忆，`include_permanent: true` 清实体与能力、保留身份设定与元认知规则）。只提供库 API，不提供记忆列表/单条管理 UI。
 - **未启用项**：轻量提醒（小闹钟）归 skill 方向，本版本不做；向量数据库/向量召回仍为后续可选高配。
 

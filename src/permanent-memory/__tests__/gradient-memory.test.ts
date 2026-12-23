@@ -2792,7 +2792,7 @@ function testMergeEnhanceBatchLimit() {
 // 测试93：迁移锁期间跳过合并增强
 async function testMergeEnhanceSkipWhenLocked() {
   const cfg = structuredClone(DEFAULT_GRADIENT_CONFIG);
-  cfg.migration.enable_auto_trigger = false;  
+  cfg.migration.enable_auto_trigger = false;
   const store = new GradientMemoryStore(cfg);
   const service = new GradientMemoryService(store);
 

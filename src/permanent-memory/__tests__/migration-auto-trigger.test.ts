@@ -78,11 +78,7 @@ async function testAutoTriggerDisabled(): Promise<void> {
     0,
     '显式关闭时不应触发自动迁移入口'
   );
-  assert.equal(
-    service.getMetrics().operations.migrate_migrated_count,
-    0,
-    '显式关闭时不应发生迁移'
-  );
+  assert.equal(service.getMetrics().operations.migrate_migrated_count, 0, '显式关闭时不应发生迁移');
   assert.equal(store.getLayerStore('l1')!.getList().length, 8, 'L1 应保持 8 条');
 
   console.log('✅ 自动迁移测试2通过：显式关闭 enable_auto_trigger=false 时写入不触发迁移');
