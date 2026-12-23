@@ -1,5 +1,5 @@
 // GMS 插件入口
-// 职责：初始化记忆服务、上下文切片、任务过程记忆、语义增强、数据持久化；注册 DSH 工具
+// 职责：初始化记忆服务、上下文切片、任务过程记忆、人格记忆、语义增强、自动记忆、数据持久化；注册 DSH 工具
 import type { Context } from '@deepseek-ai/cordis';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import * as path from 'node:path';
@@ -31,6 +31,8 @@ import { ContextSliceService } from './context-slice/context-slice.service.js';
 import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapter.js';
 import { AutoMemoryService } from './auto-memory/service/auto-memory.service.js';
 import { resolveAutoMemoryConfig } from './auto-memory/config/auto-memory.env.js';
+import { PersonaStore, PersonaService, resolvePersonaEnvConfig } from './persona/index.js';
+import type { SetPersonaParams } from './persona/index.js';
 
 export const name = 'gms';
 export const inject = ['tools'];
@@ -96,6 +98,25 @@ export async function apply(ctx: Context) {
     permanentLoadOk = pRes.ok;
   }
 
+  // 3.5 初始化人格/情感记忆（独立模块）
+  const personaResolved = resolvePersonaEnvConfig();
+  const personaStore = new PersonaStore({
+    enabled: personaResolved.enabled,
+    auto_inject: personaResolved.auto_inject,
+    persist_enabled: persistEnabled,
+    persist_dir: dataDir,
+  });
+  let personaLoadOk = true;
+  if (persistEnabled) {
+    const prRes = await loadSafe('人格记忆', () => personaStore.loadFromDisk());
+    personaLoadOk = prRes.ok;
+    if (!personaLoadOk) {
+      personaStore.disablePersistence();
+      console.warn('[gms] 人格记忆加载失败，已禁用其自动保存');
+    }
+  }
+  const personaService = new PersonaService(personaStore);
+
   // 4. 初始化 Service
   const service = new GradientMemoryService(gStore, sStore);
   const permanentService = new PermanentMemoryService(pStore);
@@ -105,7 +126,7 @@ export async function apply(ctx: Context) {
   const monitor = new MonitorService(service, permanentService);
   const dialogWriter = new DialogWriterService(service);
   const dialogRetriever = new DialogRetrieverService(service, scheduler, confidenceAdapter);
-  const contextBuilder = new MemoryContextBuilder(permanentService, service);
+  const contextBuilder = new MemoryContextBuilder(permanentService, service, personaService);
   void correctionService;
 
   // 任务级过程记忆（纯内存、临时工作台、不落盘）
@@ -141,9 +162,10 @@ export async function apply(ctx: Context) {
     if (gradientLoadOk) saveTasks.push({ name: '梯度记忆', save: () => gStore.saveData() });
     if (skillLoadOk) saveTasks.push({ name: '技能记忆', save: () => sStore.saveData() });
     if (permanentLoadOk) saveTasks.push({ name: '永久记忆', save: () => pStore.saveToFile() });
+    if (personaLoadOk) saveTasks.push({ name: '人格记忆', save: () => personaStore.flush() });
     if (saveTasks.length === 0) {
       console.warn('[gms] 所有数据源加载失败，本次运行完全降级为内存模式，不自动落盘');
-    } else if (saveTasks.length < 3) {
+    } else if (saveTasks.length < 4) {
       console.warn(
         `[gms] 部分数据源加载失败，已禁用对应自动保存；当前可保存源: ${saveTasks
           .map((t) => t.name)
@@ -163,6 +185,8 @@ export async function apply(ctx: Context) {
     config: autoMemoryResolved.config,
     logger: (msg) => console.debug(msg),
     onWriteSuccess: () => saveCoordinator.schedule(),
+    personaProvider: personaService,
+    persona_auto_inject: personaResolved.enabled && personaResolved.auto_inject,
   });
 
   // 上下文切片 + 自动记忆统一挂载到 agent/pre-step
@@ -436,7 +460,7 @@ export async function apply(ctx: Context) {
     defineTool({
       name: 'get_memory_context',
       description:
-        '按需获取跨域记忆上下文：永久记忆基底（身份/规则/匹配实体）+ 通用域召回 + 技能域召回，返回统一格式的记忆档案文本。不会修改模型请求、不自动注入；仅在需要时调用。适合回答涉及用户身份、长期偏好、历史约定或操作经验的场景。',
+        '按需获取跨域记忆上下文：永久记忆基底（身份/规则/匹配实体）+ 人格设定（如有）+ 通用域召回 + 技能域召回，返回统一格式的记忆档案文本。不会修改模型请求、不自动注入；仅在需要时调用。',
       parameters: {
         query: { type: 'string', required: true, description: '查询关键词或问句' },
         include_skill: {
@@ -511,7 +535,7 @@ export async function apply(ctx: Context) {
     defineTool({
       name: 'dialog_retrieve',
       description:
-        '按对话检索规则判定一句输入是否应触发记忆检索：命中提问/回溯/确认触发词且未命中排除词时，返回格式化后的记忆上下文；否则返回未触发。适合判断在自然对话中是否该主动查记忆。',
+        '按对话检索规则判定一句输入是否应触发记忆检索：命中提问/回溯/确认触发词且未命中排除词时，返回格式化后的记忆上下文；否则返回未触发。',
       parameters: {
         query: { type: 'string', required: true, description: '用户输入或问句' },
       },
@@ -648,6 +672,94 @@ export async function apply(ctx: Context) {
     })
   );
 
+  // ---------- 12. persona（人格/情感记忆） ----------
+  ctx.tools.register(
+    defineTool({
+      name: 'persona',
+      description:
+        '人格/情感记忆配置：管理 AI 的人格设定（名称、性格特质、表达风格、观点表达、边界与禁忌）。支持多套人格 profile 并存，切换 active profile。不配置时不影响默认对话行为。',
+      parameters: {
+        action: {
+          type: 'string',
+          required: true,
+          description: '操作类型：get / set / switch / list / remove / disable',
+        },
+        persona_id: {
+          type: 'string',
+          description: 'profile ID（get/switch/remove/set 更新时使用）',
+        },
+        name: { type: 'string', description: '人格名称（set 必填）' },
+        role: { type: 'string', description: '角色定位（set 可选）' },
+        traits: { type: 'string', description: '性格特质，逗号分隔（set 可选）' },
+        speech_style: { type: 'string', description: '表达风格（set 可选）' },
+        opinion_style: { type: 'string', description: '观点表达方式（set 可选）' },
+        boundaries: { type: 'string', description: '边界与禁忌，逗号分隔（set 可选）' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value as string }],
+      },
+      async execute(args) {
+        if (!personaResolved.enabled) {
+          return '人格/情感记忆模块已关闭（GMS_PERSONA=0）。';
+        }
+        const action = String(args.action || '').toLowerCase();
+        try {
+          if (action === 'get') {
+            if (args.persona_id) {
+              const p = personaService.getPersonaById(args.persona_id);
+              if (!p) return `未找到人格 profile: ${args.persona_id}`;
+              return JSON.stringify(p, null, 2);
+            }
+            const active = personaService.getActivePersona();
+            if (!active) return '当前没有激活的人格 profile。';
+            return JSON.stringify(active, null, 2);
+          }
+          if (action === 'set') {
+            if (!args.name) return 'set 需要 name。';
+            const traits = splitTags(args.traits);
+            const boundaries = splitTags(args.boundaries);
+            const params: SetPersonaParams = { name: args.name };
+            if (args.persona_id) params.persona_id = args.persona_id;
+            if (args.role) params.role = args.role;
+            if (traits.length > 0) params.traits = traits;
+            if (args.speech_style) params.speech_style = args.speech_style;
+            if (args.opinion_style) params.opinion_style = args.opinion_style;
+            if (boundaries.length > 0) params.boundaries = boundaries;
+            const profile = personaService.setPersona(params);
+            return `人格 profile 已保存，ID: ${profile.persona_id}`;
+          }
+          if (action === 'switch') {
+            if (!args.persona_id) return 'switch 需要 persona_id。';
+            const ok = personaService.switchPersona(args.persona_id);
+            return ok
+              ? `已切换到人格 profile: ${args.persona_id}`
+              : `切换失败：未找到 profile ${args.persona_id}`;
+          }
+          if (action === 'list') {
+            const list = personaService.listPersonas();
+            if (list.length === 0) return '当前没有任何人格 profile。';
+            return JSON.stringify(list, null, 2);
+          }
+          if (action === 'remove') {
+            if (!args.persona_id) return 'remove 需要 persona_id。';
+            const ok = personaService.removePersona(args.persona_id);
+            return ok
+              ? `已删除人格 profile: ${args.persona_id}`
+              : `未找到 profile: ${args.persona_id}`;
+          }
+          if (action === 'disable') {
+            personaService.disablePersona();
+            return '已清除激活的人格 profile。';
+          }
+          return `未知 action: ${args.action}（支持 get/set/switch/list/remove/disable）。`;
+        } catch (e) {
+          return `persona 执行失败: ${(e as Error).message}`;
+        }
+      },
+    })
+  );
+
   const semanticStatus = semanticResolved.enabled
     ? `开启（${semanticResolved.config.model_name} @ ${semanticResolved.config.base_url}）`
     : '关闭';
@@ -656,9 +768,14 @@ export async function apply(ctx: Context) {
         autoMemoryResolved.config.retrieve_enabled ? '开' : '关'
       }，max_chars=${autoMemoryResolved.config.max_inject_chars}）`
     : '关闭';
+  const personaStatus = personaResolved.enabled
+    ? `开启（auto_inject=${personaResolved.auto_inject ? '开' : '关'}，persist=${
+        persistEnabled && personaLoadOk ? '开' : '关'
+      }）`
+    : '关闭';
   console.log(
-    `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，语义增强: ${semanticStatus}，自动记忆: ${autoMemoryStatus}，可保存数据源: ${
+    `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，语义增强: ${semanticStatus}，自动记忆: ${autoMemoryStatus}，人格记忆: ${personaStatus}，可保存数据源: ${
       saveTasks.length > 0 ? saveTasks.map((t) => t.name).join('、') : '无'
-    }），注册 11 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices / get_memory_context / dialog_write / dialog_retrieve / get_memory_metrics / task_memory`
+    }），注册 12 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices / get_memory_context / dialog_write / dialog_retrieve / get_memory_metrics / task_memory / persona`
   );
 }

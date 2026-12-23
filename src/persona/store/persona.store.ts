@@ -19,6 +19,7 @@ export class PersonaStore {
   private activePersonaId: string | null = null;
   private ready: Promise<void> = Promise.resolve();
   private saveQueue: Promise<void> = Promise.resolve();
+  private persistenceDisabled = false;
 
   constructor(customConfig?: Partial<PersonaConfig>) {
     this.config = { ...DEFAULT_PERSONA_CONFIG, ...customConfig };
@@ -102,6 +103,11 @@ export class PersonaStore {
     return this.profiles.size;
   }
 
+  /** 禁用后续自动持久化（加载失败降级用，不删除已加载内存数据） */
+  disablePersistence(): void {
+    this.persistenceDisabled = true;
+  }
+
   /** 等待启动加载完成 */
   async loadFromDisk(): Promise<void> {
     await this.ready;
@@ -113,9 +119,9 @@ export class PersonaStore {
     await this.saveQueue;
   }
 
-  /** 异步排队持久化；persist_enabled=false 时为空操作 */
+  /** 异步排队持久化；persist_enabled=false 或已禁用时为空操作 */
   schedulePersist(): void {
-    if (!this.config.persist_enabled) return;
+    if (!this.config.persist_enabled || this.persistenceDisabled) return;
     const next = this.saveQueue
       .then(async () => {
         await this.ready;

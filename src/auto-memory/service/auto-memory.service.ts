@@ -2,6 +2,7 @@ import type {
   AutoMemoryResult,
   AutoMemoryServiceDeps,
   AutoMemoryWriteReason,
+  PersonaContextLike,
 } from '../types/auto-memory.types.js';
 
 /**
@@ -16,12 +17,47 @@ export function wrapMemoryContext(formattedText: string): string {
 }
 
 /**
+ * 带人格段的注入包装：人格段放在 <system-reminder> 内、<memory-context> 之前
+ */
+export function wrapMemoryContextWithPersona(formattedText: string, personaText: string): string {
+  const trimmed = (formattedText ?? '').trim();
+  if (!trimmed) return '';
+  const p = (personaText ?? '').trim();
+  if (!p) return wrapMemoryContext(formattedText);
+  return `<system-reminder>\n${p}\n<memory-context>\n${trimmed}\n</memory-context>\n</system-reminder>`;
+}
+
+function hasPersonaContent(persona: PersonaContextLike): boolean {
+  return (
+    (persona.name && persona.name.trim().length > 0) ||
+    (Array.isArray(persona.traits) && persona.traits.length > 0) ||
+    (persona.speech_style && persona.speech_style.trim().length > 0) ||
+    (persona.opinion_style && persona.opinion_style.trim().length > 0) ||
+    (Array.isArray(persona.boundaries) && persona.boundaries.length > 0)
+  );
+}
+
+function renderPersonaSection(persona: PersonaContextLike): string {
+  const lines: string[] = ['【人格设定】'];
+  if (persona.name) lines.push(`名称：${persona.name}`);
+  if (persona.traits && persona.traits.length > 0) {
+    lines.push(`性格特质：${persona.traits.join('、')}`);
+  }
+  if (persona.speech_style) lines.push(`表达风格：${persona.speech_style}`);
+  if (persona.opinion_style) lines.push(`观点表达：${persona.opinion_style}`);
+  if (persona.boundaries && persona.boundaries.length > 0) {
+    lines.push('边界与禁忌：');
+    for (const b of persona.boundaries) lines.push(`- ${b}`);
+  }
+  return lines.join('\n');
+}
+
+/**
  * 自动记忆编排服务（非 DSH 可测）
  * 对单条 user 消息：
  * 1) 先自动检索（force，跳过触发词），命中则在字符上限内生成注入文本
  * 2) 再自动写入（沿用 DialogWriter 触发词/排除词/24h 去重规则）
  * 3) 全程通过 logger 输出可观察日志
- * 注入与写入均受配置/环境变量控制，默认开启。
  */
 export class AutoMemoryService {
   private readonly deps: AutoMemoryServiceDeps;
@@ -49,7 +85,6 @@ export class AutoMemoryService {
 
     const content = params.content.trim();
 
-    // 安全护栏：空内容 / system-reminder / 已注入 memory-context 一律跳过
     if (!content || content.startsWith('<system-reminder>') || content.startsWith('<system-')) {
       log('guard: skip system-reminder or empty content');
       return {
@@ -59,7 +94,7 @@ export class AutoMemoryService {
       };
     }
 
-    // 1. 先检索（写入前，避免当前消息自己命中）
+    // 1. 先检索
     let retrieve: AutoMemoryResult['retrieve'];
     if (!this.deps.config.enabled || !this.deps.config.retrieve_enabled) {
       retrieve = { hit: false, total: 0, inject_text: '', skipped_reason: 'disabled' };
@@ -71,7 +106,26 @@ export class AutoMemoryService {
           log(`retrieve: hits=0 preview=${content.slice(0, 20)}`);
           retrieve = { hit: false, total: 0, inject_text: '', skipped_reason: 'no_hit' };
         } else {
-          const injectText = wrapMemoryContext(res.formatted_text);
+          let injectText = wrapMemoryContext(res.formatted_text);
+
+          // 可选：在记忆上下文前附加人格段（默认关闭；超长时回退为不带人格的注入）
+          if (this.deps.persona_auto_inject && this.deps.personaProvider) {
+            try {
+              const personaCtx = this.deps.personaProvider.getActivePersonaContext();
+              if (personaCtx && hasPersonaContent(personaCtx)) {
+                const personaText = renderPersonaSection(personaCtx);
+                if (personaText) {
+                  const withPersona = wrapMemoryContextWithPersona(res.formatted_text, personaText);
+                  if (withPersona && withPersona.length <= this.deps.config.max_inject_chars) {
+                    injectText = withPersona;
+                  }
+                }
+              }
+            } catch (e) {
+              log(`persona inject error: ${(e as Error).message}`);
+            }
+          }
+
           if (!injectText) {
             log(`retrieve: hits=${res.total} empty inject_text`);
             retrieve = {
@@ -101,7 +155,7 @@ export class AutoMemoryService {
       }
     }
 
-    // 2. 再写入（触发词/排除词/24h 去重由 DialogWriter 负责）
+    // 2. 再写入
     let write: AutoMemoryResult['write'];
     if (!this.deps.config.enabled || !this.deps.config.write_enabled) {
       write = { written: false, reason: 'disabled' };

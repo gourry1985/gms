@@ -35,6 +35,19 @@ export interface AutoMemoryResult {
   log_lines: string[];
 }
 
+/** 与 PersonaService.getActivePersonaContext() 返回值结构兼容的最小接口 */
+export interface PersonaContextLike {
+  name?: string;
+  traits?: string[];
+  speech_style?: string;
+  opinion_style?: string;
+  boundaries?: string[];
+}
+
+export interface AutoMemoryPersonaProvider {
+  getActivePersonaContext(): PersonaContextLike | null;
+}
+
 export interface AutoMemoryServiceDeps {
   gradientService: GradientMemoryService;
   dialogWriter: DialogWriterService;
@@ -44,4 +57,8 @@ export interface AutoMemoryServiceDeps {
   logger?: (msg: string) => void;
   /** 写入成功后回调（用于调度落盘） */
   onWriteSuccess?: () => void;
+  /** 可选：人格上下文提供者；仅在 persona_auto_inject 为 true 时使用 */
+  personaProvider?: AutoMemoryPersonaProvider;
+  /** 是否在注入文本前附加人格段；默认 false */
+  persona_auto_inject?: boolean;
 }
