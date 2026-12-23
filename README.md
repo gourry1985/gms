@@ -349,7 +349,7 @@ npx tsx examples/persona-demo.ts
 - `get_memory_context`：按需获取跨域记忆上下文 Prompt（永久基底 + 人格设定（如有）+ 通用 + 技能）
 - `dialog_write`：按对话写入规则判定并写入
 - `dialog_retrieve`：按对话检索规则判定并返回记忆上下文
-- `get_memory_metrics`：只读监控快照（各层容量/使用率/操作计数）
+- `get_memory_metrics`：只读监控快照（各层容量/使用率/操作计数）。`total_write_count` 含 DSH 工具调用路径（`add_memory` / `adjust_memory` / `boost_memory` / `forget_memory` / `dialog_write`）+ 自动记忆 `onWriteSuccess`（v0.7.0 6-1 补）；`total_search_count` 含 `search_memory` / `get_memory_context` / `dialog_retrieve`；`total_migrate_count` 为 `triggerMigrationAsync()` 入口调用次数（`enable_auto_trigger=true` 下每次 `addMemory` 都可能计入，锁占用时走 `migrate_skipped`），实际迁移数看 `getMetrics().operations.migrate_migrated_count` / `usage`
 - `task_memory`：任务级过程记忆（action: start / step / get / end / list）
 - `persona`：人格/情感记忆（action: get / set / switch / list / remove / disable）
 

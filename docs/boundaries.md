@@ -138,6 +138,12 @@ v0.5.0 只预留接口与配置位，不实现能力、不改默认行为：
 - **注入消息护栏**：以 `<system-reminder>` / `<system-` 开头的内容会被切片记录与自动写入跳过，避免二次记忆与切片污染；自动记忆内部也先做 guard 检查。
 - **开关与降级**：`GMS_AUTO_MEMORY=0/false/off` 关闭总开关；`GMS_AUTO_MEMORY_WRITE=0`、`GMS_AUTO_MEMORY_RETRIEVE=0` 单独关闭；`GMS_AUTO_MEMORY_MAX_INJECT_CHARS` 控制注入字符上限（默认 4000，超限跳过注入）。任一环节异常只记录日志，不阻塞对话。
 - **可观察日志**：统一前缀 `[gms][auto-memory]`，记录 `retrieve: hits=… chars=…` / `write ok:` / `write skipped: reason=…` / `guard:`；非 DSH 平台通过 `AutoMemoryService` 的 `logger` 注入观察。
+- **监控计数口径**（`get_memory_metrics` 返回的 `operation` 计数）：
+  - `total_write_count` 共 **7 处**：`add_memory`、`adjust_memory`（success / failed_fallback_added 两个分支）、`boost_memory`、`forget_memory`、`dialog_write`（6 处工具调用路径）+ 自动记忆 `onWriteSuccess` 回调（1 处，v0.7.0 6-1 补）。
+  - `total_search_count` 共 **3 处**：`search_memory`、`get_memory_context`（`contextBuilder.build` 调用前）、`dialog_retrieve`（`getContext` 调用前）；自动记忆 pre-step 检索路径不计入。
+  - `total_migrate_count` 当前 **0 处**：DSH 侧无迁移触发入口，为预留不计数。
+  - `migrate_triggered` 语义：`triggerMigrationAsync()` 入口被调用次数；`enable_auto_trigger=true` 下每次 `addMemory` 都可能计入（锁占用时走 `migrate_skipped`）；实际迁移数看 `migrate_migrated_count`。
+  - `inspect_context_slices`、`get_memory_metrics`、`task_memory`、`persona` 不计入 write/search。
 - **迁移级联范围**：级联仅作用于梯度记忆 L1→L2→L3；技能域保持单层 `migrateSkillUp`（sl1→sl2）；永久记忆无迁移。同步 `migrateUp()` 单步，异步 `triggerMigrationAsync()` 级联。**默认 `migration.enable_auto_trigger: true`**：写入 L1 达 `trigger_threshold` 时自动触发异步级联迁移；可通过配置显式关闭。
 - **性能特征（已知）**：饱和查询（10k 条均含共同关键词）下检索 ~7ms；真实命中率下更低；写入/保存/加载保持线性。dedup key 缓存带来约 3.5KB/条内存成本，属预期。
 - **结构冻结**：目录结构、公开导出、配置 schema、公共服务/Store 签名、DSH 工具集合（11 个）、环境变量表已冻结；后续只新增平级模块，不做已有目录搬家与导出改名（2.0.0 除外）。
