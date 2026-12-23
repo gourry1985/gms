@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+v0.6.0 遗留修复（待 v0.8.0 发布时合并进对应版本条目）。
+
+### Changed
+- `migration.enable_auto_trigger` 默认值由 `false` 改为 `true`：写入 L1 达 `trigger_threshold` 时自动触发异步级联迁移（L1→L2→L3）；同步 `migrateUp()` 保持单步语义；字段名与语义不变，可通过配置显式关闭
+- 修复：`loadConfig` 加载旧配置时自动过滤长度 ≤ 1 的触发词（`dialog_writer.trigger_keywords` / `dialog_retriever.trigger_keywords` 共 6 个子数组），避免磁盘旧配置覆盖新默认导致的过度触发
+
+### Fixed
+- 自动记忆写入路径补计 `monitor.recordWrite()`，`get_memory_metrics` 的 `total_write_count` 随自动写入增长
+
 ## [0.7.0] - 2026-12-23
 
 阶段3 第一项：人格/情感记忆独立模块。
@@ -21,7 +32,6 @@
 - DSH 插件启动日志补充人格记忆状态；数据源可保存列表包含「人格记忆」
 - 文档明确模块分工：`permanent-memory` 主体为事件记忆与梯度迁移；人格/情感、技能经验等不可遗忘锚点由独立模块承担
 - 结构冻结口径明确：已有 11 个工具不改名/不删除；新增工具与平级模块允许
-- `migration.enable_auto_trigger` 默认值由 `false` 改为 `true`：写入 L1 达 `trigger_threshold` 时自动触发异步级联迁移（L1→L2→L3）；同步 `migrateUp()` 保持单步语义；字段名与语义不变，可通过配置显式关闭（v0.6.0 遗留修复 6-2，经批准的行为收口）
 
 ### Fixed
 - 自动记忆人格注入测试以较小 `max_inject_chars` 覆盖「带人格超限回退为不带人格注入」路径
