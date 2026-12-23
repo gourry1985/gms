@@ -217,7 +217,7 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
   },
   // 迁移锁与自动触发
   migration: {
-    enable_auto_trigger: false,
+    enable_auto_trigger: true,
   },
   // 内部审计日志（默认关闭）
   audit_log: {

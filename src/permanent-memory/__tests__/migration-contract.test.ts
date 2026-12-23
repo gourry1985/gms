@@ -22,6 +22,7 @@ function buildConfig(options?: { auditEnable?: boolean; twoLayers?: boolean; l2M
     l2.lower_layer = 'l1';
   }
 
+  cfg.migration.enable_auto_trigger = false;
   return cfg;
 }
 

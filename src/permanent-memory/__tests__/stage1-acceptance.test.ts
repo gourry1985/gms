@@ -26,7 +26,10 @@ function buildAcceptanceEnv() {
     { ...defaultL2, max_count: 3, lower_layer: 'l1', upper_layer: null },
   ];
 
-  const gradientStore = new GradientMemoryStore({ layers: twoLayers });
+  const gradientStore = new GradientMemoryStore({
+    layers: twoLayers,
+    migration: { enable_auto_trigger: false },
+  });
   const gradientService = new GradientMemoryService(gradientStore);
   const scheduler = new MemorySchedulerService(permanentService, gradientService);
   const confidenceAdapter = new ConfidenceAdapterService(gradientService);

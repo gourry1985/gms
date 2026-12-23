@@ -204,6 +204,7 @@ function testUsageTriggerThreshold() {
 // 测试10：迁移顺序为低权重优先
 function testMigrateLowWeightFirst() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customConfig.migration.enable_auto_trigger = false;
   customConfig.layers.find((l) => l.layer_id === 'l1')!.max_count = 10;
   customConfig.layers.find((l) => l.layer_id === 'l2')!.max_count = 100;
 
@@ -226,6 +227,7 @@ function testMigrateLowWeightFirst() {
 // 测试11：降到停止阈值，且迁移不改变总条数
 function testMigrateStopThreshold() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customConfig.migration.enable_auto_trigger = false;
   customConfig.layers.find((l) => l.layer_id === 'l1')!.max_count = 10;
   customConfig.layers.find((l) => l.layer_id === 'l2')!.max_count = 100;
 
@@ -247,6 +249,7 @@ function testMigrateStopThreshold() {
 // 测试12：提纯钩子生效，权重衰减正确
 function testMigrateWithPurifyHook() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customConfig.migration.enable_auto_trigger = false;
   customConfig.layers.find((l) => l.layer_id === 'l1')!.max_count = 10;
   customConfig.layers.find((l) => l.layer_id === 'l2')!.max_count = 100;
 
@@ -342,6 +345,7 @@ function testPurifyCheckCatchesBadOutput() {
 // 测试16：提纯结果可直接接入迁移钩子
 function testPurifyHookIntoMigration() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customConfig.migration.enable_auto_trigger = false;
   customConfig.layers.find((l) => l.layer_id === 'l1')!.max_count = 10;
   customConfig.layers.find((l) => l.layer_id === 'l2')!.max_count = 100;
 
@@ -425,6 +429,7 @@ function testPurifyCheckFollowsStage() {
 // 测试19：迁移方法支持传入自定义提纯逻辑，不同档位权重衰减行为可区分
 function testMigrateWithCustomRules() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customConfig.migration.enable_auto_trigger = false;
   customConfig.layers.find((l) => l.layer_id === 'l1')!.max_count = 10;
   customConfig.layers.find((l) => l.layer_id === 'l2')!.max_count = 100;
 
@@ -672,6 +677,7 @@ function testSameWeightSortRule() {
 // 测试26：提纯失败时自动降级为原文迁移，流程不中断
 function testPurifyFailDegrade() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customConfig.migration.enable_auto_trigger = false;
   customConfig.layers.find((l) => l.layer_id === 'l1')!.max_count = 10;
   customConfig.layers.find((l) => l.layer_id === 'l2')!.max_count = 100;
 
@@ -2059,6 +2065,7 @@ function testFormatMemoriesPrompt() {
 // 测试70：迁移锁——并发触发跳过，异步顺序迁移
 async function testMigrationLockAsync() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customConfig.migration.enable_auto_trigger = false;
   customConfig.layers = customConfig.layers.filter((l) => l.layer_id !== 'l3');
   const l1 = customConfig.layers.find((l) => l.layer_id === 'l1')!;
   l1.max_count = 10;
@@ -2369,6 +2376,7 @@ function testMergeMemoriesEdgeCases() {
 // 测试79：持锁期间同步 migrateUp 返回 not_triggered
 async function testMigrateUpDuringLocked() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customConfig.migration.enable_auto_trigger = false;
   customConfig.layers = customConfig.layers.filter((l) => l.layer_id !== 'l3');
   const l1 = customConfig.layers.find((l) => l.layer_id === 'l1')!;
   l1.max_count = 10;
@@ -2550,6 +2558,7 @@ function testSearchByDomain() {
 // 测试86：技能域独立迁移 sl1 → sl2，低权重优先
 function testSkillMigrateUp() {
   const customSkillConfig = structuredClone(DEFAULT_SKILL_CONFIG);
+  customSkillConfig.migration.enable_auto_trigger = false;
   const sl1 = customSkillConfig.layers.find((l) => l.layer_id === 'sl1')!;
   sl1.max_count = 10;
   sl1.trigger_threshold = 0.8;
@@ -2585,6 +2594,7 @@ function testSkillMigrateUp() {
 // 测试87：技能域与通用域迁移锁互不干扰
 async function testSkillMigrationLockIndependent() {
   const customGeneral = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customGeneral.migration.enable_auto_trigger = false;
   customGeneral.layers = customGeneral.layers.filter((l) => l.layer_id !== 'l3');
   const gl1 = customGeneral.layers.find((l) => l.layer_id === 'l1')!;
   gl1.max_count = 10;
@@ -2595,6 +2605,7 @@ async function testSkillMigrationLockIndependent() {
   gl2.upper_layer = null;
 
   const customSkill = structuredClone(DEFAULT_SKILL_CONFIG);
+  customSkill.migration.enable_auto_trigger = false;
   const sl1 = customSkill.layers.find((l) => l.layer_id === 'sl1')!;
   sl1.max_count = 10;
   sl1.trigger_threshold = 0.8;
@@ -2632,6 +2643,7 @@ async function testSkillMigrationLockIndependent() {
 // 测试88：技能域独立配置可单独调整（容量 / 衰减 / 提纯）
 function testSkillDomainIndependentConfig() {
   const customSkill = structuredClone(DEFAULT_SKILL_CONFIG);
+  customSkill.migration.enable_auto_trigger = false;
   const sl1 = customSkill.layers.find((l) => l.layer_id === 'sl1')!;
   sl1.max_count = 5;
   sl1.weight_decay_rate = 0.5;
@@ -2669,7 +2681,9 @@ function testSkillDomainIndependentConfig() {
 
 // 测试89：同层低权乐观记忆与高权同源记忆合并
 function testMergeEnhanceSameLayer() {
-  const store = new GradientMemoryStore();
+  const cfg = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  cfg.migration.enable_auto_trigger = false;
+  const store = new GradientMemoryStore(cfg);
   const service = new GradientMemoryService(store);
 
   const highId = service.addMemory({
@@ -2703,7 +2717,9 @@ function testMergeEnhanceSameLayer() {
 
 // 测试90：无实体交集且相似度不达标时不合并
 function testMergeEnhanceSkipUnmatched() {
-  const store = new GradientMemoryStore();
+  const cfg = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  cfg.migration.enable_auto_trigger = false;
+  const store = new GradientMemoryStore(cfg);
   const service = new GradientMemoryService(store);
 
   service.addMemory({ content: '今天天气不错', role: 'user', weight: 70 });
@@ -2721,7 +2737,9 @@ function testMergeEnhanceSkipUnmatched() {
 
 // 测试91：实体标签重合但内容不同也可合并（内容按时间拼接）
 function testMergeEnhanceEntityOverlap() {
-  const store = new GradientMemoryStore();
+  const cfg = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  cfg.migration.enable_auto_trigger = false;
+  const store = new GradientMemoryStore(cfg);
   const service = new GradientMemoryService(store);
 
   const highId = service.addMemory({
@@ -2752,6 +2770,7 @@ function testMergeEnhanceEntityOverlap() {
 // 测试92：max_batch 批次上限
 function testMergeEnhanceBatchLimit() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customConfig.migration.enable_auto_trigger = false;
   customConfig.merge_enhance!.max_batch = 2;
 
   const store = new GradientMemoryStore(customConfig);
@@ -2772,7 +2791,9 @@ function testMergeEnhanceBatchLimit() {
 
 // 测试93：迁移锁期间跳过合并增强
 async function testMergeEnhanceSkipWhenLocked() {
-  const store = new GradientMemoryStore();
+  const cfg = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  cfg.migration.enable_auto_trigger = false;  
+  const store = new GradientMemoryStore(cfg);
   const service = new GradientMemoryService(store);
 
   service.addMemory({ content: '高权内容', role: 'user', weight: 70, entity_tags: ['共享'] });
@@ -2846,7 +2867,9 @@ async function testMergeEnhanceAutoTimer() {
 
 // 测试96：跨层合并——底层低权(L1) + 高层高权(L2) 合并后保留高层 ID，权重取最高
 function testMergeEnhanceCrossLayer() {
-  const store = new GradientMemoryStore();
+  const cfg = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  cfg.migration.enable_auto_trigger = false;
+  const store = new GradientMemoryStore(cfg);
   const service = new GradientMemoryService(store);
 
   const highTime = Date.now() - 1000;
@@ -3232,6 +3255,7 @@ function testLongContentAndExtremeWeight() {
 // 测试109：配置缺失边界 —— merge_enhance / skill_domain / migration 缺失时正常兜底
 function testConfigMissingBoundary() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customConfig.migration.enable_auto_trigger = false;
   delete (customConfig as any).merge_enhance;
   delete (customConfig as any).skill_domain;
   delete (customConfig as any).migration;
@@ -3261,6 +3285,7 @@ function testConfigMissingBoundary() {
 // 测试110：迁移锁竞争交叉场景 —— 持锁期间合并增强跳过 + 连续触发
 async function testMigrationLockCrossScenario() {
   const customConfig = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  customConfig.migration.enable_auto_trigger = false;
   customConfig.layers = customConfig.layers.filter((l) => l.layer_id !== 'l3');
   const l1 = customConfig.layers.find((l) => l.layer_id === 'l1')!;
   l1.max_count = 10;

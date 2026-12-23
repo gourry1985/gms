@@ -138,7 +138,7 @@ v0.5.0 只预留接口与配置位，不实现能力、不改默认行为：
 - **注入消息护栏**：以 `<system-reminder>` / `<system-` 开头的内容会被切片记录与自动写入跳过，避免二次记忆与切片污染；自动记忆内部也先做 guard 检查。
 - **开关与降级**：`GMS_AUTO_MEMORY=0/false/off` 关闭总开关；`GMS_AUTO_MEMORY_WRITE=0`、`GMS_AUTO_MEMORY_RETRIEVE=0` 单独关闭；`GMS_AUTO_MEMORY_MAX_INJECT_CHARS` 控制注入字符上限（默认 4000，超限跳过注入）。任一环节异常只记录日志，不阻塞对话。
 - **可观察日志**：统一前缀 `[gms][auto-memory]`，记录 `retrieve: hits=… chars=…` / `write ok:` / `write skipped: reason=…` / `guard:`；非 DSH 平台通过 `AutoMemoryService` 的 `logger` 注入观察。
-- **迁移级联范围**：级联仅作用于梯度记忆 L1→L2→L3；技能域保持单层 `migrateSkillUp`（sl1→sl2）；永久记忆无迁移。同步 `migrateUp()` 单步，异步 `triggerMigrationAsync()` 级联。
+- **迁移级联范围**：级联仅作用于梯度记忆 L1→L2→L3；技能域保持单层 `migrateSkillUp`（sl1→sl2）；永久记忆无迁移。同步 `migrateUp()` 单步，异步 `triggerMigrationAsync()` 级联。**默认 `migration.enable_auto_trigger: true`**：写入 L1 达 `trigger_threshold` 时自动触发异步级联迁移；可通过配置显式关闭。
 - **性能特征（已知）**：饱和查询（10k 条均含共同关键词）下检索 ~7ms；真实命中率下更低；写入/保存/加载保持线性。dedup key 缓存带来约 3.5KB/条内存成本，属预期。
 - **结构冻结**：目录结构、公开导出、配置 schema、公共服务/Store 签名、DSH 工具集合（11 个）、环境变量表已冻结；后续只新增平级模块，不做已有目录搬家与导出改名（2.0.0 除外）。
 - **未启用项**：小闹钟（阶段3）、人格/情感记忆正式实现（阶段3，仅预留 persona 段位）、向量库实现与向量召回接入（阶段3，仅预留接口位与配置）、上下文切片语义召回增强（阶段3）、工具合并精简（1.0.0 前）、npm 发布与宣传（本轮仅 GitHub Release）。

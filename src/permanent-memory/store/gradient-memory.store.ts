@@ -266,7 +266,7 @@ export class GradientMemoryStore {
     };
   }
 
-    /**
+  /**
    * 清理旧配置中遗留的单字触发词（长度 ≤ 1）
    * 仅作用于 dialog_writer / dialog_retriever 的 trigger_keywords 6 个子数组
    * - 被移除时写 warn 日志

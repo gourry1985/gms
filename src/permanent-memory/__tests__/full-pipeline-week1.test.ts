@@ -29,7 +29,10 @@ function runFullPipelineTest() {
     },
   ];
 
-  const store = new GradientMemoryStore({ layers: twoLayers });
+  const store = new GradientMemoryStore({
+    layers: twoLayers,
+    migration: { enable_auto_trigger: false },
+  });
   const service = new GradientMemoryService(store);
 
   const l1Store = () => store.getLayerStore('l1')!;
