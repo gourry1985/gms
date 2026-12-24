@@ -18,6 +18,7 @@ import type { GlobalMemoryContextInput } from './permanent-memory/service/memory
 import { TaskMemoryStore, TaskMemoryService } from './task-memory/index.js';
 import { SemanticEnhancer } from './permanent-memory/service/semantic-enhance.helper.js';
 import type { MatchQueryFeatures } from './permanent-memory/types/gradient-layer.types.js';
+import type { PurifyHook } from './permanent-memory/types/gradient-memory.types.js';
 import { DEFAULT_SKILL_CONFIG } from './permanent-memory/config/skill-memory.default.js';
 import { resolveDataDir } from './permanent-memory/config/data-dir.js';
 import { MemorySaveCoordinator } from './permanent-memory/service/save-coordinator.js';
@@ -26,10 +27,12 @@ import { loadSafe } from './permanent-memory/service/load-safe.js';
 import { SemanticExtractor } from './utils/semantic-extractor.js';
 import type { ExtractTagsResult } from './utils/semantic-extractor.js';
 import { resolveSemanticExtractorConfig } from './utils/config/semantic-env.js';
+import { resolveLlmMemoryConfig } from './utils/config/llm-memory-env.js';
 import { ContextSliceStore } from './context-slice/context-slice.store.js';
 import { ContextSliceService } from './context-slice/context-slice.service.js';
 import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapter.js';
 import { AutoMemoryService } from './auto-memory/service/auto-memory.service.js';
+import type { AutoMemoryServiceDeps } from './auto-memory/types/auto-memory.types.js';
 import { resolveAutoMemoryConfig } from './auto-memory/config/auto-memory.env.js';
 import { PersonaStore, PersonaService, resolvePersonaEnvConfig } from './persona/index.js';
 import type { SetPersonaParams } from './persona/index.js';
@@ -143,6 +146,20 @@ export async function apply(ctx: Context) {
     extractor: semanticExtractor,
   });
 
+  // LLM 记忆增强（v0.8.0）：DSH 层默认开启，可用 GMS_LLM_MEMORY=0 关闭
+  const llmMemory = resolveLlmMemoryConfig();
+  const llmExtractor = llmMemory.enabled ? new SemanticExtractor(semanticResolved.config) : null;
+
+  // 迁移提纯：自动迁移使用 LLM 提纯（异步 hook）；未启用时保持原文搬运
+  if (llmMemory.enabled && llmMemory.migratePurify && llmExtractor) {
+    const purifyHook: PurifyHook = async (item, rules) => {
+      if (!rules) return null;
+      const res = await llmExtractor.purifyMemory(item, rules);
+      return res ?? null;
+    };
+    service.setDefaultPurifyHook(purifyHook);
+  }
+
   // 5. 上下文切片
   const contextSliceStore = new ContextSliceStore({
     persist_enabled: persistEnabled,
@@ -178,11 +195,16 @@ export async function apply(ctx: Context) {
 
   // 自动记忆（默认开启；可用 GMS_AUTO_MEMORY=0 / GMS_AUTO_MEMORY_WRITE=0 / GMS_AUTO_MEMORY_RETRIEVE=0 控制）
   const autoMemoryResolved = resolveAutoMemoryConfig();
-  const autoMemoryService = new AutoMemoryService({
+  const autoMemoryConfig = {
+    ...autoMemoryResolved.config,
+    llm_judge_enabled: llmMemory.enabled && llmMemory.writeJudge,
+    query_expand_enabled: llmMemory.enabled && llmMemory.searchExpand,
+  };
+  const autoMemoryDeps: AutoMemoryServiceDeps = {
     gradientService: service,
     dialogWriter,
     dialogRetriever,
-    config: autoMemoryResolved.config,
+    config: autoMemoryConfig,
     logger: (msg) => console.debug(msg),
     onWriteSuccess: () => {
       monitor.recordWrite();
@@ -190,7 +212,14 @@ export async function apply(ctx: Context) {
     },
     personaProvider: personaService,
     persona_auto_inject: personaResolved.enabled && personaResolved.auto_inject,
-  });
+  };
+  if (llmExtractor && llmMemory.enabled && llmMemory.writeJudge) {
+    autoMemoryDeps.valueJudge = llmExtractor;
+  }
+  if (llmExtractor && llmMemory.enabled && llmMemory.searchExpand) {
+    autoMemoryDeps.queryExpander = llmExtractor;
+  }
+  const autoMemoryService = new AutoMemoryService(autoMemoryDeps);
 
   // 上下文切片 + 自动记忆统一挂载到 agent/pre-step
   const contextSliceHandle = attachContextSliceToDsh(ctx, contextSliceService, {
@@ -776,8 +805,13 @@ export async function apply(ctx: Context) {
         persistEnabled && personaLoadOk ? '开' : '关'
       }）`
     : '关闭';
+  const llmStatus = llmMemory.enabled
+    ? `开启（writeJudge=${llmMemory.writeJudge ? '开' : '关'}，migratePurify=${
+        llmMemory.migratePurify ? '开' : '关'
+      }，searchExpand=${llmMemory.searchExpand ? '开' : '关'}）`
+    : '关闭';
   console.log(
-    `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，语义增强: ${semanticStatus}，自动记忆: ${autoMemoryStatus}，人格记忆: ${personaStatus}，可保存数据源: ${
+    `[gms] 插件已加载（数据目录: ${dataDir}，持久化: ${persistEnabled ? '开启' : '关闭'}，语义增强: ${semanticStatus}，LLM 记忆增强: ${llmStatus}，自动记忆: ${autoMemoryStatus}，人格记忆: ${personaStatus}，可保存数据源: ${
       saveTasks.length > 0 ? saveTasks.map((t) => t.name).join('、') : '无'
     }），注册 12 个工具：search_memory / add_memory / adjust_memory / boost_memory / forget_memory / inspect_context_slices / get_memory_context / dialog_write / dialog_retrieve / get_memory_metrics / task_memory / persona`
   );

@@ -21,13 +21,6 @@ export interface DshContextAdapterHandle {
 
 /**
  * 把 DSH agent/pre-step 事件桥接到上下文切片 + 自动记忆
- * - 默认只记录切片，不修改发给模型的消息
- * - 传入 auto_memory 后：
- *   1) 新 user 消息自动检索（force），命中则在字符上限内生成 <system-reminder><memory-context> 注入消息
- *   2) 新 user 消息自动写入（沿用 DialogWriter 触发词/排除词/去重规则）
- *   3) 注入消息插入到当前 user 消息之前，不重建/不修改原有消息对象；注入消息会被 isSystemReminder 识别，
- *      后续切片记录与自动写入自动跳过
- * - enable_replace 开启时，只在无 tool 链且对话超窗口预算时原地截断 decision.messages（默认关闭）
  */
 export function attachContextSliceToDsh(
   ctx: any,
@@ -159,6 +152,7 @@ export function attachContextSliceToDsh(
       }
 
       // 2. 自动记忆（仅 user 消息；AutoMemoryService 内部先检索后写入）
+      // v0.8.0：若 LLM 增强开启，先预计算写入判定与检索语义扩展特征
       const injectedTexts: string[] = [];
       if (autoMemory) {
         for (const raw of payloadMsgs) {
@@ -167,10 +161,14 @@ export function attachContextSliceToDsh(
           const text = extractText(raw.content);
           if (!text.trim() || isSystemReminder(text)) continue;
           try {
+            const preJudge = await autoMemory.judgeWriteValue(text);
+            const preFeatures = await autoMemory.expandQueryForRetrieval(text);
             const res = autoMemory.processUserMessage({
               session_id: sessionId,
               content: text,
               ...(typeof raw.timestamp === 'number' ? { timestamp: raw.timestamp } : {}),
+              pre_write_judge: preJudge,
+              ...(preFeatures ? { pre_retrieve_features: preFeatures } : {}),
             });
             if (res.retrieve.hit && res.retrieve.inject_text) {
               injectedTexts.push(res.retrieve.inject_text);
