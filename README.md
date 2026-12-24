@@ -4,7 +4,7 @@
 
 优先适配 DSH（DeepSeek Shell），也可作为独立的 TypeScript 库嵌入其它 AI 应用。
 
-> **阶段3 版本（0.7.x）**：新增人格/情感记忆独立模块（多 profile、显式切换、独立持久化）。结构冻结继续有效：已有目录、公开导出、配置 schema、已有工具不改名不删除；新增模块与工具允许。
+> **阶段3 版本（0.8.x）**：新增 LLM 参与类人记忆（写入判定 / 迁移提纯 / 检索扩展 / 本地模型引导）；v0.7.0 的人格/情感记忆独立模块；结构冻结继续有效。
 
 ## 设计定位
 
@@ -50,6 +50,8 @@ GMS 不会替调用方回答"哪条记忆是对的"。冲突如何裁决、如�
 - **短期上下文切片**：自动切分对话为话题切片，只保存原文、不改写；按需生成受控上下文窗口；默认内存存储，可选按会话原子落盘；安全截断替换默认关闭
 - **任务级过程记忆**：临时工作台，记录多步任务过程（输入/观察/思考/动作/结果），任务结束销毁；纯内存、不落盘、不进入长期技能记忆
 - **语义增强（可选）**：`SemanticExtractor` 可选接入 DSH，默认关闭；开启后为写入补全标签、为检索生成扩展特征，模型不可用时自动降级并冷却
+- **LLM 参与类人记忆（v0.8.0，DSH 层默认开启）**：写入前 `judgeMemoryValue` 判定信息量；迁移时 `purifyMemory` 摘要提纯（校验失败降级原文）；检索前 `expandQuery` 生成语义特征；自动写入前 `extractTags` 补全标签；模型不可用自动降级并冷却；`GMS_LLM_MEMORY=0` 可整体关闭
+- **本地模型启动引导（v0.8.0）**：`ensureLocalModel` 在本地回环 + LLM 开启时自动探测/拉起本机 Ollama；已运行不拉起；失败仅 warn 不阻塞启动
 - **DSH 持久化闭环**：默认落盘到 `~/.dsh/gms-data`（可用 `GMS_DATA_DIR` 覆盖、`GMS_PERSIST=0/false/off` 关闭）；写入后 debounce 原子保存、退出 flush、加载失败的数据源禁用自动保存
 - **文件级记忆治理**：导出 / 导入记忆包（可导入前备份）、清空记忆（需显式 `confirm: true`）
 - **预留接口位（后续）**：向量召回 `VectorIndexAdapter`（默认 Noop，禁用）
@@ -210,6 +212,16 @@ console.log(res.write);
 - 注入消息与 `<system-reminder>` 被护栏识别，后续切片记录与自动写入自动跳过；
 - 日志前缀 `[gms][auto-memory]`。
 
+### LLM 增强（v0.8.0，可选；DSH 层默认开启）
+
+- **写入判定**：`AutoMemoryService.judgeWriteValue(text)` 调 `SemanticExtractor.judgeMemoryValue`；`keep=false` 时跳过写入（`reason=llm_filtered`）；模型失败/超时降级 `keep=true` 并冷却 60s
+- **迁移提纯**：通过 `GradientMemoryService.setDefaultPurifyHook` 注入异步 `purify` 钩子；自动迁移 `triggerMigrationAsync` 走 async 路径 await 提纯；校验失败降级原文搬运 + 权重衰减；同步 `migrateUp()` 遇 async hook 警告并降级原文
+- **检索扩展**：`AutoMemoryService.expandQueryForRetrieval(text)` 调 `SemanticExtractor.expandQuery` 生成 `MatchQueryFeatures`；透传给 `DialogRetrieverService.getContext({ force: true, features })` → `MemorySchedulerService.search(query, top_n, features)` → `gradientService.search`
+- **标签补全**：自动写入前调 `SemanticExtractor.extractTags` 补全 entity/category/emotion tags；失败降级空数组不阻塞写入
+- **超时重试**：`SemanticExtractor` 请求层首次超时/连接失败后自动重试一次（重试超时 ×3）；仅可重试错误重试
+- **本地模型引导**：`ensureLocalModel({ base_url, enabled, ... })`；只认回环（`127.0.0.1` / `localhost` / `::1` / `0.0.0.0`）；6 个状态枚举
+- 开关：`GMS_LLM_MEMORY`（总）、`GMS_LLM_WRITE_JUDGE`、`GMS_LLM_MIGRATE_PURIFY`、`GMS_LLM_SEARCH_EXPAND`（子开关）、`GMS_LOCAL_MODEL_BOOTSTRAP`、`GMS_OLLAMA_EXECUTABLE`；**核心库默认关闭，DSH 层默认开启**
+
 ## 跨域记忆上下文
 
 ```ts
@@ -319,9 +331,12 @@ npx tsx examples/task-memory-demo.ts
 
 # 人格/情感记忆：多 profile、切换、Prompt 段渲染
 npx tsx examples/persona-demo.ts
+
+# LLM 参与类人记忆：写入判定 → 迁移提纯 → 检索扩展 → 本地模型引导
+npx tsx examples/llm-memory-demo.ts
 ```
 
-六个示例均纯内存运行，不依赖本地模型或外部服务。
+七个示例均纯内存运行，不依赖本地模型或外部服务。
 
 ## 在 DSH 中使用
 
@@ -333,7 +348,7 @@ npx tsx examples/persona-demo.ts
       name: './lib/dsh-plugin.js'
       config:
         greeting: 'GMS 梯度记忆系统已加载。'
-        version: '0.7.0'
+        version: '0.8.0'
 ```
 
 本地开发：`npm run build` 后重启 DSH。
@@ -374,6 +389,11 @@ npx tsx examples/persona-demo.ts
 | `GMS_SEMANTIC_TIMEOUT_MS` | 覆盖语义模型超时毫秒 | `6000` |
 | `GMS_LOCAL_MODEL_BOOTSTRAP` | `0` / `false` / `off` 关闭本地模型启动引导；不设时跟随 `GMS_LLM_MEMORY`（DSH 层 LLM 记忆增强开启时自动生效） | 跟随 LLM 增强 |
 | `GMS_OLLAMA_EXECUTABLE` | 覆盖本地模型引导使用的 Ollama 可执行文件路径 | `ollama` |
+| `GMS_LLM_MEMORY` | `0` / `false` / `off` 关闭 LLM 记忆增强总开关（同时关写入判定/迁移提纯/检索扩展/自动写入标签） | DSH 层开启 |
+| `GMS_LLM_WRITE_JUDGE` | `0` / `false` / `off` 单独关闭写入前 LLM 判定 | 开启 |
+| `GMS_LLM_MIGRATE_PURIFY` | `0` / `false` / `off` 单独关闭迁移时 LLM 提纯 | 开启 |
+| `GMS_LLM_SEARCH_EXPAND` | `0` / `false` / `off` 单独关闭检索前语义扩展 + 自动写入标签补全 | 开启 |
+
 
 - 数据文件：`gradient-memory.config.json` / `gradient-memory.data.json`、`skill-memory.config.json` / `skill-memory.data.json`、`permanent-memory.json`、`persona.json`、`context-slices/`（按会话一个文件）。
 - 写入后 debounce 约 1s 原子保存；退出/重载时 flush；加载失败的数据源禁用自动保存并告警，避免空数据覆盖原文件。
@@ -424,6 +444,7 @@ npx tsx examples/persona-demo.ts
 
 `@gourry1985/gms` 当前导出：
 
+- `ensureLocalModel`（v0.8.0）/ `resolveLlmMemoryConfig`（v0.8.0）/ `SemanticExtractor.judgeMemoryValue` / `purifyMemory` / `expandQuery`
 - `GradientMemoryStore` / `GradientMemoryService` / `GradientLayerStore`
 - `PermanentMemoryStore` / `PermanentMemoryService`
 - `MemorySchedulerService` / `ConfidenceAdapterService` / `MemoryCorrectionService`
