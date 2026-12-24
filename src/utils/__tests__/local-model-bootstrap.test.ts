@@ -260,7 +260,73 @@ async function run(): Promise<void> {
     }
   }
 
-  console.log('\n🎉 本地模型启动引导测试全部通过（9项）');
+  // ---------- 测试 10：默认 executable（不显式指定）→ Windows 上优先 ollama app.exe，否则 ollama ----------
+  {
+    const mock = await startMockOllama();
+    mock.setReady(false);
+    try {
+      let gotExe = '';
+      let gotArgs: string[] = [];
+      const r = await ensureLocalModel({
+        base_url: mock.baseUrl,
+        enabled: true,
+        probe_timeout_ms: 200,
+        ready_timeout_ms: 2000,
+        poll_interval_ms: 50,
+        launcher: async (executable, args) => {
+          gotExe = executable;
+          gotArgs = args;
+          setTimeout(() => mock.setReady(true), 50);
+        },
+      });
+      assert.equal(r.status, 'started');
+      if (process.platform === 'win32') {
+        // 本机有 ollama app.exe 时应优先用它（args 为空）；否则回退 ollama serve
+        assert.ok(
+          gotExe.endsWith('ollama app.exe') || gotExe === 'ollama',
+          `Windows 上默认应为 ollama app.exe 或 ollama，实际: ${gotExe}`
+        );
+        if (gotExe.endsWith('ollama app.exe')) {
+          assert.deepEqual(gotArgs, [], 'ollama app.exe 不应带 serve 参数');
+        } else {
+          assert.deepEqual(gotArgs, ['serve']);
+        }
+      } else {
+        assert.equal(gotExe, 'ollama');
+        assert.deepEqual(gotArgs, ['serve']);
+      }
+      console.log('✅ 引导测试10通过：未指定 executable 时优先 ollama app.exe / 回退 ollama serve');
+    } finally {
+      await mock.close();
+    }
+  }
+
+  // ---------- 测试 11：显式 executable 被尊重（不覆盖为 ollama app.exe） ----------
+  {
+    const mock = await startMockOllama();
+    mock.setReady(false);
+    try {
+      let gotExe = '';
+      await ensureLocalModel({
+        base_url: mock.baseUrl,
+        enabled: true,
+        probe_timeout_ms: 200,
+        ready_timeout_ms: 2000,
+        poll_interval_ms: 50,
+        executable: 'my-custom-ollama',
+        launcher: async (executable) => {
+          gotExe = executable;
+          setTimeout(() => mock.setReady(true), 50);
+        },
+      });
+      assert.equal(gotExe, 'my-custom-ollama', '显式指定 executable 应被原样使用');
+      console.log('✅ 引导测试11通过：显式 executable 被原样使用');
+    } finally {
+      await mock.close();
+    }
+  }
+
+  console.log('\n🎉 本地模型启动引导测试全部通过（11项）');
 }
 
 run().catch((err) => {

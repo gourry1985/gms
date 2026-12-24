@@ -12,6 +12,9 @@
  * - 预热默认关闭（prewarm），保留配置位
  */
 import { spawn } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 
 export interface LocalModelBootstrapOptions {
   /** 模型服务 base_url（形如 http://127.0.0.1:11434/v1），用于判定本地与探测 */
@@ -92,6 +95,40 @@ async function probeTags(origin: string, timeoutMs: number): Promise<boolean> {
   }
 }
 
+/**
+ * 解析「未显式指定 executable 时」应使用的启动方式：
+ * 优先用 Ollama 的桌面托盘应用（ollama app.exe）——它拉起服务更干净（不反复派生 gpu-discover 子进程），
+ * 找不到再回退到 `ollama serve`。
+ * 返回 { executable, args }；显式提供 executable 时直接用它 + options.args。
+ */
+function resolveLaunchTarget(
+  executable: string | undefined,
+  args: string[] | undefined
+): { executable: string; args: string[] } {
+  if (executable) {
+    return { executable, args: args ?? ['serve'] };
+  }
+  if (process.platform === 'win32') {
+    const candidates: string[] = [];
+    if (process.env.LOCALAPPDATA) {
+      candidates.push(path.join(process.env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama app.exe'));
+    }
+    candidates.push(
+      path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Ollama', 'ollama app.exe')
+    );
+    for (const candidate of candidates) {
+      try {
+        if (fs.existsSync(candidate)) {
+          return { executable: candidate, args: args ?? [] };
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+  return { executable: 'ollama', args: args ?? ['serve'] };
+}
+
 /** 默认 launcher：separate 进程拉起，stdio ignore + unref，不阻塞宿主 */
 function defaultLauncher(executable: string, args: string[]): Promise<void> {
   return new Promise<void>((resolve, reject) => {
@@ -137,8 +174,9 @@ export async function ensureLocalModel(
   const probeTimeout = options.probe_timeout_ms ?? 1000;
   const readyTimeout = options.ready_timeout_ms ?? 15000;
   const pollInterval = options.poll_interval_ms ?? 500;
-  const executable = options.executable ?? 'ollama';
-  const args = options.args ?? ['serve'];
+  const launch = resolveLaunchTarget(options.executable, options.args);
+  const executable = launch.executable;
+  const args = launch.args;
 
   // 阶段 1：探测是否已在运行（短超时）
   const already = await probeTags(parsed.origin, probeTimeout);
