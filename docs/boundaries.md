@@ -160,3 +160,14 @@ v0.5.0 只预留接口与配置位，不实现能力、不改默认行为：
 - **开关**：`GMS_PERSONA=0/false/off` 关闭模块；`GMS_PERSONA_AUTO_INJECT` 控制自动注入附带人格段（默认关闭）。
 - **工具**：新增 `persona`（action: get / set / switch / list / remove / disable），工具总数 11 → 12；已有 11 个工具不改名、不删除。
 - **未做**：小闹钟（后续）、向量召回接入（后续，保持预留接口与默认 Noop）、上下文切片语义优化（后续）、工具合并精简（1.0.0 前）、npm 发布与宣传。
+
+## 15. 本地模型与 LLM 增强部署（v0.8.0）
+
+- **定位**：LLM 增强（写入判定 `judgeMemoryValue` / 迁移提纯 `purifyMemory` / 检索语义扩展 `expandQuery`）由外部模型提供，默认复用 `SemanticExtractor` 与本地 Ollama 配置（`GMS_SEMANTIC_*`）。核心库 `AutoMemoryConfig` 中相关字段默认 `false`（零依赖底线）；DSH 插件层默认开启（`GMS_LLM_MEMORY` 未设即开启，`0/false/off` 关闭总开关）。
+- **超时与重试**：`SemanticExtractor` 首次请求因**超时或连接类错误**（AbortError、ECONNREFUSED、fetch failed）失败后自动重试一次，重试超时放大为 `timeout_ms * 3`；HTTP 错误、JSON 解析失败、模型字段格式异常**不重试**，直接走原有降级（judge 降级 `keep=true`、purify 返回 `null` 原文搬运、expand 无 features）。默认 `timeout_ms=6000` 不改；建议本地模型冷启动场景通过 `GMS_SEMANTIC_TIMEOUT_MS` 覆盖为 15000（DSH 层建议值）。
+- **自动写入标签**：自动记忆写入前调用 `AutoMemoryService.extractWriteTags()`（依赖可选 `tagExtractor`，复用同一 `llmExtractor` 实例）提取 `entity_tags` / `category_tags` / `emotion_tags`；提取失败降级为空标签，不阻塞写入。DSH 层标签提取**复用 `GMS_LLM_SEARCH_EXPAND` 开关**（关掉它则标签提取也停，避免新增环境变量造成困惑）。写入成功日志含 `tags=entity:N/category:M/emotion:K`。
+- **本地模型启动引导（核心库 API，与宿主解耦）**：`ensureLocalModel(options)`（`src/utils/local-model-bootstrap.ts`，从库入口导出）——仅当 `base_url` 指向**本地回环**（`127.0.0.1` / `localhost` / `::1` / `0.0.0.0`）且被显式调用（`enabled: true`）时动作：先 `GET {origin}/api/tags` 探测（默认 1000ms），已在运行则返回 `already_running` 不拉起；不通才 `spawn(executable, ['serve'], {detached, stdio:'ignore'})` 拉起并轮询就绪（默认 15000ms / 500ms 间隔）；失败返回 `launch_failed` / `start_timeout` 只记日志不抛错。局域网（192.168.x.x 等）与外网一律 `not_local`，不误启本机 Ollama。`prewarm` 预热默认关闭（保留配置位）。核心库本身无自动执行入口，由宿主在初始化记忆系统时调用。
+- **DSH 集成与开关**：DSH 插件在 `apply()` 中当 LLM 记忆增强开启（`GMS_LLM_MEMORY` 未关闭）时调用一次 `ensureLocalModel`，结果打 `[gms] 本地模型引导: status=… elapsed=…ms`。`GMS_LOCAL_MODEL_BOOTSTRAP=0/false/off` 可单独关闭引导（不设时跟随 LLM 开关）；`GMS_OLLAMA_EXECUTABLE` 覆盖可执行文件（默认 `ollama`）。不新增 DSH 工具。
+- **Ollama 常驻建议**：设系统/用户环境变量 `OLLAMA_KEEP_ALIVE=30m`（或 `-1`）避免模型闲置 5 分钟从显存卸载导致下次请求冷启动超时；也可关闭 Ollama，由启动引导在记忆系统启动时拉起（配合超时重试与 `GMS_SEMANTIC_TIMEOUT_MS=15000`，冷启动 ~5.4s 不会误触发降级）。
+- **外部 API 模式现状**：`SemanticExtractorConfig` 目前**无 `api_key` 字段**，请求头仅带 `Content-Type`；若要使用外部 OpenAI 兼容服务需另开小改动支持 `api_key` 与对应环境变量（列入后续待办）。当前仅配置 `GMS_SEMANTIC_BASE_URL` 指向非回环地址时：LLM 请求可发出但不带鉴权，且本地引导会判 `not_local` 不拉起本地进程。
+- **未来 UI 铺路**：模型地址/模型名/超时/LLM 增强开关/本地引导开关等均通过配置文件与环境变量表达、可序列化，不硬编码在代码逻辑中；将来提供 UI 界面修改记忆系统配置与阅读日志时可直接映射这些字段与 `[gms][llm-*]` 日志。

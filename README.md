@@ -372,6 +372,8 @@ npx tsx examples/persona-demo.ts
 | `GMS_SEMANTIC_BASE_URL` | 覆盖语义模型服务地址 | `http://127.0.0.1:11434/v1` |
 | `GMS_SEMANTIC_MODEL` | 覆盖语义模型名 | `qwen3.5:4b` |
 | `GMS_SEMANTIC_TIMEOUT_MS` | 覆盖语义模型超时毫秒 | `6000` |
+| `GMS_LOCAL_MODEL_BOOTSTRAP` | `0` / `false` / `off` 关闭本地模型启动引导；不设时跟随 `GMS_LLM_MEMORY`（DSH 层 LLM 记忆增强开启时自动生效） | 跟随 LLM 增强 |
+| `GMS_OLLAMA_EXECUTABLE` | 覆盖本地模型引导使用的 Ollama 可执行文件路径 | `ollama` |
 
 - 数据文件：`gradient-memory.config.json` / `gradient-memory.data.json`、`skill-memory.config.json` / `skill-memory.data.json`、`permanent-memory.json`、`persona.json`、`context-slices/`（按会话一个文件）。
 - 写入后 debounce 约 1s 原子保存；退出/重载时 flush；加载失败的数据源禁用自动保存并告警，避免空数据覆盖原文件。
