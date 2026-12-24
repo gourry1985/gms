@@ -28,6 +28,7 @@ import { SemanticExtractor } from './utils/semantic-extractor.js';
 import type { ExtractTagsResult } from './utils/semantic-extractor.js';
 import { resolveSemanticExtractorConfig } from './utils/config/semantic-env.js';
 import { resolveLlmMemoryConfig } from './utils/config/llm-memory-env.js';
+import { ensureLocalModel } from './utils/local-model-bootstrap.js';
 import { ContextSliceStore } from './context-slice/context-slice.store.js';
 import { ContextSliceService } from './context-slice/context-slice.service.js';
 import { attachContextSliceToDsh } from './context-slice/context-slice.dsh-adapter.js';
@@ -158,6 +159,36 @@ export async function apply(ctx: Context) {
       return res ?? null;
     };
     service.setDefaultPurifyHook(purifyHook);
+  }
+
+  // 本地模型启动引导（v0.8.0 任务 3）：仅当 LLM 记忆增强开启时调用
+  // 解耦：核心库 ensureLocalModel 是显式函数，DSH 只作为调用者；不新增 DSH 工具
+  // GMS_LOCAL_MODEL_BOOTSTRAP 可单独关闭（0/false/off）；不设时跟随 GMS_LLM_MEMORY
+  if (llmMemory.enabled && llmExtractor) {
+    const bootstrapFlag = process.env.GMS_LOCAL_MODEL_BOOTSTRAP;
+    const bootstrapDisabled =
+      bootstrapFlag === '0' || bootstrapFlag === 'false' || bootstrapFlag === 'off';
+    if (!bootstrapDisabled) {
+      try {
+        const bootstrapResult = await ensureLocalModel({
+          base_url: semanticResolved.config.base_url,
+          enabled: true,
+          executable: process.env.GMS_OLLAMA_EXECUTABLE || 'ollama',
+          probe_timeout_ms: 1000,
+          ready_timeout_ms: 15000,
+          prewarm: false,
+          model_name: semanticResolved.config.model_name,
+        });
+        console.debug(
+          `[gms] 本地模型引导: status=${bootstrapResult.status} elapsed=${bootstrapResult.elapsed_ms}ms` +
+            (bootstrapResult.reason ? ` reason=${bootstrapResult.reason}` : '')
+        );
+      } catch (err) {
+        console.warn('[gms] 本地模型引导异常（已忽略，不阻塞启动）:', (err as Error).message);
+      }
+    } else {
+      console.debug('[gms] 本地模型引导: disabled by GMS_LOCAL_MODEL_BOOTSTRAP');
+    }
   }
 
   // 5. 上下文切片

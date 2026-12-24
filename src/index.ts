@@ -55,3 +55,13 @@ export { resolveSemanticExtractorConfig } from './utils/config/semantic-env.js';
 export type { ResolvedSemanticConfig } from './utils/config/semantic-env.js';
 export { SemanticEnhancer } from './permanent-memory/service/semantic-enhance.helper.js';
 export type { SemanticEnhancerOptions } from './permanent-memory/service/semantic-enhance.helper.js';
+export type { ResolvedLlmMemoryConfig } from './utils/config/llm-memory-env.js';
+export { resolveLlmMemoryConfig } from './utils/config/llm-memory-env.js';
+
+// ===== 本地模型启动引导（v0.8.0，核心库能力，与宿主解耦） =====
+export { ensureLocalModel } from './utils/local-model-bootstrap.js';
+export type {
+  LocalModelBootstrapOptions,
+  LocalModelBootstrapResult,
+  LocalModelBootstrapStatus,
+} from './utils/local-model-bootstrap.js';
