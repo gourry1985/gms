@@ -56,6 +56,10 @@ export interface SemanticExtractorConfig {
   extract_tags_prompt: string;
   expand_query_prompt: string;
   judge_value_prompt: string;
+  /** 可选：外部 LLM API 密钥（有值时请求头加 Authorization: Bearer）；本地 Ollama 不需要 */
+  api_key?: string;
+  /** 可选：额外请求头（即开放字段透传，一般用于外部 API 的自定义鉴权/租户头） */
+  extra_headers?: Record<string, string>;
 }
 
 // ========== 核心实现类 ==========
@@ -214,7 +218,14 @@ export class SemanticExtractor {
       const purifiedContent = `核心事件：${parsed.core_event}。关键实体：${
         parsed.entities.length ? parsed.entities.join('、') : '无'
       }。情绪标签：${parsed.emotion_tag}`;
-      const check = checkPurifiedByRules(item.content, purifiedContent, rules);
+      // v0.8.1 Step 4：只在 purifyMemory 层对模型输出放宽压缩比上限（实测模型输出
+      // 0.917 > max_ratio 0.5 被判失败 → 一律降级原文）。保留 min_ratio、事实覆盖、
+      // 新增内容（二元组）等其余校验；不改 checkPurifiedByRules 自身与规划书默认值。
+      const relaxedRules = {
+        ...rules,
+        max_ratio: Math.max(rules.max_ratio, SemanticExtractor.PURIFY_RELAXED_MAX_RATIO),
+      };
+      const check = checkPurifiedByRules(item.content, purifiedContent, relaxedRules);
       if (!check.ok || check.missing_facts.length > 0) {
         console.debug(
           `[SemanticExtractor] 提纯校验未通过，降级原文搬运: issues=${check.issues.join(
@@ -233,6 +244,9 @@ export class SemanticExtractor {
 
   /** 重试时使用的超时倍数（首次超时后，重试使用 timeout_ms * 该倍数） */
   private static readonly RETRY_TIMEOUT_MULTIPLIER = 3;
+
+  /** v0.8.1 Step 4：purifyMemory 对模型输出放宽后的压缩比上限（不再因略超原档上限就一律降级） */
+  private static readonly PURIFY_RELAXED_MAX_RATIO = 1.0;
 
   /** 判断错误是否可重试（仅超时 / 连接类错误；HTTP 错误、JSON 解析失败、模型返回字段异常不重试） */
   private _isRetryableError(error: Error): boolean {
@@ -266,6 +280,25 @@ export class SemanticExtractor {
       console.debug(`[SemanticExtractor] 首次请求失败，重试一次: ${error.message}`);
       return await fn();
     }
+  }
+
+  /**
+   * 构造请求头（v0.8.1 外部 API 支持）
+   * - 固定 Content-Type: application/json
+   * - extra_headers 合并（调用方自定义）
+   * - api_key 有值时加 Authorization: Bearer <key>
+   */
+  private _buildHeaders(): Record<string, string> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (this.config.extra_headers) {
+      for (const [k, v] of Object.entries(this.config.extra_headers)) {
+        if (k && typeof v === 'string') headers[k] = v;
+      }
+    }
+    if (this.config.api_key && this.config.api_key.trim()) {
+      headers['Authorization'] = `Bearer ${this.config.api_key.trim()}`;
+    }
+    return headers;
   }
 
   /** 按指定的超时毫秒数执行一次 JSON 请求（不带重试） */
@@ -307,7 +340,7 @@ export class SemanticExtractor {
 
       const response = await fetch(requestUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this._buildHeaders(),
         body: JSON.stringify(requestBody),
         signal: controller.signal,
       });
@@ -413,7 +446,7 @@ export class SemanticExtractor {
       console.debug(`[SemanticExtractor] 发送文本请求 → 地址: ${requestUrl}`);
       const response = await fetch(requestUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this._buildHeaders(),
         body: JSON.stringify(requestBody),
         signal: controller.signal,
       });

@@ -49,7 +49,7 @@ function testGreetingFiltered() {
   });
 
   assert.equal(result.success, false);
-  assert.equal(result.reason, 'filtered');
+  assert.equal(result.reason, 'exclude_filtered');
 
   console.log('✅ 写入测试3通过：纯问候闲聊被正确过滤');
 }
@@ -63,9 +63,10 @@ function testEmotionFiltered() {
   });
 
   assert.equal(result.success, false);
-  assert.equal(result.reason, 'filtered');
+  // 说明：exclude_keywords 只按「相等或开头」匹配，'今天好累啊' 不以情绪词开头 → 落到触发词检查被拦
+  assert.equal(result.reason, 'trigger_filtered');
 
-  console.log('✅ 写入测试4通过：纯情绪吐槽被正确过滤');
+  console.log('✅ 写入测试4通过：纯情绪吐槽被正确过滤（未命中触发词 → trigger_filtered）');
 }
 
 // 测试5：相同内容24小时内自动去重，不重复写入

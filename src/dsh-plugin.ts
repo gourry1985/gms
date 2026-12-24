@@ -155,8 +155,15 @@ export async function apply(ctx: Context) {
   if (llmMemory.enabled && llmMemory.migratePurify && llmExtractor) {
     const purifyHook: PurifyHook = async (item, rules) => {
       if (!rules) return null;
-      const res = await llmExtractor.purifyMemory(item, rules);
-      return res ?? null;
+      try {
+        const res = await llmExtractor.purifyMemory(item, rules);
+        // v0.8.1：记录一次 migrate_purify 调用；null=降级（原文搬运）
+        service.recordLlmMetric('migrate_purify', res !== null);
+        return res ?? null;
+      } catch (e) {
+        service.recordLlmMetric('migrate_purify', false);
+        throw e;
+      }
     };
     service.setDefaultPurifyHook(purifyHook);
   }
@@ -642,7 +649,13 @@ export async function apply(ctx: Context) {
         const metrics = monitor.getMetrics();
         const usage = service.getUsage();
         const skillUsage = service.getSkillUsage();
-        return JSON.stringify({ metrics, usage, skill_usage: skillUsage }, null, 2);
+        // v0.8.1：附带自动记忆今日轻量统计（供 0.9.0 UI 今日动态面板）
+        const autoMemoryStats = autoMemoryService.getStats();
+        return JSON.stringify(
+          { metrics, usage, skill_usage: skillUsage, auto_memory_stats: autoMemoryStats },
+          null,
+          2
+        );
       },
     })
   );

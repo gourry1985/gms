@@ -20,7 +20,7 @@ import { GradientLayerStore } from '../store/gradient-layer.store.js';
 import { DEFAULT_SKILL_CONFIG } from '../config/skill-memory.default.js';
 import type { MemoryDomain } from '../types/gradient-memory.types.js';
 import { MemoryMetrics } from './memory-metrics.js';
-import type { MetricsSnapshot, StorageMetrics } from '../types/metrics.types.js';
+import type { MetricsSnapshot, OperationMetrics, StorageMetrics } from '../types/metrics.types.js';
 import { MemoryAuditLogger } from './audit-logger.js';
 import { searchAcrossLayers } from './gradient-search.helper.js';
 import { MergeEnhanceEngine } from './gradient-merge-enhance.engine.js';
@@ -174,6 +174,22 @@ export class GradientMemoryService {
    */
   resetMetrics(): void {
     this.metrics.reset();
+  }
+
+  /**
+   * v0.8.1：记录一次 LLM 调用及其是否降级（供 getMetrics().operations.llm_* 可观测）
+   * @param kind 调用类别：write_judge / migrate_purify / search_expand
+   * @param ok true=成功（非降级），false=失败/降级
+   */
+  recordLlmMetric(kind: 'write_judge' | 'migrate_purify' | 'search_expand', ok: boolean): void {
+    this.metrics.inc('llm_calls');
+    const callsKey = `llm_${kind}_calls` as keyof OperationMetrics;
+    this.metrics.inc(callsKey);
+    if (!ok) {
+      this.metrics.inc('llm_fallbacks');
+      const fbKey = `llm_${kind}_fallbacks` as keyof OperationMetrics;
+      this.metrics.inc(fbKey);
+    }
   }
 
   // ========== 写入入口 ==========

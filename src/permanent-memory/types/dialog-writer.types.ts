@@ -12,6 +12,12 @@ export interface DialogTurn {
   category_tags?: string[];
   /** 可选情绪标签，传入则透传给 addMemory，不传则默认空 */
   emotion_tags?: string[];
+  /**
+   * 可选（v0.8.1）：为 true 时跳过 trigger_keywords 触发词校验
+   * —— LLM 判定 keep=true 时，LLM 判定成为主决策，触发词规则降为 LLM 不可用时的降级路径。
+   * exclude_keywords 与 24h 去重仍然生效。默认 false（保持旧行为）。
+   */
+  skip_trigger_keywords?: boolean;
 }
 
 export interface WriteResult {
@@ -19,6 +25,6 @@ export interface WriteResult {
   success: boolean;
   /** 写入成功时返回记忆ID */
   memory_id?: string;
-  /** 未写入时返回原因 */
-  reason?: 'filtered' | 'duplicate' | 'error';
+  /** 未写入时返回原因（v0.8.1：filtered 拆为 trigger_filtered / exclude_filtered） */
+  reason?: 'filtered' | 'trigger_filtered' | 'exclude_filtered' | 'duplicate' | 'error';
 }

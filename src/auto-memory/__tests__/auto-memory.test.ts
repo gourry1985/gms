@@ -156,10 +156,10 @@ function testWriteFiltered(): void {
     content: '今天天气不错',
   });
   assert.equal(res.write.written, false);
-  assert.equal(res.write.reason, 'filtered');
+  assert.equal(res.write.reason, 'trigger_filtered');
   assert.equal(gService.getUsage().total_count, before);
   assert.equal(getWriteSuccessCount(), 0);
-  console.log('✅ 自动记忆测试5通过：未命中触发词不写入');
+  console.log('✅ 自动记忆测试5通过：未命中触发词不写入（v0.8.1 原因细化 trigger_filtered）');
 }
 
 function testRetrieveBeforeWriteNoSelfHit(): void {

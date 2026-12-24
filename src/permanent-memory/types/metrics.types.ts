@@ -45,6 +45,17 @@ export interface OperationMetrics {
   merge_enhance_merged: number;
   // 异常
   internal_error: number;
+  // ---- v0.8.1（可选，向后兼容）：LLM 调用与降级可观测 ----
+  /** LLM 调用总次数（write-judge / migrate-purify / search-expand 三类合计） */
+  llm_calls?: number;
+  /** LLM 失败/降级总次数（超时、解析失败、字段异常、连接失败等） */
+  llm_fallbacks?: number;
+  llm_write_judge_calls?: number;
+  llm_write_judge_fallbacks?: number;
+  llm_migrate_purify_calls?: number;
+  llm_migrate_purify_fallbacks?: number;
+  llm_search_expand_calls?: number;
+  llm_search_expand_fallbacks?: number;
 }
 
 export interface PerformanceMetrics {

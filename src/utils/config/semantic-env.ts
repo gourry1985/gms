@@ -33,6 +33,10 @@ export function resolveSemanticExtractorConfig(
       ? { model_name: env.GMS_SEMANTIC_MODEL.trim() }
       : {}),
     ...(!Number.isNaN(timeoutNum) && timeoutNum > 0 ? { timeout_ms: timeoutNum } : {}),
+    // v0.8.1：外部 LLM API 密钥（可选；本地 Ollama 不需要）
+    ...(env.GMS_SEMANTIC_API_KEY && env.GMS_SEMANTIC_API_KEY.trim()
+      ? { api_key: env.GMS_SEMANTIC_API_KEY.trim() }
+      : {}),
   };
 
   return { enabled, config };

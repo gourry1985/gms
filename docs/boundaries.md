@@ -183,3 +183,13 @@ v0.5.0 只预留接口与配置位，不实现能力、不改默认行为：
 - **Q5 测试/文档说真话**：`stage1-acceptance.test.ts` 等的固定"全部达标/MVP核心验收全部通过/主动编造率可控"文案已移除或改为覆盖范围说明（规则测试通过 ≠ 效果评测达标）。README 顶层导出清单已核对与 `src/index.ts` 实际导出一致。
 - **Q6 提纯/防幻觉可信度边界**：`checkPurifiedByRules` 是**启发式后验**（事实抽取以数字/日期/百分比/数量词为主；新增内容判断用字符二元组覆盖），不是语义蕴含的强证明；失败即原文搬运是**保守降级**。不要把它宣传为"零编造/核心永久精准"的绝对保证。
 - **Q7 注入来源可信度**：`isSystemReminder` 的文本前缀兜底保留，同时新增结构化可信来源检查 —— `source.kind === 'gms-memory-context'` 的消息会被当作注入消息跳过（切片记录与自动写入都不处理），不依赖文本前缀。DSH 会话会重发派生消息时也按此来源标记处理。
+
+## 17. v0.8.1：外部 API 与 LLM 判定收口
+
+> 依据 v0.8.1-plan 的 Q 项之后的 LLM 调优部分（Step 1–4）。
+
+- **LLM 判定收口（三段式）**：自动写入判定优先级从高到低为——① LLM **有效**判 `keep=false` → 直接过滤（`reason = llm_filtered`，不走 `DialogWriter` 规则）；② LLM **有效**判 `keep=true` → **绕过 `trigger_keywords`**，仍执行 `exclude_keywords` 与 24h 去重；③ LLM 不可用/降级/冷却/未开启 → 走原有完整规则（`exclude_keywords` + `trigger_keywords` + 去重）。"有效"指拿到 LLM 真实判定结果（`judgeWriteValue` 返回 `effective: true`）；降级/冷却返回的 `keep=true` 不绕过触发词。过滤原因细分：`trigger_filtered`（未命中触发词）、`exclude_filtered`（命中排除词）、`llm_filtered`（LLM 判否）；原有 `filtered` 仍保留在联合类型中（向后兼容）。
+- **外部 API**：`SemanticExtractorConfig` 新增可选 `api_key?` 与 `extra_headers?`；有 `api_key` 时请求头加 `Authorization: Bearer <key>`，`extra_headers` 合并（不覆盖由 `api_key` 生成的 Authorization）；`GMS_SEMANTIC_API_KEY` 环境变量可提供 key；**`api_key` 不写入日志**，未来 `serializeEffectiveConfig()` 需脱敏。无 key 时请求头与本地 Ollama 完全一致。外部 API（非回环 base_url）不触发本地模型引导。
+- **提纯校验放宽**：`purifyMemory` 层把模型输出的压缩比上限放宽到 `1.0`（原规则值不变；不在 `checkPurifiedByRules` 内部改），保留最低压缩比、关键事实（`missing_facts`）、新增内容（二元组覆盖）等校验；丢失事实仍返回 `null` → 迁移降级原文搬运。
+- **LLM 可观测**：`getMetrics().operations` 新增可选字段 `llm_calls` / `llm_fallbacks` 及按类别 `llm_write_judge_calls` / `llm_write_judge_fallbacks` / `llm_migrate_purify_calls` / `llm_migrate_purify_fallbacks` / `llm_search_expand_calls` / `llm_search_expand_fallbacks`（向后兼容扩展）。`gradient-memory.service.ts` 提供 `recordLlmMetric(kind, ok)` 记录。
+- **自动记忆今日轻量统计**：`AutoMemoryService.getStats()` 返回 `{ date, writes_today, llm_filtered_today, rule_filtered_today }`，按本地日期跨天归零、仅内存保存；`get_memory_metrics` 输出附带 `auto_memory_stats` 字段。

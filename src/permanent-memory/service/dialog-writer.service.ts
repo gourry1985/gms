@@ -12,11 +12,16 @@ export class DialogWriterService {
 
   /**
    * 判定单轮对话是否需要写入记忆
+   * v0.8.1：返回细化原因（trigger_filtered / exclude_filtered）；
+   * skipTriggerKeywords=true 时跳过触发词校验（LLM 判 keep=true 的路径），仍执行排除词校验。
    */
-  private needWrite(content: string): boolean {
+  private needWrite(
+    content: string,
+    skipTriggerKeywords = false
+  ): { ok: boolean; reason?: 'trigger_filtered' | 'exclude_filtered' } {
     const config = this.gradientService.getConfig().dialog_writer;
     const text = content.trim();
-    if (text.length < 2) return false;
+    if (text.length < 2) return { ok: false, reason: 'exclude_filtered' };
 
     const allExclude = [
       ...config.exclude_keywords.greeting,
@@ -24,15 +29,19 @@ export class DialogWriterService {
       ...config.exclude_keywords.trivial,
     ];
     if (allExclude.some((word) => text === word || text.startsWith(word))) {
-      return false;
+      return { ok: false, reason: 'exclude_filtered' };
     }
+
+    if (skipTriggerKeywords) return { ok: true };
 
     const allTrigger = [
       ...config.trigger_keywords.fact,
       ...config.trigger_keywords.event,
       ...config.trigger_keywords.confirm,
     ];
-    return allTrigger.some((word) => text.includes(word));
+    return allTrigger.some((word) => text.includes(word))
+      ? { ok: true }
+      : { ok: false, reason: 'trigger_filtered' };
   }
 
   /**
@@ -63,9 +72,10 @@ export class DialogWriterService {
     const content = turn.content.trim();
     const timestamp = turn.timestamp || Date.now();
 
-    // 1. 触发判定
-    if (!this.needWrite(content)) {
-      return { success: false, reason: 'filtered' };
+    // 1. 触发判定（v0.8.1：LLM keep=true 时跳过 trigger_keywords，保留 exclude_keywords）
+    const need = this.needWrite(content, turn.skip_trigger_keywords === true);
+    if (!need.ok) {
+      return { success: false, reason: need.reason ?? 'filtered' };
     }
 
     // 2. 超长文本自动截断

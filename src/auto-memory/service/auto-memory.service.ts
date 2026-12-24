@@ -46,13 +46,56 @@ function renderPersonaSection(persona: PersonaContextLike): string {
   return lines.join('\n');
 }
 
+export interface AutoMemoryDailyStats {
+  /** 本地日期（YYYY-MM-DD），跨天归零 */
+  date: string;
+  writes_today: number;
+  llm_filtered_today: number;
+  rule_filtered_today: number;
+}
+
 export class AutoMemoryService {
   private readonly deps: AutoMemoryServiceDeps;
   private judgeCooldownUntil = 0;
   private queryCooldownUntil = 0;
+  // v0.8.1：按本地日期的轻量统计（内存，不落盘；跨天归零），供 UI 今日动态
+  private statsDate = '';
+  private statsWrites = 0;
+  private statsLlmFiltered = 0;
+  private statsRuleFiltered = 0;
 
   constructor(deps: AutoMemoryServiceDeps) {
     this.deps = deps;
+  }
+
+  /** 本地日期字符串 YYYY-MM-DD（用于按日统计归零） */
+  private currentLocalDate(): string {
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mm}-${dd}`;
+  }
+
+  /** 跨天时把统计归零 */
+  private ensureStatsDate(): void {
+    const today = this.currentLocalDate();
+    if (this.statsDate !== today) {
+      this.statsDate = today;
+      this.statsWrites = 0;
+      this.statsLlmFiltered = 0;
+      this.statsRuleFiltered = 0;
+    }
+  }
+
+  /** v0.8.1：自动记忆今日轻量统计（写入 / 被 LLM 过滤 / 被规则过滤） */
+  getStats(): AutoMemoryDailyStats {
+    this.ensureStatsDate();
+    return {
+      date: this.statsDate,
+      writes_today: this.statsWrites,
+      llm_filtered_today: this.statsLlmFiltered,
+      rule_filtered_today: this.statsRuleFiltered,
+    };
   }
 
   private emitLog(msg: string): string {
@@ -73,7 +116,9 @@ export class AutoMemoryService {
     return true;
   }
 
-  async judgeWriteValue(text: string): Promise<{ keep: boolean; reason: string }> {
+  async judgeWriteValue(
+    text: string
+  ): Promise<{ keep: boolean; reason: string; effective?: boolean }> {
     const config = this.deps.config;
     if (!config.llm_judge_enabled || !this.deps.valueJudge) {
       return { keep: true, reason: 'judge_disabled' };
@@ -86,14 +131,17 @@ export class AutoMemoryService {
     const cd = config.llm_judge_cooldown_ms ?? 60000;
     try {
       const res = await this.deps.valueJudge.judgeMemoryValue(text);
+      this.deps.gradientService.recordLlmMetric('write_judge', !res.degraded);
       if (res.degraded) {
         this.judgeCooldownUntil = now + cd;
         this.emitLog(`judge: degraded (${res.reason}), cooldown ${cd}ms`);
         return { keep: true, reason: `degraded: ${res.reason}` };
       }
       this.emitLog(`judge: keep=${res.keep} reason=${res.reason}`);
-      return { keep: res.keep, reason: res.reason };
+      // v0.8.1：effective=true 表示这是 LLM 的真实判定结果（非降级/冷却/未开启）
+      return { keep: res.keep, reason: res.reason, effective: true };
     } catch (e) {
+      this.deps.gradientService.recordLlmMetric('write_judge', false);
       this.judgeCooldownUntil = now + cd;
       this.emitLog(`judge: error (${(e as Error).message}), cooldown ${cd}ms`);
       return { keep: true, reason: `error: ${(e as Error).message}` };
@@ -128,6 +176,7 @@ export class AutoMemoryService {
     const cd = config.query_expand_cooldown_ms ?? 60000;
     try {
       const res = await this.deps.queryExpander.expandQuery(text);
+      this.deps.gradientService.recordLlmMetric('search_expand', !res.degraded);
       if (res.degraded) {
         this.queryCooldownUntil = now + cd;
         this.emitLog(`expand: degraded, cooldown ${cd}ms`);
@@ -143,6 +192,7 @@ export class AutoMemoryService {
         related_entities: res.related_entities,
       };
     } catch (e) {
+      this.deps.gradientService.recordLlmMetric('search_expand', false);
       this.queryCooldownUntil = now + cd;
       this.emitLog(`expand: error (${(e as Error).message}), cooldown ${cd}ms`);
       return undefined;
@@ -181,7 +231,7 @@ export class AutoMemoryService {
     session_id: string;
     content: string;
     timestamp?: number;
-    pre_write_judge?: { keep: boolean; reason: string };
+    pre_write_judge?: { keep: boolean; reason: string; effective?: boolean };
     /** 可选：由调用方预计算的语义扩展特征（v0.8.0） */
     pre_retrieve_features?: MatchQueryFeatures;
     /** 可选：由调用方预提取的标签（v0.8.0 任务 2），缺省时 tags 为空 */
@@ -276,6 +326,8 @@ export class AutoMemoryService {
       log(
         `write skipped: llm judge not keep (${params.pre_write_judge.reason}) preview=${content.slice(0, 20)}`
       );
+      this.ensureStatsDate();
+      this.statsLlmFiltered++;
       write = { written: false, reason: 'llm_filtered' };
     } else {
       try {
@@ -290,8 +342,16 @@ export class AutoMemoryService {
           ...(entityTags.length > 0 ? { entity_tags: entityTags } : {}),
           ...(categoryTags.length > 0 ? { category_tags: categoryTags } : {}),
           ...(emotionTags.length > 0 ? { emotion_tags: emotionTags } : {}),
+          // v0.8.1：LLM 有效判定 keep=true → 绕过 trigger_keywords（exclude_keywords 与去重仍生效）
+          ...(params.pre_write_judge &&
+          params.pre_write_judge.effective === true &&
+          params.pre_write_judge.keep === true
+            ? { skip_trigger_keywords: true }
+            : {}),
         });
         if (res.success) {
+          this.ensureStatsDate();
+          this.statsWrites++;
           this.deps.onWriteSuccess?.();
           log(
             `write ok: id=${res.memory_id ?? ''} tags=entity:${entityTags.length}/category:${categoryTags.length}/emotion:${emotionTags.length} preview=${content.slice(0, 20)}`
@@ -301,10 +361,19 @@ export class AutoMemoryService {
             ...(res.memory_id ? { memory_id: res.memory_id } : {}),
           };
         } else {
-          log(`write skipped: reason=${res.reason ?? 'unknown'} preview=${content.slice(0, 20)}`);
+          this.ensureStatsDate();
+          const reason = res.reason ?? 'error';
+          if (
+            reason === 'trigger_filtered' ||
+            reason === 'exclude_filtered' ||
+            reason === 'filtered'
+          ) {
+            this.statsRuleFiltered++;
+          }
+          log(`write skipped: reason=${reason} preview=${content.slice(0, 20)}`);
           write = {
             written: false,
-            reason: (res.reason ?? 'error') as AutoMemoryWriteReason,
+            reason: reason as AutoMemoryWriteReason,
           };
         }
       } catch (e) {

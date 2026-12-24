@@ -116,9 +116,13 @@ async function testJudgeKeepTrueButDialogWriterFilters(): Promise<void> {
     pre_write_judge: preJudge,
   });
   assert.equal(res.write.written, false);
-  assert.equal(res.write.reason, 'filtered', 'LLM keep=true 但 DialogWriter 未命中 → filtered');
+  assert.equal(
+    res.write.reason,
+    'exclude_filtered',
+    'LLM keep=true 但命中排除词 → exclude_filtered'
+  );
   assert.equal(gService.getUsage().total_count, before, '不应写入');
-  console.log('✅ LLM 判定测试3通过：keep=true 但 DialogWriter 未命中 → reason=filtered');
+  console.log('✅ LLM 判定测试3通过：keep=true 但没有绕过排除词 → reason=exclude_filtered');
 }
 
 async function testJudgeKeepFalseDirectlyFilters(): Promise<void> {
@@ -217,6 +221,79 @@ async function testNoProviderReturnsDefault(): Promise<void> {
   console.log('✅ LLM 判定测试8通过：未提供 valueJudge 时返回 keep=true');
 }
 
+// ---------- v0.8.1 Step 2：LLM 判定收口 ----------
+
+// 测试9：LLM 有效 keep=true → 绕过 trigger_keywords（内容不含触发词也能写入）
+async function testJudgeEffectiveKeepTrueBypassesTrigger(): Promise<void> {
+  const state: MockJudgeState = { calls: 0, next: { keep: true, reason: '含约定信息' } };
+  const { service, gService } = buildEnv({
+    config: { llm_judge_enabled: true },
+    judgeState: state,
+  });
+  const content = '你关注一下 plan 的 roadmap'; // 不含任何触发词
+  const preJudge = await service.judgeWriteValue(content);
+  assert.equal(preJudge.keep, true);
+  assert.equal(preJudge.effective, true, '有效判定应带 effective=true');
+
+  const before = gService.getUsage().total_count;
+  const res = service.processUserMessage({
+    session_id: 's1',
+    content,
+    pre_write_judge: preJudge,
+  });
+  assert.equal(res.write.written, true, 'LLM 有效 keep=true 应绕过触发词并写入');
+  assert.equal(gService.getUsage().total_count, before + 1);
+  console.log('✅ LLM 判定测试9通过：有效 keep=true 绕过 trigger_keywords（无触发词也能写入）');
+}
+
+// 测试10：降级/冷却的 keep=true 不绕过触发词（仍走原规则 → trigger_filtered）
+async function testJudgeDegradedKeepTrueDoesNotBypassTrigger(): Promise<void> {
+  const state: MockJudgeState = {
+    calls: 0,
+    next: { keep: true, reason: 'degraded', degraded: true },
+  };
+  const { service, gService } = buildEnv({
+    config: { llm_judge_enabled: true },
+    judgeState: state,
+  });
+  const content = '你关注一下 plan 的 roadmap';
+  const preJudge = await service.judgeWriteValue(content);
+  assert.equal(preJudge.keep, true);
+  assert.notEqual(preJudge.effective, true, '降级结果不应标 effective');
+
+  const before = gService.getUsage().total_count;
+  const res = service.processUserMessage({
+    session_id: 's1',
+    content,
+    pre_write_judge: preJudge,
+  });
+  assert.equal(res.write.written, false, '降级后应回退原规则，无触发词不写入');
+  assert.equal(res.write.reason, 'trigger_filtered');
+  assert.equal(gService.getUsage().total_count, before);
+  console.log('✅ LLM 判定测试10通过：降级 keep=true 不绕过触发词（回退原规则）');
+}
+
+// 测试11：LLM 有效 keep=true 但仍被 exclude_keywords 拦（exclude 始终生效）
+async function testJudgeEffectiveKeepTrueStillExcluded(): Promise<void> {
+  const state: MockJudgeState = { calls: 0, next: { keep: true, reason: 'x' } };
+  const { service, gService } = buildEnv({
+    config: { llm_judge_enabled: true },
+    judgeState: state,
+  });
+  const preJudge = await service.judgeWriteValue('你好呀');
+  assert.equal(preJudge.effective, true);
+  const before = gService.getUsage().total_count;
+  const res = service.processUserMessage({
+    session_id: 's1',
+    content: '你好呀',
+    pre_write_judge: preJudge,
+  });
+  assert.equal(res.write.written, false, 'exclude_keywords 仍应拦截');
+  assert.equal(res.write.reason, 'exclude_filtered');
+  assert.equal(gService.getUsage().total_count, before);
+  console.log('✅ LLM 判定测试11通过：有效 keep=true 仍受 exclude_keywords 约束');
+}
+
 async function runTests(): Promise<void> {
   await testJudgeDisabledByDefault();
   await testJudgeKeepTrueThenDialogWriterAllows();
@@ -226,7 +303,10 @@ async function runTests(): Promise<void> {
   await testJudgeErrorEntersCooldown();
   await testJudgeDisabledReturnsDefault();
   await testNoProviderReturnsDefault();
-  console.log('\n🎉 AutoMemory LLM 判定测试全部通过（8项）');
+  await testJudgeEffectiveKeepTrueBypassesTrigger();
+  await testJudgeDegradedKeepTrueDoesNotBypassTrigger();
+  await testJudgeEffectiveKeepTrueStillExcluded();
+  console.log('\n🎉 AutoMemory LLM 判定测试全部通过（11项）');
 }
 
 runTests().catch((err) => {

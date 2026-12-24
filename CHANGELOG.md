@@ -2,6 +2,30 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.8.1] - 2026-12-25（未发布，开发中）
+
+质量加固（Q1–Q7，来自《代码质量与开源规范审查报告》提交 `3ea9944`）+ 外部 API 支持 + LLM 判定收口。
+
+### Fixed（质量加固 Q1–Q7）
+- **Q1 纠正语义/遗忘**：迁移生成的新 ID 经内存映射 `recordMigrationMapping` / `resolveMemoryId` 供 `MemoryCorrectionService` 纠正/加固/遗忘旧 ID 时解析（`getMemoryById(旧ID)` 仍按契约返回 null）；遗忘改为独立状态 `GradientLayerItem.suppressed?: boolean`（检索不召回，不依赖权重阈值；迁移保留；纠正后解除）
+- **Q2 硬容量/并发重入**：`triggerMigrationAsync` 在途时记录 `pendingRetrigger`，任务结束后补发；写入提交点超 `max_count` 且未锁定时同步 `migrateUp()` 容量整理
+- **Q3 技能域 purify 继承**：`setDefaultPurifyHook` 传播到技能域 Service，`attachSkillStore` 继承当前默认钩子
+- **Q4 治理原子性/切片保护**：`importMemoryBundle` 先深度校验各段，通过后才替换（失败回滚到内存快照）；`ContextSliceStore.disablePersistence()` 在加载失败时禁用持久化，避免覆盖坏文件
+- **Q5 测试/文档说真话**：移除 `stage1-acceptance.test.ts` 的固定「全部达标 / MVP 核心验收全部通过 / 主动编造率可控」文案
+- **Q6 提纯边界**：`docs/boundaries.md` 第 16 节说明 `checkPurifiedByRules` 是启发式后验，不是强语义保证
+- **Q7 注入来源可信**：`isTrustedSystemMessage` 优先检查 `source.kind === 'gms-memory-context'`，文本前缀仅作兜底
+
+### Added（v0.8.1 LLM 调优）
+- 外部 LLM API：`SemanticExtractorConfig` 增可选 `api_key?` / `extra_headers?`；有 `api_key` 时请求头加 `Authorization: Bearer <key>`；环境变量 `GMS_SEMANTIC_API_KEY`
+- LLM 可观测：`OperationMetrics` 增可选 `llm_calls` / `llm_fallbacks` 及 `llm_write_judge_*` / `llm_migrate_purify_*` / `llm_search_expand_*`；`GradientMemoryService.recordLlmMetric(kind, ok)`
+- 自动记忆今日轻量统计：`AutoMemoryService.getStats()` → `{ date, writes_today, llm_filtered_today, rule_filtered_today }`；`get_memory_metrics` 输出附 `auto_memory_stats`
+
+### Changed
+- **LLM 判定收口（三段式）**：LLM 有效判 `keep=false` → `llm_filtered`；LLM 有效判 `keep=true` → 绕过 `trigger_keywords`（保留 `exclude_keywords` 与 24h 去重）；LLM 不可用/降级/冷却/未开启 → 走原完整规则。降级 `keep=true` 不绕过触发词
+- 过滤原因细化：`WriteResult.reason` / `AutoMemoryWriteReason` 增 `trigger_filtered` / `exclude_filtered`（原 `filtered` 保留兼容）
+- **提纯校验放宽**：`purifyMemory` 层对模型输出放宽压缩比上限到 1.0（保留事实/新增内容校验），丢事实仍降级原文
+- `docs/boundaries.md` 第 17 节；README LLM 增强章节与环境变量表更新
+
 ## [0.8.0] - 2026-12-24
 
 阶段3 第二项：LLM 参与类人记忆（写入判定 / 迁移提纯 / 检索扩展 / 本地模型引导）+ v0.6.0 遗留修复。

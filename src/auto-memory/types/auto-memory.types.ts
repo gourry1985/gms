@@ -23,7 +23,14 @@ export interface AutoMemoryConfig {
 }
 
 export type AutoMemoryWriteReason =
-  'disabled' | 'filtered' | 'duplicate' | 'error' | 'guard' | 'llm_filtered';
+  | 'disabled'
+  | 'filtered'
+  | 'trigger_filtered'
+  | 'exclude_filtered'
+  | 'duplicate'
+  | 'error'
+  | 'guard'
+  | 'llm_filtered';
 
 export type AutoMemoryRetrieveReason = 'disabled' | 'no_hit' | 'too_long' | 'error' | 'guard';
 

@@ -219,6 +219,10 @@ console.log(res.write);
 - **检索扩展**：`AutoMemoryService.expandQueryForRetrieval(text)` 调 `SemanticExtractor.expandQuery` 生成 `MatchQueryFeatures`；透传给 `DialogRetrieverService.getContext({ force: true, features })` → `MemorySchedulerService.search(query, top_n, features)` → `gradientService.search`
 - **标签补全**：自动写入前调 `SemanticExtractor.extractTags` 补全 entity/category/emotion tags；失败降级空数组不阻塞写入
 - **超时重试**：`SemanticExtractor` 请求层首次超时/连接失败后自动重试一次（重试超时 ×3）；仅可重试错误重试
+- **LLM 判定收口（v0.8.1）**：三段式 —— LLM 判 `keep=false` → `llm_filtered`（不走规则）；LLM **有效**判 `keep=true` → 绕过 `trigger_keywords`（保留 `exclude_keywords` 与 24h 去重）；LLM 不可用/降级/未开启 → 回退原完整规则。降级后的 `keep=true` 不绕过触发词。过滤原因细化：`trigger_filtered`（未命中触发词）/ `exclude_filtered`（命中排除词）/ `llm_filtered`（LLM 判否）。
+- **外部 API（v0.8.1）**：`SemanticExtractorConfig` 增加可选 `api_key`（有值时请求头 `Authorization: Bearer <key>`）与 `extra_headers`；环境变量 `GMS_SEMANTIC_API_KEY` 可提供 key；无 key 时行为与本地 Ollama 完全一致。
+- **提纯校验放宽（v0.8.1）**：`purifyMemory` 对模型输出放宽压缩比上限到 1.0（仅此层），保留最低压缩比、事实/新增内容校验；丢事实仍降级原文搬运。
+- **LLM 可观测（v0.8.1）**：`getMetrics().operations` 新增可选 `llm_calls` / `llm_fallbacks` 及按类别的 `llm_write_judge_*` / `llm_migrate_purify_*` / `llm_search_expand_*`；`get_memory_metrics` 另输出 `auto_memory_stats`（今日写入/LLM 过滤/规则过滤，内存统计跨天归零）。
 - **本地模型引导**：`ensureLocalModel({ base_url, enabled, ... })`；只认回环（`127.0.0.1` / `localhost` / `::1` / `0.0.0.0`）；6 个状态枚举
 - 开关：`GMS_LLM_MEMORY`（总）、`GMS_LLM_WRITE_JUDGE`、`GMS_LLM_MIGRATE_PURIFY`、`GMS_LLM_SEARCH_EXPAND`（子开关）、`GMS_LOCAL_MODEL_BOOTSTRAP`、`GMS_OLLAMA_EXECUTABLE`；**核心库默认关闭，DSH 层默认开启**
 
@@ -387,6 +391,7 @@ npx tsx examples/llm-memory-demo.ts
 | `GMS_SEMANTIC_BASE_URL` | 覆盖语义模型服务地址 | `http://127.0.0.1:11434/v1` |
 | `GMS_SEMANTIC_MODEL` | 覆盖语义模型名 | `qwen3.5:4b` |
 | `GMS_SEMANTIC_TIMEOUT_MS` | 覆盖语义模型超时毫秒 | `6000` |
+| `GMS_SEMANTIC_API_KEY` | 外部 LLM API 密钥（有值时请求头加 `Authorization: Bearer`；本地 Ollama 无需设置） | 无 |
 | `GMS_LOCAL_MODEL_BOOTSTRAP` | `0` / `false` / `off` 关闭本地模型启动引导；不设时跟随 `GMS_LLM_MEMORY`（DSH 层 LLM 记忆增强开启时自动生效） | 跟随 LLM 增强 |
 | `GMS_OLLAMA_EXECUTABLE` | 覆盖本地模型引导使用的 Ollama 可执行文件路径 | `ollama` |
 | `GMS_LLM_MEMORY` | `0` / `false` / `off` 关闭 LLM 记忆增强总开关（同时关写入判定/迁移提纯/检索扩展/自动写入标签） | DSH 层开启 |

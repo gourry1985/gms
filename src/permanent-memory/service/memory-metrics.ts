@@ -43,6 +43,15 @@ export class MemoryMetrics {
       merge_enhance_scanned: 0,
       merge_enhance_merged: 0,
       internal_error: 0,
+      // v0.8.1：LLM 调用/降级计数
+      llm_calls: 0,
+      llm_fallbacks: 0,
+      llm_write_judge_calls: 0,
+      llm_write_judge_fallbacks: 0,
+      llm_migrate_purify_calls: 0,
+      llm_migrate_purify_fallbacks: 0,
+      llm_search_expand_calls: 0,
+      llm_search_expand_fallbacks: 0,
     };
   }
 
