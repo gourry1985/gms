@@ -284,6 +284,30 @@ async function testInjectedMessageHasSourceForDshConsumers(): Promise<void> {
   console.log('✅ 自动记忆接入测试7通过：注入消息带 source.kind，DSH 下游读取不抛错');
 }
 
+// Q7（v0.8.1）：可信来源标记 —— 带 source.kind='gms-memory-context' 的消息即使文本不以 system-reminder 开头也应被跳过
+async function testSourceKindTrustedSkip(): Promise<void> {
+  const { gService, autoMemory } = buildAutoMemory();
+  const { ctx, fire } = buildFakeCtx();
+  const sliceService = new ContextSliceService(new ContextSliceStore());
+  const handle = attachContextSliceToDsh(ctx, sliceService, {
+    enable_replace: false,
+    debug: false,
+    auto_memory: autoMemory,
+  });
+  const msgWithSource = {
+    role: 'user',
+    id: 'gms_src_test',
+    content: [{ type: 'text', text: '普通文本但带有可信 GMS 来源标记' }],
+    source: { kind: 'gms-memory-context' },
+  };
+  const beforeCount = gService.getUsage().total_count;
+  const decision = { kind: 'enter', messages: [] };
+  await fire('agent/pre-step', buildPayload('agent_8', [msgWithSource]), async () => decision);
+  assert.equal(handle.recorded_count, 0, '带 gms-memory-context 来源标记的消息不应进入切片记录');
+  assert.equal(gService.getUsage().total_count, beforeCount, '也不应触发自动写入');
+  console.log('✅ 自动记忆接入测试8通过：source.kind=gms-memory-context 的可信来源消息被跳过');
+}
+
 async function runAutoMemoryAdapterTests(): Promise<void> {
   await testInjectMemoryContextBeforeCurrentUser();
   await testNoHitNoInject();
@@ -292,7 +316,8 @@ async function runAutoMemoryAdapterTests(): Promise<void> {
   await testInjectStillWorksWithToolChain();
   await testNoAutoMemoryNoInject();
   await testInjectedMessageHasSourceForDshConsumers();
-  console.log('\n🎉 DSH 自动记忆接入测试全部通过（7项）');
+  await testSourceKindTrustedSkip();
+  console.log('\n🎉 DSH 自动记忆接入测试全部通过（8项）');
 }
 
 runAutoMemoryAdapterTests().catch((err) => {

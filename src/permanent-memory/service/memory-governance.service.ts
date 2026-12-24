@@ -111,36 +111,51 @@ export class MemoryGovernanceService {
   importMemoryBundle(raw: unknown): ImportMemoryBundleResult {
     const bundle = this.validateBundle(raw);
 
-    this.deps.gradientStore.replaceLayerData(bundle.gradient);
-    let importedGradient = this.countLayerItems(this.deps.gradientStore);
+    // Q4（v0.8.1）：先做全量深度校验（不写入任何 store），再开始替换；
+    // 替换阶段若抛错则回滚到导入前快照，避免半更新状态。
+    this.validateBundleDeep(bundle);
 
+    const snapshots = this.snapshotCurrentState();
+    let importedGradient = 0;
     let importedSkill = 0;
-    if (this.deps.skillStore && bundle.skill) {
-      this.deps.skillStore.replaceLayerData(bundle.skill);
-      importedSkill = this.countLayerItems(this.deps.skillStore);
-    }
-
     let importedPermanent = false;
-    if (this.deps.permanentStore && bundle.permanent) {
-      this.deps.permanentStore.replaceData(bundle.permanent);
-      importedPermanent = true;
-    }
-
     let importedSlices = 0;
-    if (this.deps.contextSliceStore && bundle.context_slices) {
-      const sliceStore = this.deps.contextSliceStore;
-      const oldSessions = new Set(sliceStore.getAllSlices().map((s) => s.session_id));
-      sliceStore.replaceAllSlices(bundle.context_slices);
-      const newSlices = sliceStore.getAllSlices();
-      importedSlices = newSlices.length;
-      const newSessions = new Set(newSlices.map((s) => s.session_id));
+    const oldSessions = new Set(
+      (this.deps.contextSliceStore?.getAllSlices() ?? []).map((s) => s.session_id)
+    );
 
-      for (const sid of oldSessions) {
-        if (!newSessions.has(sid)) sliceStore.deleteSessionFile(sid);
+    try {
+      this.deps.gradientStore.replaceLayerData(bundle.gradient);
+      importedGradient = this.countLayerItems(this.deps.gradientStore);
+
+      if (this.deps.skillStore && bundle.skill) {
+        this.deps.skillStore.replaceLayerData(bundle.skill);
+        importedSkill = this.countLayerItems(this.deps.skillStore);
       }
-      for (const sid of newSessions) {
-        sliceStore.schedulePersistSession(sid);
+
+      if (this.deps.permanentStore && bundle.permanent) {
+        this.deps.permanentStore.replaceData(bundle.permanent);
+        importedPermanent = true;
       }
+
+      if (this.deps.contextSliceStore && bundle.context_slices) {
+        const sliceStore = this.deps.contextSliceStore;
+        sliceStore.replaceAllSlices(bundle.context_slices);
+        const newSlices = sliceStore.getAllSlices();
+        importedSlices = newSlices.length;
+        const newSessions = new Set(newSlices.map((s) => s.session_id));
+
+        for (const sid of oldSessions) {
+          if (!newSessions.has(sid)) sliceStore.deleteSessionFile(sid);
+        }
+        for (const sid of newSessions) {
+          sliceStore.schedulePersistSession(sid);
+        }
+      }
+    } catch (err) {
+      // 回滚：恢复到导入前的内存快照，然后重抛
+      this.restoreSnapshot(snapshots);
+      throw err;
     }
 
     this.deps.onChanged?.();
@@ -151,6 +166,113 @@ export class MemoryGovernanceService {
       imported_permanent: importedPermanent,
       imported_context_slices: importedSlices,
     };
+  }
+
+  /** 深度校验 bundle 各段的结构（不写入 store），校验失败时抛错 */
+  private validateBundleDeep(bundle: MemoryBundle): void {
+    const checkGradient = (data: unknown, label: string): void => {
+      if (!isRecord(data)) throw new Error(`记忆包格式非法：${label} 必须为对象`);
+      for (const [layerId, items] of Object.entries(data)) {
+        if (!Array.isArray(items)) {
+          throw new Error(`记忆包格式非法：${label}.${layerId} 必须为数组`);
+        }
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          if (!isRecord(it)) {
+            throw new Error(`记忆包格式非法：${label}.${layerId}[${i}] 必须为对象`);
+          }
+          if (typeof it.content !== 'string') {
+            throw new Error(`记忆包格式非法：${label}.${layerId}[${i}].content 必须为字符串`);
+          }
+          if (typeof it.role !== 'string') {
+            throw new Error(`记忆包格式非法：${label}.${layerId}[${i}].role 必须为字符串`);
+          }
+        }
+      }
+    };
+
+    checkGradient(bundle.gradient, 'gradient');
+    if (bundle.skill !== null) checkGradient(bundle.skill, 'skill');
+
+    if (bundle.permanent !== null) {
+      const p = bundle.permanent as unknown;
+      if (!isRecord(p)) throw new Error('记忆包格式非法：permanent 必须为对象或 null');
+      for (const key of ['core_entity_store', 'core_ability_store', 'metacognition_rule_store']) {
+        if (p[key] !== undefined && !Array.isArray(p[key])) {
+          throw new Error(`记忆包格式非法：permanent.${key} 必须为数组`);
+        }
+      }
+      if (p.identity_config !== undefined && !isRecord(p.identity_config)) {
+        throw new Error('记忆包格式非法：permanent.identity_config 必须为对象');
+      }
+      if (Array.isArray(p.core_entity_store)) {
+        for (let i = 0; i < p.core_entity_store.length; i++) {
+          const e = p.core_entity_store[i];
+          if (!isRecord(e) || typeof e.entity_id !== 'string' || typeof e.content !== 'string') {
+            throw new Error(
+              `记忆包格式非法：permanent.core_entity_store[${i}] 缺少 entity_id/content 字符串`
+            );
+          }
+        }
+      }
+    }
+
+    if (bundle.context_slices !== null) {
+      for (let i = 0; i < bundle.context_slices.length; i++) {
+        const sl = bundle.context_slices[i];
+        if (!isRecord(sl) || typeof sl.slice_id !== 'string' || !sl.slice_id.trim()) {
+          throw new Error(`记忆包格式非法：context_slices[${i}] 必须为对象且含非空 slice_id`);
+        }
+        if (typeof sl.session_id !== 'string' || !sl.session_id.trim()) {
+          throw new Error(`记忆包格式非法：context_slices[${i}].session_id 必须为非空字符串`);
+        }
+        if (!Array.isArray(sl.messages)) {
+          throw new Error(`记忆包格式非法：context_slices[${i}].messages 必须为数组`);
+        }
+      }
+    }
+  }
+
+  /** 导入前快照（用于替换失败时回滚） */
+  private snapshotCurrentState(): {
+    gradient: Record<string, GradientLayerItem[]>;
+    skill: Record<string, GradientLayerItem[]> | null;
+    permanent: PermanentMemoryData | null;
+    context_slices: ContextSlice[] | null;
+  } {
+    return {
+      gradient: this.exportStoreLayers(this.deps.gradientStore),
+      skill: this.deps.skillStore ? this.exportStoreLayers(this.deps.skillStore) : null,
+      permanent: this.deps.permanentStore
+        ? (structuredClone(this.deps.permanentStore.getData()) as PermanentMemoryData)
+        : null,
+      context_slices: this.deps.contextSliceStore
+        ? structuredClone(this.deps.contextSliceStore.getAllSlices())
+        : null,
+    };
+  }
+
+  /** 回滚到 snapshotCurrentState 保存的快照 */
+  private restoreSnapshot(snap: {
+    gradient: Record<string, GradientLayerItem[]>;
+    skill: Record<string, GradientLayerItem[]> | null;
+    permanent: PermanentMemoryData | null;
+    context_slices: ContextSlice[] | null;
+  }): void {
+    try {
+      this.deps.gradientStore.replaceLayerData(snap.gradient);
+      if (this.deps.skillStore && snap.skill) {
+        this.deps.skillStore.replaceLayerData(snap.skill);
+      }
+      if (this.deps.permanentStore && snap.permanent) {
+        this.deps.permanentStore.replaceData(snap.permanent);
+      }
+      if (this.deps.contextSliceStore && snap.context_slices) {
+        this.deps.contextSliceStore.replaceAllSlices(snap.context_slices);
+      }
+    } catch (rollbackErr) {
+      console.error('[MemoryGovernance] 导入失败后回滚也失败:', (rollbackErr as Error).message);
+    }
   }
 
   /** 从文件读取记忆包并导入；可选导入前备份 */

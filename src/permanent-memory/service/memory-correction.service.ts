@@ -62,7 +62,10 @@ export class MemoryCorrectionService {
    */
   correctMemory(targetId: string, newContent: string): CorrectionActionResult {
     const templates = this.gradientService.getConfig().correction.reply_templates;
-    const item = this.gradientService.getMemoryById(targetId);
+    // Q1（v0.8.1）：若传入的是迁移前的旧 ID，先解析到当前条目 ID；
+    // 找不到（含未解析）则如实返回失败，不静默只改旧条目或谎报成功。
+    const resolvedId = this.resolveTargetId(targetId);
+    const item = resolvedId ? this.gradientService.getMemoryById(resolvedId) : null;
     if (!item) {
       return {
         success: false,
@@ -73,22 +76,34 @@ export class MemoryCorrectionService {
     }
 
     // 更新内容 + 重置权重为初始值（提升召回优先级）
-    this.gradientService.updateMemoryContent(targetId, newContent);
-    this.gradientService.resetMemoryWeight(targetId);
+    this.gradientService.updateMemoryContent(resolvedId!, newContent);
+    this.gradientService.resetMemoryWeight(resolvedId!);
+    // Q1：纠正后解除遗忘/屏蔽标记（用户重新确认了这条内容）
+    this.gradientService.setMemorySuppressed(resolvedId!, false);
 
     return {
       success: true,
       reply: templates.correct,
       action: 'correct',
-      target_id: targetId,
+      target_id: resolvedId!,
     };
+  }
+
+  /**
+   * Q1：解析目标 ID —— 若该 ID 已通过迁移生成新 ID，则经 migrationIdMap 解析到当前条目 ID；
+   * 否则原样返回。返回 null 表示 ID 为空或无法解析。
+   */
+  private resolveTargetId(targetId: string): string | null {
+    if (!targetId) return null;
+    return this.gradientService.resolveMemoryId(targetId);
   }
 
   /**
    * 对指定记忆执行加固操作
    */
   boostMemory(targetId: string): CorrectionActionResult {
-    const item = this.gradientService.getMemoryById(targetId);
+    const resolvedId = this.resolveTargetId(targetId);
+    const item = resolvedId ? this.gradientService.getMemoryById(resolvedId) : null;
     const templates = this.gradientService.getConfig().correction.reply_templates;
     if (!item) {
       return {
@@ -99,13 +114,13 @@ export class MemoryCorrectionService {
       };
     }
 
-    this.gradientService.boostMemoryWeight(targetId);
+    this.gradientService.boostMemoryWeight(resolvedId!);
 
     return {
       success: true,
       reply: templates.boost,
       action: 'boost',
-      target_id: targetId,
+      target_id: resolvedId!,
     };
   }
 
@@ -113,7 +128,8 @@ export class MemoryCorrectionService {
    * 对指定记忆执行遗忘操作（权重降级，不物理删除）
    */
   forgetMemory(targetId: string): CorrectionActionResult {
-    const item = this.gradientService.getMemoryById(targetId);
+    const resolvedId = this.resolveTargetId(targetId);
+    const item = resolvedId ? this.gradientService.getMemoryById(resolvedId) : null;
     const templates = this.gradientService.getConfig().correction.reply_templates;
     if (!item) {
       return {
@@ -124,14 +140,15 @@ export class MemoryCorrectionService {
       };
     }
 
-    // 权重降至极低，检索时默认不召回，等效于遗忘
-    this.gradientService.setMemoryWeight(targetId, 5);
+    // Q1（v0.8.1）：遗忘 = 独立屏蔽状态 + 降权（suppressed=true 让检索直接不召回，不依赖权重阈值）
+    this.gradientService.setMemorySuppressed(resolvedId!, true);
+    this.gradientService.setMemoryWeight(resolvedId!, 5);
 
     return {
       success: true,
       reply: templates.forget,
       action: 'forget',
-      target_id: targetId,
+      target_id: resolvedId!,
     };
   }
 

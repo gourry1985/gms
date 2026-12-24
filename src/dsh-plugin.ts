@@ -200,6 +200,9 @@ export async function apply(ctx: Context) {
   if (persistEnabled) {
     const csRes = await loadSafe('上下文切片', () => contextSliceStore.loadFromDisk());
     if (!csRes.ok) {
+      // Q4（v0.8.1）：加载失败不仅只警告，还要真正禁用切片 store 的持久化，
+      // 否则它仍会按自身配置调度保存，内存空数据可能覆盖磁盘上的原文件。
+      contextSliceStore.disablePersistence();
       console.warn('[gms] 上下文切片目录加载失败，本次运行禁用切片落盘');
     }
   }

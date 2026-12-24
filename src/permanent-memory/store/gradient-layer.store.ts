@@ -81,6 +81,7 @@ export class GradientLayerStore {
       create_time: item.create_time ?? now,
       update_time: item.update_time ?? now,
     };
+    if (item.suppressed === true) newItem.suppressed = true;
 
     this.items.push(newItem);
     this.lowerCache.set(newItem.memory_id, this.buildLowerCache(newItem));
@@ -174,6 +175,8 @@ export class GradientLayerStore {
     const results: ScoredMatchResult[] = [];
 
     for (const item of this.items) {
+      // Q1（v0.8.1）：被用户遗忘/屏蔽的条目不再参与检索召回
+      if (item.suppressed === true) continue;
       const dimScores = this.computeDimensionScore(item, contentWords, tagWords, weights);
       if (dimScores.total >= this.config.match_threshold) {
         results.push({ item, score: dimScores.total, dim_scores: dimScores });
@@ -313,6 +316,22 @@ export class GradientLayerStore {
     if (!item) return false;
 
     item.weight = Math.max(min, Math.min(max, weight));
+    item.update_time = Date.now();
+    return true;
+  }
+
+  /**
+   * Q1（v0.8.1）：设置条目的遗忘/屏蔽状态
+   * true → 标记 suppressed（检索不召回）；false/undefined → 清除标记（恢复正常）
+   */
+  setSuppressed(memory_id: string, suppressed: boolean): boolean {
+    const item = this.getItemById(memory_id);
+    if (!item) return false;
+    if (suppressed) {
+      item.suppressed = true;
+    } else {
+      delete item.suppressed;
+    }
     item.update_time = Date.now();
     return true;
   }

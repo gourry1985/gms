@@ -263,7 +263,7 @@ export class GradientMemoryStore {
 
     seenIds.add(raw.memory_id);
 
-    return {
+    const item: GradientLayerItem = {
       memory_id: raw.memory_id,
       content: raw.content,
       role: raw.role,
@@ -274,6 +274,9 @@ export class GradientMemoryStore {
       create_time: createTime,
       update_time: updateTime,
     };
+    // Q1（v0.8.1）：保留用户遗忘/屏蔽状态（旧数据无此字段时省略）
+    if (raw.suppressed === true) item.suppressed = true;
+    return item;
   }
 
   /**

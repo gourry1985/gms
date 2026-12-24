@@ -186,13 +186,67 @@ async function testExportImportFileAndBackup(): Promise<void> {
   console.log('✅ 治理测试5通过：文件导出/导入与导入前备份正常');
 }
 
+// Q4（v0.8.1）：原子性 —— 深度校验失败（坏切片/坏 permanent 条目）时，不改动任何现有数据
+function testInvalidBundleDeepRejectedAtomically(): void {
+  const env = buildEnv();
+  seed(env);
+  const beforeG = env.gService.getLayerList('l1').length;
+  const beforeS = env.sStore.getLayerStore('sl1')!.getList().length;
+  const beforeP = env.pStore.getEntityList().length;
+
+  // 合法梯度/技能，但 context_slices 含非法元素（缺 slice_id）
+  const bad = env.governance.exportMemoryBundle();
+  (bad as { context_slices: unknown[] }).context_slices = [{ bad: true }];
+  assert.throws(
+    () => env.governance.importMemoryBundle(bad),
+    /context_slices\[0\]/,
+    '深度校验应拒绝非法 context_slices'
+  );
+
+  // 全部数据保持原样（未发生半更新）
+  assert.equal(env.gService.getLayerList('l1').length, beforeG, '梯度数据不应被改动');
+  assert.equal(env.sStore.getLayerStore('sl1')!.getList().length, beforeS, '技能数据不应被改动');
+  assert.equal(env.pStore.getEntityList().length, beforeP, '永久实体不应被改动');
+  // 梯度那一条内容仍是原来的
+  assert.equal(env.gService.getLayerList('l1')[0]!.content, '项目A原定下周五交付');
+
+  // 坏 permanent 条目（core_entity_store 非数组）同样被拒绝
+  const bad2 = env.governance.exportMemoryBundle();
+  (bad2.permanent as unknown as Record<string, unknown>).core_entity_store = 'not-array';
+  assert.throws(() => env.governance.importMemoryBundle(bad2), /core_entity_store/);
+  assert.equal(env.gService.getLayerList('l1').length, beforeG);
+  console.log('✅ 治理测试6通过：深度校验失败被拒绝，现有数据保持不变（原子）');
+}
+
+// Q4（v0.8.1）：合法 bundle 全段更新
+function testValidBundleReplacesAllSections(): void {
+  const env1 = buildEnv();
+  seed(env1);
+  env1.gService.addMemory({ content: '另一条记忆用于第二环境校验', role: 'user' });
+  const bundle = env1.governance.exportMemoryBundle();
+
+  const env2 = buildEnv();
+  env2.gService.addMemory({ content: '环境2原有记忆', role: 'user' });
+  env2.governance.importMemoryBundle(bundle);
+
+  assert.equal(env2.gService.getLayerList('l1').length, 2, '梯度应完全替换为 bundle 内容');
+  assert.ok(env2.gService.getLayerList('l1').some((i) => i.content === '项目A原定下周五交付'));
+  assert.ok(!env2.gService.getLayerList('l1').some((i) => i.content === '环境2原有记忆'));
+  assert.equal(env2.sStore.getLayerStore('sl1')!.getList().length, 1);
+  assert.equal(env2.pStore.getEntityList().length, 1);
+  assert.equal(env2.cStore.size(), 1);
+  console.log('✅ 治理测试7通过：合法 bundle 全段原子替换，旧数据不残留');
+}
+
 async function runGovernanceTests(): Promise<void> {
   testExportShapeAndRoundTrip();
   testInvalidBundleRejected();
   testClearMemoryRequiresConfirmAndDefaults();
   testClearMemoryIncludePermanentKeepsIdentity();
   await testExportImportFileAndBackup();
-  console.log('\n🎉 记忆治理 API 测试全部通过（5项）');
+  testInvalidBundleDeepRejectedAtomically();
+  testValidBundleReplacesAllSections();
+  console.log('\n🎉 记忆治理 API 测试全部通过（7项）');
 }
 
 runGovernanceTests().catch((err) => {

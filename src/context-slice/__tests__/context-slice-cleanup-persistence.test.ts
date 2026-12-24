@@ -150,13 +150,45 @@ async function testSnapshotPersistFields(): Promise<void> {
   console.log('✅ 清理测试5通过：诊断快照返回 persist_enabled / persist_dir');
 }
 
+// Q4（v0.8.1）：加载失败后调用 disablePersistence()，之后的 persist 调度不得写盘（保护磁盘原文件）
+async function testDisablePersistencePreventsWriteBack(): Promise<void> {
+  await withTempDir(async (dir) => {
+    const store = new ContextSliceStore({
+      persist_enabled: true,
+      persist_dir: dir,
+    });
+    await store.loadFromDisk();
+    store.disablePersistence();
+    assert.equal(store.isPersistenceDisabled(), true);
+    // 即使内存有新切片，调用 schedule 也不能写盘
+    store.saveSlice({
+      slice_id: 'sl_x',
+      session_id: 'sx',
+      topic_label: 'unknown',
+      messages: [{ role: 'user', content: '不应写入磁盘', timestamp: 1 }],
+      turn_count: 1,
+      char_count: 6,
+      topic_fingerprint: [],
+      status: 'active',
+      create_time: 1,
+      last_active_time: 1,
+    });
+    store.schedulePersistSession('sx');
+    await store.flush();
+    const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.json'));
+    assert.equal(files.length, 0, '禁用持久化后不应产生会话文件');
+  });
+  console.log('✅ 清理测试6通过：disablePersistence 后 schedulePersistSession 不写盘');
+}
+
 async function runCleanupPersistenceTests(): Promise<void> {
   testTtlCleanup();
   testTotalPoolEviction();
   await testPersistenceBySessionFiles();
   await testLoadSkipsInvalidFiles();
   await testSnapshotPersistFields();
-  console.log('\n🎉 上下文切片清理与持久化测试全部通过（5项）');
+  await testDisablePersistencePreventsWriteBack();
+  console.log('\n🎉 上下文切片清理与持久化测试全部通过（6项）');
 }
 
 runCleanupPersistenceTests().catch((err) => {

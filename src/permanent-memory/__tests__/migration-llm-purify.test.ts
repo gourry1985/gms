@@ -3,6 +3,7 @@ import { GradientMemoryStore } from '../store/gradient-memory.store.js';
 import { GradientMemoryService } from '../service/gradient-memory.service.js';
 import { DEFAULT_GRADIENT_CONFIG } from '../config/gradient-memory.default.js';
 import type { GradientLayerConfig } from '../types/gradient-layer.types.js';
+import type { PurifyHook } from '../types/gradient-memory.types.js';
 
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
@@ -185,6 +186,74 @@ async function testNoDefaultHookBehaviorUnchanged(): Promise<void> {
   console.log('✅ 迁移提纯测试8通过：未设默认 hook 时行为与 v0.7.0 一致');
 }
 
+// ---------- Q3（v0.8.1）：技能域继承默认 purify 钩子 ----------
+function buildSkillConfig(autoTrigger = false) {
+  const cfg = structuredClone(DEFAULT_GRADIENT_CONFIG);
+  const skill = structuredClone(cfg);
+  // 用通用配置的 layer 结构快速构造一个 2 层技能域配置（sl1→sl2）
+  const layers = [
+    {
+      ...skill.layers[0]!,
+      layer_id: 'sl1',
+      id_prefix: 'mem_sl1',
+      max_count: 4,
+      trigger_threshold: 0.75,
+      stop_threshold: 0.5,
+      upper_layer: 'sl2',
+      lower_layer: null,
+    },
+    {
+      ...skill.layers[1]!,
+      layer_id: 'sl2',
+      id_prefix: 'mem_sl2',
+      max_count: 100,
+      upper_layer: null,
+      lower_layer: 'sl1',
+    },
+  ];
+  cfg.layers = layers as typeof cfg.layers;
+  cfg.migration.enable_auto_trigger = autoTrigger;
+  return cfg;
+}
+
+function testSkillDomainInheritsDefaultPurifyHook(): void {
+  const skillStore = new GradientMemoryStore(buildSkillConfig(false) as never);
+  const service = new GradientMemoryService(new GradientMemoryStore(), skillStore);
+  const skillService = service.getSkillService();
+  assert.ok(skillService, '技能域应已挂载');
+  const hook: PurifyHook = (item) => ({ content: `【技能摘要】${item.content}` });
+  service.setDefaultPurifyHook(hook);
+  assert.equal(
+    skillService!.getDefaultPurifyHook(),
+    hook,
+    '技能域 Service 应继承主 Service 的默认 purify 钩子（Q3）'
+  );
+  console.log('✅ 迁移提纯测试9通过：setDefaultPurifyHook 传播到技能域 Service');
+}
+
+function testSkillDomainPurifyHookCleared(): void {
+  const skillStore = new GradientMemoryStore(buildSkillConfig(false) as never);
+  const service = new GradientMemoryService(new GradientMemoryStore(), skillStore);
+  const skillService = service.getSkillService()!;
+  service.setDefaultPurifyHook((item) => ({ content: `【摘要】${item.content}` }));
+  service.setDefaultPurifyHook(null);
+  assert.equal(skillService.getDefaultPurifyHook(), null, '清空默认钩子应同步到技能域');
+  console.log('✅ 迁移提纯测试10通过：clear 默认钩子同步清空技能域');
+}
+
+function testAttachSkillStoreInheritsHook(): void {
+  const service = new GradientMemoryService(new GradientMemoryStore());
+  const hook: PurifyHook = (item) => ({ content: `【摘要】${item.content}` });
+  service.setDefaultPurifyHook(hook);
+  service.attachSkillStore(new GradientMemoryStore(buildSkillConfig(false) as never));
+  assert.equal(
+    service.getSkillService()!.getDefaultPurifyHook(),
+    hook,
+    'attachSkillStore 后新技能域 Service 应继承当前默认钩子'
+  );
+  console.log('✅ 迁移提纯测试11通过：attachSkillStore 继承当前默认钩子');
+}
+
 async function runTests(): Promise<void> {
   await testAutoMigrationWithAsyncPurify();
   await testAutoMigrationPurifyFallbackToOriginal();
@@ -194,7 +263,10 @@ async function runTests(): Promise<void> {
   await testDefaultHookUsedInManualAsyncTrigger();
   await testExplicitOptionOverridesDefaultHook();
   await testNoDefaultHookBehaviorUnchanged();
-  console.log('\n🎉 迁移 LLM 提纯测试全部通过（8项）');
+  testSkillDomainInheritsDefaultPurifyHook();
+  testSkillDomainPurifyHookCleared();
+  testAttachSkillStoreInheritsHook();
+  console.log('\n🎉 迁移 LLM 提纯测试全部通过（11项）');
 }
 
 runTests().catch((err) => {

@@ -68,6 +68,18 @@ export function attachContextSliceToDsh(
     return t.startsWith('<system-reminder>') || t.startsWith('<system-');
   };
 
+  /**
+   * Q7（v0.8.1）：可信来源判定 —— 同时检查结构化来源标记（GMS 自己注入的 memory-context 带
+   * `source.kind === 'gms-memory-context'`）与文本前缀兜底（兼容其它 system-reminder 注入）。
+   * 仅靠文本前缀不足以作为可信来源判断；但没有 source 的旧式消息仍需前缀兜底。
+   */
+  const isTrustedSystemMessage = (m: any, text: string): boolean => {
+    if (m && typeof m === 'object' && m.source && m.source.kind === 'gms-memory-context') {
+      return true;
+    }
+    return isSystemReminder(text);
+  };
+
   const hasToolChain = (messages: any[]): boolean => {
     for (const m of messages) {
       if (!m || typeof m !== 'object') continue;
@@ -83,7 +95,7 @@ export function attachContextSliceToDsh(
     if (!m || typeof m !== 'object') return false;
     if (m.role !== 'user' && m.role !== 'assistant') return false;
     const text = extractText(m.content);
-    if (isSystemReminder(text)) return false;
+    if (isTrustedSystemMessage(m, text)) return false;
     return true;
   };
 
@@ -134,7 +146,7 @@ export function attachContextSliceToDsh(
 
         const text = extractText(raw.content);
         if (!text.trim()) continue;
-        if (isSystemReminder(text)) continue;
+        if (isTrustedSystemMessage(raw, text)) continue;
 
         const message: ContextMessage = {
           role,
@@ -159,7 +171,7 @@ export function attachContextSliceToDsh(
           if (!raw || typeof raw !== 'object') continue;
           if (raw.role !== 'user') continue;
           const text = extractText(raw.content);
-          if (!text.trim() || isSystemReminder(text)) continue;
+          if (!text.trim() || isTrustedSystemMessage(raw, text)) continue;
           try {
             const preJudge = await autoMemory.judgeWriteValue(text);
             const preFeatures = await autoMemory.expandQueryForRetrieval(text);

@@ -79,6 +79,12 @@ export interface GradientLayerItem {
   create_time: number;
   /** 更新时间戳（毫秒） */
   update_time: number;
+  /**
+   * 用户遗忘/屏蔽标记（Q1，v0.8.1）
+   * - true：该条被用户明确遗忘，检索时不再召回（独立于权重的硬状态）
+   * - 缺省或 false：正常条目（向后兼容：旧数据无此字段）
+   */
+  suppressed?: boolean;
 }
 
 /**

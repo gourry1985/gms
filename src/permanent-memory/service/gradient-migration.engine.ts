@@ -26,6 +26,8 @@ export interface MigrationEngineDeps {
   recordLockHold: (durationMs: number) => void;
   /** 可选：默认 purify 钩子（v0.8.0）；未传 options.purify 时回落到该钩子 */
   getDefaultPurifyHook?: () => PurifyHook | null;
+  /** Q1（v0.8.1）：迁移产生 old_id → new_id 映射时回调，供旧 ID 的后续按 ID 操作解析 */
+  registerMigrationMapping?: (oldId: string, newId: string) => void;
 }
 
 /**
@@ -35,6 +37,13 @@ export interface MigrationEngineDeps {
 export class GradientMigrationEngine {
   private locked = false;
   private deps: MigrationEngineDeps;
+  /**
+   * Q2（v0.8.1）：迁移在途期间收到新的触发请求时记录为 pending，
+   * 在途任务结束后补发一轮整理（避免 migrate_skipped 直接丢弃触发导致容量永久不回落）
+   */
+  private pendingRetrigger = false;
+  /** 补发时携带的 purify 选项（只保留最近一次请求的选项） */
+  private pendingRetriggerOptions: { purify?: PurifyHook } | undefined;
 
   constructor(deps: MigrationEngineDeps) {
     this.deps = deps;
@@ -183,6 +192,8 @@ export class GradientMigrationEngine {
         category_tags: newCategoryTags,
         emotion_tags: [...item.emotion_tags],
         weight: newWeight,
+        // Q1（v0.8.1）：迁移时保留用户的遗忘/屏蔽状态
+        ...(item.suppressed === true ? { suppressed: true } : {}),
       });
 
       sourceStore.removeItem(item.memory_id);
@@ -199,6 +210,8 @@ export class GradientMigrationEngine {
         new_weight: newWeight,
         purified: purified !== null,
       });
+      // Q1（v0.8.1）：登记旧 ID → 新 ID 映射，供迁移后仍按旧 ID 的纠正/调整解析
+      this.deps.registerMigrationMapping?.(item.memory_id, newId);
 
       this.deps.logAudit('migrate', newId, {
         old_id: item.memory_id,
@@ -353,6 +366,8 @@ export class GradientMigrationEngine {
         category_tags: newCategoryTags,
         emotion_tags: [...item.emotion_tags],
         weight: newWeight,
+        // Q1（v0.8.1）：迁移时保留用户的遗忘/屏蔽状态
+        ...(item.suppressed === true ? { suppressed: true } : {}),
       });
 
       sourceStore.removeItem(item.memory_id);
@@ -369,6 +384,8 @@ export class GradientMigrationEngine {
         new_weight: newWeight,
         purified: purified !== null,
       });
+      // Q1（v0.8.1）：登记旧 ID → 新 ID 映射，供迁移后仍按旧 ID 的纠正/调整解析
+      this.deps.registerMigrationMapping?.(item.memory_id, newId);
 
       this.deps.logAudit('migrate', newId, {
         old_id: item.memory_id,
@@ -432,7 +449,11 @@ export class GradientMigrationEngine {
   triggerMigrationAsync(options?: { purify?: PurifyHook }): boolean {
     try {
       if (this.locked) {
-        console.debug('[GradientMemory] 迁移进行中，本次触发跳过（允许超容等待）');
+        // Q2（v0.8.1）：在途期间收到新触发不再直接丢弃，而是记录 pending，
+        // 当前任务结束后会补发一轮整理；仍然照常计入 migrate_skipped 指标以便观测。
+        console.debug('[GradientMemory] 迁移进行中，本次触发已排队（结束后补发）');
+        this.pendingRetrigger = true;
+        this.pendingRetriggerOptions = options;
         this.deps.incMetric('migrate_skipped');
         return false;
       }
@@ -480,6 +501,17 @@ export class GradientMigrationEngine {
         } finally {
           this.locked = false;
           this.deps.recordLockHold(performance.now() - holdStart);
+          // Q2：在途期间有新的触发请求 → 补发一轮（先清标志再调用，避免无限循环）
+          if (this.pendingRetrigger) {
+            const pendingOptions = this.pendingRetriggerOptions;
+            this.pendingRetrigger = false;
+            this.pendingRetriggerOptions = undefined;
+            console.debug('[GradientMemory] 补发在途期间积压的迁移触发');
+            // 让出微任务后再次触发，复用同一入口的锁与指标
+            void Promise.resolve().then(() => {
+              this.triggerMigrationAsync(pendingOptions);
+            });
+          }
         }
       })();
 

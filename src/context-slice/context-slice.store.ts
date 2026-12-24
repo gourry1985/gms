@@ -27,6 +27,8 @@ export class ContextSliceStore {
   private activeBySession = new Map<string, string>();
   private persistQueues = new Map<string, Promise<void>>();
   private ready: Promise<void> = Promise.resolve();
+  /** Q4（v0.8.1）：加载失败后禁用持久化，避免内存空数据覆盖损坏的磁盘文件 */
+  private persistenceDisabled = false;
 
   constructor(customConfig?: Partial<ContextSliceConfig>) {
     this.config = { ...DEFAULT_CONTEXT_SLICE_CONFIG, ...customConfig };
@@ -115,15 +117,28 @@ export class ContextSliceStore {
     await this.ready;
   }
 
+  /**
+   * Q4（v0.8.1）：加载失败时禁用持久化
+   * 与 DSH 侧"加载失败的数据源禁用自动保存"一致，避免切片内存为空时覆盖磁盘上的损坏文件
+   */
+  disablePersistence(): void {
+    this.persistenceDisabled = true;
+    console.warn('[ContextSliceStore] 已禁用切片持久化（加载失败保护）');
+  }
+
+  isPersistenceDisabled(): boolean {
+    return this.persistenceDisabled;
+  }
+
   /** 等待所有挂起写队列完成（测试/优雅退出用） */
   async flush(): Promise<void> {
     await this.ready;
     await Promise.all(Array.from(this.persistQueues.values()));
   }
 
-  /** 异步排队持久化某个会话；persist_enabled=false 时是空操作 */
+  /** 异步排队持久化某个会话；persist_enabled=false 或加载失败禁用持久化时时是空操作 */
   schedulePersistSession(sessionId: string): void {
-    if (!this.config.persist_enabled) return;
+    if (!this.config.persist_enabled || this.persistenceDisabled) return;
     const prev = this.persistQueues.get(sessionId) ?? Promise.resolve();
     const next = prev
       .then(async () => {
@@ -138,7 +153,7 @@ export class ContextSliceStore {
 
   /** 异步排队删除某个会话文件；会话已无切片时调用 */
   deleteSessionFile(sessionId: string): void {
-    if (!this.config.persist_enabled) return;
+    if (!this.config.persist_enabled || this.persistenceDisabled) return;
     const prev = this.persistQueues.get(sessionId) ?? Promise.resolve();
     const next = prev
       .then(async () => {

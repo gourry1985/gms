@@ -42,6 +42,35 @@ export class GradientMemoryService {
   private auditLogger: MemoryAuditLogger;
   /** 默认 purify 钩子（v0.8.0）；自动迁移与未显式传 purify 的调用回落到此钩子 */
   private defaultPurifyHook: PurifyHook | null = null;
+  /**
+   * 迁移映射：old_id → new_id（Q1，v0.8.1）
+   * 迁移会在目标层生成新 ID 并删除旧条目；调用方若仍持有旧 ID，
+   * 需能经此映射解析到当前条目（纠正/加固/遗忘/调整等按 ID 的操作）。
+   */
+  private migrationIdMap: Map<string, string> = new Map();
+
+  /** Q1：记录一条迁移映射（old_id → new_id），由迁移引擎在迁移完成后回调 */
+  recordMigrationMapping(oldId: string, newId: string): void {
+    if (!oldId || !newId || oldId === newId) return;
+    this.migrationIdMap.set(oldId, newId);
+  }
+
+  /**
+   * Q1：把可能已经迁移过的 ID 解析到当前条目 ID（链式追踪：A→B→C）
+   * - 未发生迁移的 ID 原样返回
+   * - 链过深或形成环时返回当前可达的最后节点，避免死循环
+   */
+  resolveMemoryId(memoryId: string): string {
+    let cur = memoryId;
+    const seen = new Set<string>([cur]);
+    for (let i = 0; i < 32; i++) {
+      const next = this.migrationIdMap.get(cur);
+      if (!next || seen.has(next)) break;
+      seen.add(next);
+      cur = next;
+    }
+    return cur;
+  }
 
   constructor(store: GradientMemoryStore, skillStore?: GradientMemoryStore) {
     this.store = store;
@@ -60,6 +89,7 @@ export class GradientMemoryService {
       recordMigrate: (durationMs) => this.metrics.recordMigrate(durationMs),
       recordLockHold: (durationMs) => this.metrics.recordLockHold(durationMs),
       getDefaultPurifyHook: () => this.defaultPurifyHook,
+      registerMigrationMapping: (oldId, newId) => this.recordMigrationMapping(oldId, newId),
     });
 
     this.mergeEnhanceEngine = new MergeEnhanceEngine({
@@ -483,6 +513,24 @@ export class GradientMemoryService {
     console.debug(`[GradientMemory] 记忆权重设置: ${memoryId} → ${weight}`);
   }
 
+  /**
+   * Q1（v0.8.1）：设置记忆的遗忘/屏蔽状态（跨域）
+   * suppressed=true → 检索不召回（独立于权重阈值的硬状态）
+   * suppressed=false → 解除屏蔽
+   */
+  setMemorySuppressed(memoryId: string, suppressed: boolean): void {
+    if (this.findMemoryEntries(memoryId).length === 0) {
+      if (this.skillService && this.skillService.getLocalMemoryById(memoryId)) {
+        this.skillService.setMemorySuppressed(memoryId, suppressed);
+        return;
+      }
+    }
+    this.forEachStore((store) => {
+      store.setSuppressed(memoryId, suppressed);
+    });
+    console.debug(`[GradientMemory] 记忆屏蔽状态设置: ${memoryId} → suppressed=${suppressed}`);
+  }
+
   getConfig() {
     return this.store.getConfig();
   }
@@ -495,6 +543,11 @@ export class GradientMemoryService {
    */
   setDefaultPurifyHook(hook: PurifyHook | null): void {
     this.defaultPurifyHook = hook;
+    // Q3（v0.8.1）：技能域是独立 Service 实例，必须同步继承默认 purify 钩子，
+    // 否则技能域自动迁移不会走 LLM 提纯。
+    if (this.skillService) {
+      this.skillService.setDefaultPurifyHook(hook);
+    }
   }
 
   getDefaultPurifyHook(): PurifyHook | null {
@@ -516,6 +569,10 @@ export class GradientMemoryService {
    */
   attachSkillStore(skillStore: GradientMemoryStore): void {
     this.skillService = new GradientMemoryService(skillStore);
+    // Q3：新挂载的技能域 Service 继承主 Service 当前的默认 purify 钩子
+    if (this.defaultPurifyHook) {
+      this.skillService.setDefaultPurifyHook(this.defaultPurifyHook);
+    }
   }
 
   /**
@@ -967,7 +1024,18 @@ export class GradientMemoryService {
     console.debug(`[GradientMemory] 新增记忆: ${memoryId}`);
 
     this.checkBottomCapacity();
+    // Q2（v0.8.1）：写入提交点的容量保护 —— 加入后若超过 max_count（硬上限），
+    // 且未处于迁移在途状态，则同步触发一次整理（不依赖后台异步任务，守卫容量不变量）；
+    // 若迁移正在途中，triggerMigrationAsync 会把本次触发排队，结束后补发（pendingRetrigger）。
     if (this.store.getConfig().migration?.enable_auto_trigger) {
+      const bottomUsage = bottomStore.getUsage();
+      const bottomMax = bottomStore.getConfig().max_count;
+      if (bottomUsage.count > bottomMax && !this.migrationEngine.isLocked()) {
+        console.warn(
+          `[GradientMemory] 写入达到硬上限(${bottomUsage.count}/${bottomMax})，同步触发容量整理`
+        );
+        this.migrateUp();
+      }
       this.triggerMigrationAsync();
     }
     return memoryId;

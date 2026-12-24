@@ -171,3 +171,15 @@ v0.5.0 只预留接口与配置位，不实现能力、不改默认行为：
 - **Ollama 常驻建议**：设系统/用户环境变量 `OLLAMA_KEEP_ALIVE=30m`（或 `-1`）避免模型闲置 5 分钟从显存卸载导致下次请求冷启动超时；也可关闭 Ollama，由启动引导在记忆系统启动时拉起（配合超时重试与 `GMS_SEMANTIC_TIMEOUT_MS=15000`，冷启动 ~5.4s 不会误触发降级）。
 - **外部 API 模式现状**：`SemanticExtractorConfig` 目前**无 `api_key` 字段**，请求头仅带 `Content-Type`；若要使用外部 OpenAI 兼容服务需另开小改动支持 `api_key` 与对应环境变量（列入后续待办）。当前仅配置 `GMS_SEMANTIC_BASE_URL` 指向非回环地址时：LLM 请求可发出但不带鉴权，且本地引导会判 `not_local` 不拉起本地进程。
 - **未来 UI 铺路**：模型地址/模型名/超时/LLM 增强开关/本地引导开关等均通过配置文件与环境变量表达、可序列化，不硬编码在代码逻辑中；将来提供 UI 界面修改记忆系统配置与阅读日志时可直接映射这些字段与 `[gms][llm-*]` 日志。
+
+## 16. 质量加固与 v0.8.1 行为说明
+
+> 2026-12-24 依据《代码质量与开源规范审查报告》（提交 `3ea9944`）新增的 Q1–Q7 修复说明。
+
+- **Q1 纠正语义**：`MemoryCorrectionService` 按旧 `memory_id` 纠正/加固/遗忘时，会经迁移映射（`MigrationResult.mappings` / 内存 map）解析到迁移后的新条目，不再静默失败或只改旧条目（`getMemoryById(旧ID)` 仍按迁移契约返回 null，解析由 correction 层做）。遗忘改为独立状态 `suppressed`（新增可选字段 `GradientLayerItem.suppressed?: boolean`），检索（逐层检索与统一调度）直接不召回，不依赖权重阈值；更正后解除 suppressed。**注意**：`adjust_memory` 仍是"追加到原内容末尾"（与工具描述一致）；"纠正替代"走 `MemoryCorrectionService.correctMemory`（`updateMemoryContent` 直接替换正文），二者语义不同、文档分别说明。
+- **Q2 硬容量与并发重入**：`GradientMigrationEngine.triggerMigrationAsync` 在迁移在途时不再直接丢弃新触发，改为记录 pending 并在当前任务结束后补发一轮（`pendingRetrigger`）；写入提交点若发现已超过 `max_count` 且未被锁占用则同步触发一次 `migrateUp()` 容量整理；`migrate_skipped` 指标仍按原语义统计（在途期间被排队的触发）。
+- **Q3 技能域 purify 钩子**：`setDefaultPurifyHook` 同步传播到技能域 Service；`attachSkillStore` 时继承当前默认钩子。技能域自动迁移也走 LLM 提纯。
+- **Q4 治理导入原子性 + 加载失败保护**：`importMemoryBundle` 先对 bundle 各段做深度结构校验（不通过即拒绝，不改任何数据），替换阶段失败则回滚到导入前内存快照；`ContextSliceStore` 新增 `disablePersistence()`，加载失败时由 DSH 插件调用以禁用切片持久化，避免内存空数据覆盖磁盘原文件。
+- **Q5 测试/文档说真话**：`stage1-acceptance.test.ts` 等的固定"全部达标/MVP核心验收全部通过/主动编造率可控"文案已移除或改为覆盖范围说明（规则测试通过 ≠ 效果评测达标）。README 顶层导出清单已核对与 `src/index.ts` 实际导出一致。
+- **Q6 提纯/防幻觉可信度边界**：`checkPurifiedByRules` 是**启发式后验**（事实抽取以数字/日期/百分比/数量词为主；新增内容判断用字符二元组覆盖），不是语义蕴含的强证明；失败即原文搬运是**保守降级**。不要把它宣传为"零编造/核心永久精准"的绝对保证。
+- **Q7 注入来源可信度**：`isSystemReminder` 的文本前缀兜底保留，同时新增结构化可信来源检查 —— `source.kind === 'gms-memory-context'` 的消息会被当作注入消息跳过（切片记录与自动写入都不处理），不依赖文本前缀。DSH 会话会重发派生消息时也按此来源标记处理。
