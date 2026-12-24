@@ -231,9 +231,51 @@ export class SemanticExtractor {
     }
   }
 
-  private async _request<T>(systemPrompt: string, userContent: string): Promise<T> {
+  /** 重试时使用的超时倍数（首次超时后，重试使用 timeout_ms * 该倍数） */
+  private static readonly RETRY_TIMEOUT_MULTIPLIER = 3;
+
+  /** 判断错误是否可重试（仅超时 / 连接类错误；HTTP 错误、JSON 解析失败、模型返回字段异常不重试） */
+  private _isRetryableError(error: Error): boolean {
+    const msg = error.message;
+    // Node fetch 连接被拒时抛 'fetch failed'，具体原因（ECONNREFUSED 等）在 error.cause 上
+    const cause = (error as Error & { cause?: { code?: string; message?: string } }).cause;
+    const causeCode = cause?.code ?? '';
+    const causeMsg = cause?.message ?? '';
+    return (
+      error.name === 'AbortError' ||
+      msg.includes('AbortError') ||
+      msg.includes('调用超时') ||
+      msg.includes('ECONNREFUSED') ||
+      msg.includes('Failed to fetch') ||
+      msg.includes('连接已中断') ||
+      causeCode === 'ECONNREFUSED' ||
+      causeCode === 'ECONNRESET' ||
+      causeMsg.includes('ECONNREFUSED')
+    );
+  }
+
+  /** 统一重试包装：首次请求因超时/连接错误失败后，自动重试一次（重试超时 = timeout_ms * 3） */
+  private async _withRetry<R>(fn: () => Promise<R>): Promise<R> {
+    try {
+      return await fn();
+    } catch (err) {
+      const error = err as Error;
+      if (!this._isRetryableError(error)) {
+        throw error;
+      }
+      console.debug(`[SemanticExtractor] 首次请求失败，重试一次: ${error.message}`);
+      return await fn();
+    }
+  }
+
+  /** 按指定的超时毫秒数执行一次 JSON 请求（不带重试） */
+  private async _requestJsonOnce<T>(
+    systemPrompt: string,
+    userContent: string,
+    timeoutMs: number
+  ): Promise<T> {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.config.timeout_ms);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     const useJsonMode = true;
     const fullSystem =
@@ -259,7 +301,7 @@ export class SemanticExtractor {
     try {
       console.debug(`[SemanticExtractor] 发送请求 → 地址: ${requestUrl}`);
       console.debug(
-        `[SemanticExtractor] 请求参数 → 模型: ${this.config.model_name}, 超时: ${this.config.timeout_ms}ms, 思考: ${this.config.enable_thinking}`
+        `[SemanticExtractor] 请求参数 → 模型: ${this.config.model_name}, 超时: ${timeoutMs}ms, 思考: ${this.config.enable_thinking}`
       );
       console.debug(`[SemanticExtractor] 用户内容长度: ${userContent.length} 字符`);
 
@@ -293,10 +335,13 @@ export class SemanticExtractor {
       const error = err as Error;
 
       if (error.name === 'AbortError') {
-        throw new Error(`调用超时(${this.config.timeout_ms}ms)，连接已中断`);
+        throw new Error(`调用超时(${timeoutMs}ms)，连接已中断`);
       }
-      if (error.message.includes('ECONNREFUSED') || error.message.includes('Failed to fetch')) {
-        throw new Error(`连接失败，无法访问 ${requestUrl}，请检查 Ollama 服务是否启动`);
+      if (this._isConnectionError(error)) {
+        throw this._wrapWithCause(
+          `连接失败，无法访问 ${requestUrl}，请检查 Ollama 服务是否启动`,
+          error
+        );
       }
       if (error.message.includes('Unexpected token')) {
         throw new Error(`JSON解析失败，模型返回非标准格式: ${error.message.slice(0, 100)}`);
@@ -308,7 +353,46 @@ export class SemanticExtractor {
     }
   }
 
-  private async _requestText(systemPrompt: string, userContent: string): Promise<string> {
+  /** 构造新错误并保留原始 cause，方便外层重试逻辑判断错误类型 */
+  private _wrapWithCause(message: string, cause: unknown): Error {
+    const e = new Error(message) as Error & { cause?: unknown };
+    e.cause = cause;
+    return e;
+  }
+
+  /** 判断错误是否为"连不上服务"一类（Node fetch 抛 'fetch failed'，原因在 error.cause；浏览器/旧环境为 Failed to fetch） */
+  private _isConnectionError(error: Error): boolean {
+    const msg = error.message;
+    const cause = (error as Error & { cause?: { code?: string; message?: string } }).cause;
+    const causeCode = cause?.code ?? '';
+    const causeMsg = cause?.message ?? '';
+    return (
+      msg.includes('ECONNREFUSED') ||
+      msg.includes('Failed to fetch') ||
+      msg.includes('fetch failed') ||
+      causeCode === 'ECONNREFUSED' ||
+      causeMsg.includes('ECONNREFUSED')
+    );
+  }
+
+  /** 统一 JSON 请求入口：首次超时/连接失败时重试一次（重试超时 = timeout_ms * 3） */
+  private async _request<T>(systemPrompt: string, userContent: string): Promise<T> {
+    let attempt = 0;
+    return this._withRetry(() => {
+      const timeoutMs =
+        attempt++ === 0
+          ? this.config.timeout_ms
+          : this.config.timeout_ms * SemanticExtractor.RETRY_TIMEOUT_MULTIPLIER;
+      return this._requestJsonOnce<T>(systemPrompt, userContent, timeoutMs);
+    });
+  }
+
+  /** 按指定的超时毫秒数执行一次纯文本请求（不带重试） */
+  private async _requestTextOnce(
+    systemPrompt: string,
+    userContent: string,
+    timeoutMs: number
+  ): Promise<string> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), this.config.timeout_ms);
 
@@ -348,15 +432,30 @@ export class SemanticExtractor {
     } catch (err) {
       const error = err as Error;
       if (error.name === 'AbortError') {
-        throw new Error(`调用超时(${this.config.timeout_ms}ms)，连接已中断`);
+        throw new Error(`调用超时(${timeoutMs}ms)，连接已中断`);
       }
-      if (error.message.includes('ECONNREFUSED') || error.message.includes('Failed to fetch')) {
-        throw new Error(`连接失败，无法访问 ${requestUrl}，请检查 Ollama 服务是否启动`);
+      if (this._isConnectionError(error)) {
+        throw this._wrapWithCause(
+          `连接失败，无法访问 ${requestUrl}，请检查 Ollama 服务是否启动`,
+          error
+        );
       }
       throw error;
     } finally {
       clearTimeout(timeoutId);
     }
+  }
+
+  /** 统一纯文本请求入口：首次超时/连接失败时重试一次（重试超时 = timeout_ms * 3） */
+  private async _requestText(systemPrompt: string, userContent: string): Promise<string> {
+    let attempt = 0;
+    return this._withRetry(() => {
+      const timeoutMs =
+        attempt++ === 0
+          ? this.config.timeout_ms
+          : this.config.timeout_ms * SemanticExtractor.RETRY_TIMEOUT_MULTIPLIER;
+      return this._requestTextOnce(systemPrompt, userContent, timeoutMs);
+    });
   }
 
   private _mergeTags(
