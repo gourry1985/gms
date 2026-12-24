@@ -81,6 +81,21 @@ export interface AutoMemoryQueryExpander {
   expandQuery(text: string): Promise<AutoMemoryQueryExpanderResult>;
 }
 
+/** 自动写入时提取出的标签（与 SemanticExtractor.extractTags 结果结构一致） */
+export interface AutoMemoryTagExtractResult {
+  entity_tags: string[];
+  category_tags: string[];
+  emotion_tags: string[];
+}
+
+/** LLM 标签提取器（SemanticExtractor 实现 extractTags） */
+export interface AutoMemoryTagExtractor {
+  extractTags(
+    text: string,
+    init?: Partial<AutoMemoryTagExtractResult>
+  ): Promise<AutoMemoryTagExtractResult>;
+}
+
 export interface AutoMemoryServiceDeps {
   gradientService: GradientMemoryService;
   dialogWriter: DialogWriterService;
@@ -94,4 +109,6 @@ export interface AutoMemoryServiceDeps {
   valueJudge?: AutoMemoryValueJudge;
   /** LLM 检索语义扩展器（SemanticExtractor 实现 expandQuery） */
   queryExpander?: AutoMemoryQueryExpander;
+  /** LLM 标签提取器（SemanticExtractor 实现 extractTags）；缺省时自动写入 tags 为空数组 */
+  tagExtractor?: AutoMemoryTagExtractor;
 }

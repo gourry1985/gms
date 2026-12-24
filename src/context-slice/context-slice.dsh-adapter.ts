@@ -163,12 +163,18 @@ export function attachContextSliceToDsh(
           try {
             const preJudge = await autoMemory.judgeWriteValue(text);
             const preFeatures = await autoMemory.expandQueryForRetrieval(text);
+            const preTags = await autoMemory.extractWriteTags(text);
             const res = autoMemory.processUserMessage({
               session_id: sessionId,
               content: text,
               ...(typeof raw.timestamp === 'number' ? { timestamp: raw.timestamp } : {}),
               pre_write_judge: preJudge,
               ...(preFeatures ? { pre_retrieve_features: preFeatures } : {}),
+              ...(preTags.entity_tags.length > 0 ||
+              preTags.category_tags.length > 0 ||
+              preTags.emotion_tags.length > 0
+                ? { pre_tags: preTags }
+                : {}),
             });
             if (res.retrieve.hit && res.retrieve.inject_text) {
               injectedTexts.push(res.retrieve.inject_text);

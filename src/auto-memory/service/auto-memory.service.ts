@@ -1,6 +1,7 @@
 import type {
   AutoMemoryResult,
   AutoMemoryServiceDeps,
+  AutoMemoryTagExtractResult,
   AutoMemoryWriteReason,
   PersonaContextLike,
 } from '../types/auto-memory.types.js';
@@ -148,6 +149,34 @@ export class AutoMemoryService {
     }
   }
 
+  /**
+   * 提取自动写入条目的标签（v0.8.0 任务 2）
+   * - 未注入 tagExtractor：返回空标签（不调模型）
+   * - 调用失败/抛错：返回空标签（不阻塞写入）
+   * - 无独立冷却：由调用链上的调用频率控制（每条新 user 消息一次）
+   */
+  async extractWriteTags(content: string): Promise<AutoMemoryTagExtractResult> {
+    const empty: AutoMemoryTagExtractResult = {
+      entity_tags: [],
+      category_tags: [],
+      emotion_tags: [],
+    };
+    if (!this.deps.tagExtractor) return empty;
+    const text = (content || '').trim();
+    if (!text) return empty;
+    try {
+      const res = await this.deps.tagExtractor.extractTags(text, {});
+      return {
+        entity_tags: Array.isArray(res?.entity_tags) ? res.entity_tags : [],
+        category_tags: Array.isArray(res?.category_tags) ? res.category_tags : [],
+        emotion_tags: Array.isArray(res?.emotion_tags) ? res.emotion_tags : [],
+      };
+    } catch (e) {
+      this.emitLog(`tags: extract failed (${(e as Error).message}), using empty tags`);
+      return empty;
+    }
+  }
+
   processUserMessage(params: {
     session_id: string;
     content: string;
@@ -155,6 +184,8 @@ export class AutoMemoryService {
     pre_write_judge?: { keep: boolean; reason: string };
     /** 可选：由调用方预计算的语义扩展特征（v0.8.0） */
     pre_retrieve_features?: MatchQueryFeatures;
+    /** 可选：由调用方预提取的标签（v0.8.0 任务 2），缺省时 tags 为空 */
+    pre_tags?: Partial<AutoMemoryTagExtractResult>;
   }): AutoMemoryResult {
     const logs: string[] = [];
     const log = (msg: string): void => {
@@ -248,14 +279,23 @@ export class AutoMemoryService {
       write = { written: false, reason: 'llm_filtered' };
     } else {
       try {
+        const preTags = params.pre_tags;
+        const entityTags = preTags?.entity_tags ?? [];
+        const categoryTags = preTags?.category_tags ?? [];
+        const emotionTags = preTags?.emotion_tags ?? [];
         const res = this.deps.dialogWriter.writeSingle({
           content,
           role: 'user',
           ...(params.timestamp !== undefined ? { timestamp: params.timestamp } : {}),
+          ...(entityTags.length > 0 ? { entity_tags: entityTags } : {}),
+          ...(categoryTags.length > 0 ? { category_tags: categoryTags } : {}),
+          ...(emotionTags.length > 0 ? { emotion_tags: emotionTags } : {}),
         });
         if (res.success) {
           this.deps.onWriteSuccess?.();
-          log(`write ok: id=${res.memory_id ?? ''} preview=${content.slice(0, 20)}`);
+          log(
+            `write ok: id=${res.memory_id ?? ''} tags=entity:${entityTags.length}/category:${categoryTags.length}/emotion:${emotionTags.length} preview=${content.slice(0, 20)}`
+          );
           write = {
             written: true,
             ...(res.memory_id ? { memory_id: res.memory_id } : {}),

@@ -84,6 +84,8 @@ export class DialogWriterService {
         content: finalContent,
         role: turn.role,
         entity_tags: turn.entity_tags || [],
+        category_tags: turn.category_tags || [],
+        emotion_tags: turn.emotion_tags || [],
       });
       console.debug(`[DialogWriter] memory=${memoryId} source_dialog_id=dialog_${timestamp}`);
 

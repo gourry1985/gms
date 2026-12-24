@@ -8,6 +8,10 @@ export interface DialogTurn {
   timestamp?: number;
   /** 可选实体标签，传入则直接附带，不传则默认空 */
   entity_tags?: string[];
+  /** 可选分类标签，传入则透传给 addMemory，不传则默认空 */
+  category_tags?: string[];
+  /** 可选情绪标签，传入则透传给 addMemory，不传则默认空 */
+  emotion_tags?: string[];
 }
 
 export interface WriteResult {

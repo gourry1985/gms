@@ -219,6 +219,10 @@ export async function apply(ctx: Context) {
   if (llmExtractor && llmMemory.enabled && llmMemory.searchExpand) {
     autoMemoryDeps.queryExpander = llmExtractor;
   }
+  // 自动写入标签提取（v0.8.0 任务 2）：复用 searchExpand 开关（少一个环境变量），复用同一 llmExtractor 实例
+  if (llmExtractor && llmMemory.enabled && llmMemory.searchExpand) {
+    autoMemoryDeps.tagExtractor = llmExtractor;
+  }
   const autoMemoryService = new AutoMemoryService(autoMemoryDeps);
 
   // 上下文切片 + 自动记忆统一挂载到 agent/pre-step
