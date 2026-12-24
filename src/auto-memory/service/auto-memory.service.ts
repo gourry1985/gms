@@ -4,19 +4,14 @@ import type {
   AutoMemoryWriteReason,
   PersonaContextLike,
 } from '../types/auto-memory.types.js';
+import type { MatchQueryFeatures } from '../../permanent-memory/types/gradient-layer.types.js';
 
-/**
- * 将记忆上下文包裹为可注入模型的 system-reminder 文本
- */
 export function wrapMemoryContext(formattedText: string): string {
   const trimmed = (formattedText ?? '').trim();
   if (!trimmed) return '';
   return `<system-reminder>\n<memory-context>\n${trimmed}\n</memory-context>\n</system-reminder>`;
 }
 
-/**
- * 带人格段的注入包装：人格段放在 <system-reminder> 内、<memory-context> 之前
- */
 export function wrapMemoryContextWithPersona(formattedText: string, personaText: string): string {
   const trimmed = (formattedText ?? '').trim();
   if (!trimmed) return '';
@@ -50,18 +45,10 @@ function renderPersonaSection(persona: PersonaContextLike): string {
   return lines.join('\n');
 }
 
-/**
- * 自动记忆编排服务（非 DSH 可测）
- * 对单条 user 消息：
- * 1) 先自动检索（force，跳过触发词），命中则在字符上限内生成注入文本
- * 2) 可选 LLM 写入判定（通过外部注入的 valueJudge；冷却与降级内置）
- * 3) 再自动写入（沿用 DialogWriter 触发词/排除词/24h 去重规则；LLM keep=true 才进入本步）
- * 4) 全程通过 logger 输出可观察日志
- */
 export class AutoMemoryService {
   private readonly deps: AutoMemoryServiceDeps;
-  /** 冷却结束时间戳（毫秒）；< now 表示无冷却 */
   private judgeCooldownUntil = 0;
+  private queryCooldownUntil = 0;
 
   constructor(deps: AutoMemoryServiceDeps) {
     this.deps = deps;
@@ -78,9 +65,6 @@ export class AutoMemoryService {
     return line;
   }
 
-  /**
-   * 是否有可用的 LLM 写入判定
-   */
   hasLlmJudge(): boolean {
     if (!this.deps.config.llm_judge_enabled) return false;
     if (!this.deps.valueJudge) return false;
@@ -88,13 +72,6 @@ export class AutoMemoryService {
     return true;
   }
 
-  /**
-   * 执行一次 LLM 写入判定（含冷却与降级）
-   * - 未开启/提供器缺失：返回 { keep: true, reason: 'judge_disabled' }（视为不过滤）
-   * - 冷却中：返回 { keep: true, reason: 'judge_cooldown' }
-   * - 模型返回 degraded：进入冷却，视为 keep=true
-   * - 模型异常：进入冷却，视为 keep=true
-   */
   async judgeWriteValue(text: string): Promise<{ keep: boolean; reason: string }> {
     const config = this.deps.config;
     if (!config.llm_judge_enabled || !this.deps.valueJudge) {
@@ -122,12 +99,62 @@ export class AutoMemoryService {
     }
   }
 
+  /** 是否有可用的 LLM 检索语义扩展 */
+  hasLlmQueryExpander(): boolean {
+    if (!this.deps.config.query_expand_enabled) return false;
+    if (!this.deps.queryExpander) return false;
+    if (Date.now() < this.queryCooldownUntil) return false;
+    return true;
+  }
+
+  /**
+   * 执行一次 LLM 语义扩展（含冷却与降级）
+   * - 未开启/提供器缺失/冷却中：返回 undefined（不过滤，退化为原字面检索）
+   * - 返回 degraded：进入冷却，返回 undefined
+   * - 抛异常：进入冷却，返回 undefined
+   * - 正常：返回 MatchQueryFeatures（含 raw_keyword）
+   */
+  async expandQueryForRetrieval(text: string): Promise<MatchQueryFeatures | undefined> {
+    const config = this.deps.config;
+    if (!config.query_expand_enabled || !this.deps.queryExpander) {
+      return undefined;
+    }
+    const now = Date.now();
+    if (now < this.queryCooldownUntil) {
+      this.emitLog('expand: cooldown active, skip');
+      return undefined;
+    }
+    const cd = config.query_expand_cooldown_ms ?? 60000;
+    try {
+      const res = await this.deps.queryExpander.expandQuery(text);
+      if (res.degraded) {
+        this.queryCooldownUntil = now + cd;
+        this.emitLog(`expand: degraded, cooldown ${cd}ms`);
+        return undefined;
+      }
+      this.emitLog(
+        `expand: core=${res.core_keywords.length} syn=${res.synonyms.length} rel=${res.related_entities.length}`
+      );
+      return {
+        raw_keyword: text,
+        core_keywords: res.core_keywords,
+        synonyms: res.synonyms,
+        related_entities: res.related_entities,
+      };
+    } catch (e) {
+      this.queryCooldownUntil = now + cd;
+      this.emitLog(`expand: error (${(e as Error).message}), cooldown ${cd}ms`);
+      return undefined;
+    }
+  }
+
   processUserMessage(params: {
     session_id: string;
     content: string;
     timestamp?: number;
-    /** 可选：由调用方预计算的 LLM 写入判定结果；keep=false 时直接过滤写入（不影响检索） */
     pre_write_judge?: { keep: boolean; reason: string };
+    /** 可选：由调用方预计算的语义扩展特征（v0.8.0） */
+    pre_retrieve_features?: MatchQueryFeatures;
   }): AutoMemoryResult {
     const logs: string[] = [];
     const log = (msg: string): void => {
@@ -152,7 +179,11 @@ export class AutoMemoryService {
       log('retrieve: disabled');
     } else {
       try {
-        const res = this.deps.dialogRetriever.getContext(content, { force: true });
+        const retrieveOptions: { force: boolean; features?: MatchQueryFeatures } = { force: true };
+        if (params.pre_retrieve_features) {
+          retrieveOptions.features = params.pre_retrieve_features;
+        }
+        const res = this.deps.dialogRetriever.getContext(content, retrieveOptions);
         if (res.total === 0) {
           log(`retrieve: hits=0 preview=${content.slice(0, 20)}`);
           retrieve = { hit: false, total: 0, inject_text: '', skipped_reason: 'no_hit' };
@@ -205,7 +236,7 @@ export class AutoMemoryService {
       }
     }
 
-    // 2. 写入：LLM 预判定（如有）→ DialogWriter 规则
+    // 2. 写入
     let write: AutoMemoryResult['write'];
     if (!this.deps.config.enabled || !this.deps.config.write_enabled) {
       write = { written: false, reason: 'disabled' };

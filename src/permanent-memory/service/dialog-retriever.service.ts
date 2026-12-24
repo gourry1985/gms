@@ -1,6 +1,7 @@
 // 对话场景自动检索服务
 // 独立入口模块，负责触发判定、检索调用、置信适配、格式化注入全流程
 import type { MemoryContextResult } from '../types/dialog-retriever.types.js';
+import type { MatchQueryFeatures } from '../types/gradient-layer.types.js';
 import type { MemorySchedulerService } from './memory-scheduler.service.js';
 import type { ConfidenceAdapterService } from './confidence-adapter.service.js';
 import type { GradientMemoryService } from './gradient-memory.service.js';
@@ -20,15 +21,11 @@ export class DialogRetrieverService {
     this.confidenceAdapter = confidenceAdapter;
   }
 
-  /**
-   * 判断用户输入是否需要触发记忆检索
-   */
   private shouldTrigger(input: string): boolean {
     const config = this.gradientService.getConfig().dialog_retriever;
     const text = input.trim();
     if (text.length < 2) return false;
 
-    // 先过反向排除：命中排除词直接不检索
     const allExclude = [
       ...config.exclude_keywords.statement,
       ...config.exclude_keywords.greeting,
@@ -38,7 +35,6 @@ export class DialogRetrieverService {
       return false;
     }
 
-    // 再过正向触发：命中任意触发词则检索
     const allTrigger = [
       ...config.trigger_keywords.question,
       ...config.trigger_keywords.recall,
@@ -47,9 +43,6 @@ export class DialogRetrieverService {
     return allTrigger.some((word) => text.includes(word));
   }
 
-  /**
-   * 将适配后的记忆格式化为可注入的文本
-   */
   private formatContext(adaptedResult: any): string {
     if (adaptedResult.total === 0) {
       return `【记忆参考】
@@ -78,15 +71,20 @@ ${adaptedResult.usage_guideline}`;
   }
 
   /**
-   * 对话检索统一入口：输入用户文本，返回可直接使用的记忆上下文
-   * 补全异常兜底，异常场景返回空上下文，不阻断主流程
+   * 对话检索统一入口
+   * @param input 用户文本
+   * @param options.force 为 true 时跳过触发词判定，直接检索（自动记忆 / 按需检索用）
+   * @param options.features v0.8.0：语义扩展特征，透传给检索调度
    */
-  getContext(input: string, options?: { force?: boolean }): MemoryContextResult {
+  getContext(
+    input: string,
+    options?: { force?: boolean; features?: MatchQueryFeatures }
+  ): MemoryContextResult {
     try {
       const config = this.gradientService.getConfig().dialog_retriever;
       const force = options?.force === true;
 
-      // 1. 触发判定（force 时跳过，直接检索）
+      // 1. 触发判定（force 时跳过）
       if (!force && !this.shouldTrigger(input)) {
         return {
           triggered: false,
@@ -97,10 +95,12 @@ ${adaptedResult.usage_guideline}`;
       }
 
       // 2. 执行统一检索 + 置信度适配
-      const searchResult = this.scheduler.search(input, config.default_recall_count);
+      const searchResult = options?.features
+        ? this.scheduler.search(input, config.default_recall_count, options.features)
+        : this.scheduler.search(input, config.default_recall_count);
       const adaptedResult = this.confidenceAdapter.adaptResult(searchResult);
 
-      // force 模式下无命中时返回空文本（不返回「未检索到」兜底，供自动注入判断）
+      // force 模式下无命中时返回空文本（不返回「未检索到」兜底）
       if (force && adaptedResult.total === 0) {
         return {
           triggered: true,
