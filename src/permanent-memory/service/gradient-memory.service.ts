@@ -40,6 +40,8 @@ export class GradientMemoryService {
   // 内存监控指标收集器
   private metrics: MemoryMetrics = new MemoryMetrics();
   private auditLogger: MemoryAuditLogger;
+  /** 默认 purify 钩子（v0.8.0）；自动迁移与未显式传 purify 的调用回落到此钩子 */
+  private defaultPurifyHook: PurifyHook | null = null;
 
   constructor(store: GradientMemoryStore, skillStore?: GradientMemoryStore) {
     this.store = store;
@@ -57,6 +59,7 @@ export class GradientMemoryService {
       },
       recordMigrate: (durationMs) => this.metrics.recordMigrate(durationMs),
       recordLockHold: (durationMs) => this.metrics.recordLockHold(durationMs),
+      getDefaultPurifyHook: () => this.defaultPurifyHook,
     });
 
     this.mergeEnhanceEngine = new MergeEnhanceEngine({
@@ -482,6 +485,20 @@ export class GradientMemoryService {
 
   getConfig() {
     return this.store.getConfig();
+  }
+
+  /**
+   * 设置默认 purify 钩子（v0.8.0）
+   * - 自动迁移触发时使用该钩子（支持异步，LLM 提纯）
+   * - 手动 migrateUp / migrateSkillUp 未传 purify 时也回落到该钩子
+   * - 传 null 清除
+   */
+  setDefaultPurifyHook(hook: PurifyHook | null): void {
+    this.defaultPurifyHook = hook;
+  }
+
+  getDefaultPurifyHook(): PurifyHook | null {
+    return this.defaultPurifyHook;
   }
 
   /**
@@ -1371,8 +1388,8 @@ export class GradientMemoryService {
   }
 
   // ========== 迁移逻辑（委托引擎） ==========
-  triggerMigrationAsync(): boolean {
-    return this.migrationEngine.triggerMigrationAsync();
+  triggerMigrationAsync(options?: { purify?: PurifyHook }): boolean {
+    return this.migrationEngine.triggerMigrationAsync(options);
   }
 
   migrateUp(options?: { purify?: PurifyHook }): MigrationResult {

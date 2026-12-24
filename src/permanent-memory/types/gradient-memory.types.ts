@@ -41,17 +41,25 @@ export interface UsageSnapshot {
 }
 
 /**
- * 提纯钩子函数
- * 返回 null 表示提纯失败，按原文降级迁移
+ * 提纯钩子返回结果
+ * null 表示提纯失败，按原文降级迁移
  */
-export type PurifyHook = (
-  item: GradientLayerItem,
-  rules?: PurifyRulesConfig
-) => {
+export type PurifyHookResult = {
   content: string;
   category_tags?: string[];
   weight?: number;
 } | null;
+
+/**
+ * 提纯钩子函数
+ * v0.8.0 起支持同步返回与 Promise：
+ * - 自动迁移（triggerMigrationAsync）支持异步 purify（LLM 提纯）
+ * - 同步 migrateUp 遇到 Promise 返回时 warn 并降级为原文搬运
+ */
+export type PurifyHook = (
+  item: GradientLayerItem,
+  rules?: PurifyRulesConfig
+) => PurifyHookResult | Promise<PurifyHookResult>;
 
 /**
  * 单条记忆迁移映射（旧条目 → 目标层新条目）
