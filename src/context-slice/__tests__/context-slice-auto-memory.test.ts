@@ -92,11 +92,22 @@ async function testInjectMemoryContextBeforeCurrentUser(): Promise<void> {
   });
   assert.ok(injected, '应注入 memory-context 消息');
   assert.ok(JSON.stringify(injected!.content).includes('项目A'));
+  // DSH 要求每条 decision.messages 带 source（读取 message.source.kind），缺省会让
+  // dsh-tool-skill 的 catalogMessage 抛 "Cannot read properties of undefined (reading 'kind')"
+  assert.ok(
+    injected!.source &&
+      typeof injected!.source.kind === 'string' &&
+      injected!.source.kind.length > 0,
+    '注入消息必须带非空 source.kind（DSH 结构要求）'
+  );
+  assert.notEqual(injected!.source.kind, 'user', '注入消息不应冒充真实用户消息 source.kind=user');
 
   const injectedIdx = newDecision.messages.indexOf(injected);
   const userIdx = newDecision.messages.findIndex((m: any) => m.id === 'u1');
   assert.ok(injectedIdx >= 0 && userIdx > injectedIdx, '注入消息应在当前 user 消息之前');
-  console.log('✅ 自动记忆接入测试1通过：命中时在当前 user 之前注入 memory-context');
+  console.log(
+    '✅ 自动记忆接入测试1通过：命中时在当前 user 之前注入 memory-context（带合法 source）'
+  );
 }
 
 async function testNoHitNoInject(): Promise<void> {
@@ -233,6 +244,46 @@ async function testNoAutoMemoryNoInject(): Promise<void> {
   console.log('✅ 自动记忆接入测试6通过：未传 auto_memory 时不注入');
 }
 
+// 测试7：回归 —— 模拟 DSH 下游读取 decision.messages 的 message.source.kind（catalogMessage / agent-loop）
+// 修复前注入消息没有 source，会导致 "Cannot read properties of undefined (reading 'kind')"
+async function testInjectedMessageHasSourceForDshConsumers(): Promise<void> {
+  const { gService, autoMemory } = buildAutoMemory();
+  gService.addMemory({ content: '项目A原定下周五交付', role: 'user', entity_tags: ['项目A'] });
+  const { ctx, fire } = buildFakeCtx();
+  const sliceService = new ContextSliceService(new ContextSliceStore());
+  attachContextSliceToDsh(ctx, sliceService, {
+    enable_replace: false,
+    debug: false,
+    auto_memory: autoMemory,
+  });
+  const lastUser = buildUserMsg('项目A什么时候交付', 'u7');
+  // 真实 DSH 消息都带 source；这里给用户消息也带上，只有注入消息是我们关心的
+  (lastUser as any).source = { kind: 'user' };
+  const decision = { kind: 'enter', messages: [lastUser as any] };
+  const newDecision = await fire(
+    'agent/pre-step',
+    buildPayload('agent_7', [lastUser]),
+    async () => decision
+  );
+  // 模拟 DSH tool-skill.catalogMessage：对每条消息读 message.source.kind
+  for (const message of newDecision.messages) {
+    assert.doesNotThrow(() => {
+      const _kind = (message as any).source.kind;
+      void _kind;
+    }, '每条注入后的消息都必须能被 DSH 读取 source.kind 而不抛错');
+  }
+  const injected = newDecision.messages.find((m: any) =>
+    JSON.stringify(m?.content).includes('<memory-context>')
+  );
+  assert.ok(injected, '应有注入消息');
+  assert.equal(
+    injected!.source.kind,
+    'gms-memory-context',
+    '注入消息 source.kind 应为 GMS 专属非 user 值'
+  );
+  console.log('✅ 自动记忆接入测试7通过：注入消息带 source.kind，DSH 下游读取不抛错');
+}
+
 async function runAutoMemoryAdapterTests(): Promise<void> {
   await testInjectMemoryContextBeforeCurrentUser();
   await testNoHitNoInject();
@@ -240,7 +291,8 @@ async function runAutoMemoryAdapterTests(): Promise<void> {
   await testInjectedMessageSkippedBySliceAndWrite();
   await testInjectStillWorksWithToolChain();
   await testNoAutoMemoryNoInject();
-  console.log('\n🎉 DSH 自动记忆接入测试全部通过（6项）');
+  await testInjectedMessageHasSourceForDshConsumers();
+  console.log('\n🎉 DSH 自动记忆接入测试全部通过（7项）');
 }
 
 runAutoMemoryAdapterTests().catch((err) => {

@@ -209,6 +209,10 @@ export function attachContextSliceToDsh(
               role: 'user',
               id: `gms_mem_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
               content: [{ type: 'text', text }],
+              // DSH 要求每条消息带 source（读取 message.source.kind）；缺省会导致
+              // dsh-tool-skill 的 catalogMessage 抛 Cannot read properties of undefined (reading 'kind')。
+              // 用自定义 kind 标明这是 GMS 注入的记忆上下文，不冒充真实用户消息（kind:'user'）。
+              source: { kind: 'gms-memory-context' },
             });
             insertIndex++;
           }
