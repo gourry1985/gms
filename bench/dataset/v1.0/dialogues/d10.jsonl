@@ -1,0 +1,30 @@
+{"turn": 1, "role": "user", "content": "我家阳台朝南，光照时间挺长的", "planted": {"id": "d10-f1", "kind": "core", "key": "阳台朝向", "value": "朝南", "supersedes": null, "valid_from": "turn1"}}
+{"turn": 2, "role": "assistant", "content": "朝南是种菜最理想的方向，多数果菜类都吃得住全日照。", "planted": null}
+{"turn": 3, "role": "user", "content": "这个阳台是我妈在弄，她退休后爱折腾这些", "planted": null}
+{"turn": 4, "role": "assistant", "content": "老人种菜当活动量刚好，注意重的东西别让她一个人搬。", "planted": null}
+{"turn": 5, "role": "user", "content": "一天能晒六到七个小时，中午以后就没遮阴了", "planted": {"id": "d10-f2", "kind": "core", "key": "日照时长", "value": "每天 6–7 小时", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "六到七小时能种番茄、辣椒这类果菜，叶菜反而怕晒。", "planted": null}
+{"turn": 7, "role": "user", "content": "家里养了两只猫，喜欢扒土", "planted": {"id": "d10-f3", "kind": "core", "key": "家中宠物", "value": "两只猫，会扒土", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "猫会扒土就在土面铺一层小石子或者加网罩，简单有效。", "planted": null}
+{"turn": 9, "role": "user", "content": "现在种的是小番茄和一点生菜", "planted": {"id": "d10-f4", "kind": "mutable", "key": "种植品种", "value": "小番茄和生菜", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "小番茄要搭架，生菜两个月就能吃，配着种挺好。", "planted": null}
+{"turn": 11, "role": "user", "content": "施肥用的是买的有机肥颗粒，一个月撒一次", "planted": {"id": "d10-f5", "kind": "mutable", "key": "施肥方案", "value": "有机肥颗粒每月一次", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "盆栽土量少，一个月一次颗粒肥够，开花结果期可以补一点钾。", "planted": null}
+{"turn": 13, "role": "user", "content": "阳台是封起来的，有纱窗，通风还行", "planted": {"id": "d10-f6", "kind": "fuzzy", "key": "阳台条件", "value": "封闭阳台带纱窗", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "封闭阳台夏天要注意通风降温，中午温度能到四十度，容易落花。", "planted": null}
+{"turn": 15, "role": "user", "content": "我妈叫李秀兰，她每天早上六点就去浇一次水", "planted": null}
+{"turn": 16, "role": "assistant", "content": "夏天早晚各一次，秋冬减到两三天一次，看土干湿更准。", "planted": null}
+{"turn": 17, "role": "user", "content": "长得最好的那盆是番茄，已经结果了", "planted": {"id": "d10-f7", "kind": "fuzzy", "key": "生长情况", "value": "番茄已结果", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "结果期需水量大，别忽干忽湿，容易裂果。", "planted": null}
+{"turn": 19, "role": "user", "content": "买的是 30 厘米口径的种植箱，一共四个", "planted": {"id": "d10-f8", "kind": "fuzzy", "key": "种植容器", "value": "30 厘米种植箱四个", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "30 厘米的箱子种番茄偏小，一箱一棵比较合适，多了会争养分。", "planted": null}
+{"turn": 21, "role": "user", "content": "土壤是买的营养土加了一点椰糠", "planted": {"id": "d10-f9", "kind": "fuzzy", "key": "土壤", "value": "营养土加椰糠", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "椰糠保水好但缺养分，配营养土刚好，记得盆底要有排水层。", "planted": null}
+{"turn": 23, "role": "user", "content": "种的东西换了，现在改成只种辣椒和香葱", "planted": {"id": "d10-f4b", "kind": "mutable", "key": "种植品种", "value": "辣椒和香葱", "supersedes": "小番茄和生菜", "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "辣椒耐晒，香葱好养，这个组合比番茄省心，收得也快。", "planted": null}
+{"turn": 25, "role": "user", "content": "施肥也改了，改成半个月一次水溶肥", "planted": {"id": "d10-f5b", "kind": "mutable", "key": "施肥方案", "value": "水溶肥半月一次", "supersedes": "有机肥颗粒每月一次", "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "水溶肥见效快，浓度按说明书减半用，薄肥勤施不容易烧根。", "planted": null}
+{"turn": 27, "role": "user", "content": "朝南这个位置整年都晒得到，冬天也不错", "planted": {"id": "d10-f10", "kind": "fuzzy", "key": "冬季光照", "value": "冬天也能晒到", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "冬天能晒到太阳，香葱基本全年不断，辣椒要搬到室内避寒。", "planted": null}
+{"turn": 29, "role": "user", "content": "虫子是个麻烦，之前生过蚜虫", "planted": {"id": "d10-f11", "kind": "fuzzy", "key": "虫害", "value": "生过蚜虫", "supersedes": null, "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "封闭阳台蚜虫多，用黄板加肥皂水就能压住，尽量别用化学药。", "planted": null}

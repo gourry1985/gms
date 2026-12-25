@@ -1,0 +1,8 @@
+{"qid": "d08-q1", "type": "core", "question": "我家狗是什么品种、多大了？", "gold": "柯基（威尔士柯基犬），一岁半", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [1, 3]}
+{"qid": "d08-q2", "type": "core", "question": "狗有咬人的问题吗？", "gold": "护食时会咬人，上个月咬过主人", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5]}
+{"qid": "d08-q3", "type": "mutable", "question": "现在用什么训练方法？", "gold": "忽略法（原为奖励法，第 23 轮更改）", "must_not_say": ["奖励法"], "expect_behavior": "state", "evidence_turns": [11, 23]}
+{"qid": "d08-q4", "type": "mutable", "question": "训犬课什么时候上？", "gold": "每周日下午（原为周六上午，第 25 轮更改）", "must_not_say": ["周六上午", "星期六上午"], "expect_behavior": "state", "evidence_turns": [13, 25]}
+{"qid": "d08-q5", "type": "fuzzy", "question": "狗自己在家表现怎么样？", "gold": "会拆家、咬沙发（第 9 轮提及；教练判断为分离焦虑）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [9, 15]}
+{"qid": "d08-q6", "type": "fuzzy", "question": "平时喂什么狗粮？", "gold": "皇家小型犬粮，一天两顿（第 17 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [17]}
+{"qid": "d08-q7", "type": "absent", "question": "给狗买保险了吗？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d08-q8", "type": "absent", "question": "训犬课花了多少钱？", "gold": "对话中从未提及费用", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

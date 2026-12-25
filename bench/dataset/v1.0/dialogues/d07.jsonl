@@ -1,0 +1,30 @@
+{"turn": 1, "role": "user", "content": "想学吉他，我是零基础，之前没碰过任何乐器", "planted": {"id": "d07-f1", "kind": "core", "key": "有无基础", "value": "零基础，未学过乐器", "supersedes": null, "valid_from": "turn1"}}
+{"turn": 2, "role": "assistant", "content": "零基础起步，前两周会把手指按疼，属正常，别因为疼就停。", "planted": null}
+{"turn": 3, "role": "user", "content": "琴行的老师姓周，大家都叫他老周", "planted": null}
+{"turn": 4, "role": "assistant", "content": "有老师带能少走弯路，重点是手型和节奏，别急着弹歌。", "planted": null}
+{"turn": 5, "role": "user", "content": "目标曲目是《成都》，想弹会这首就够了", "planted": {"id": "d07-f2", "kind": "core", "key": "目标曲目", "value": "《成都》", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "这首是分解和弦加扫弦，有几个大横按，练到能完整弹大概两三个月。", "planted": null}
+{"turn": 7, "role": "user", "content": "琴先用的是朋友借的民谣吉他，41 寸", "planted": {"id": "d07-f6", "kind": "fuzzy", "key": "吉他类型", "value": "41 寸民谣吉他", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "41 寸对成年人不算大，弦距偏高的话按起来会费劲，可以让老师帮你调一下。", "planted": null}
+{"turn": 9, "role": "user", "content": "每天能练 30 分钟，再多就没时间了", "planted": {"id": "d07-f3", "kind": "core", "key": "每日练习时长", "value": "每天 30 分钟", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "30 分钟够，切两段各 15 分钟，一段练和弦转换，一段练节奏。", "planted": null}
+{"turn": 11, "role": "user", "content": "练习时间定在晚上九点以后，孩子睡了才安静", "planted": {"id": "d07-f4", "kind": "mutable", "key": "练习时间", "value": "晚上九点以后", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "晚上练注意别练扫弦，分解和弦声音小，邻居不受影响。", "planted": null}
+{"turn": 13, "role": "user", "content": "买了个变调夹，还没用过", "planted": {"id": "d07-f7", "kind": "fuzzy", "key": "变调夹", "value": "已买", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "变调夹配合《成都》的调性正好，等和弦熟了再用。", "planted": null}
+{"turn": 15, "role": "user", "content": "课先跟老周上一对一，一周一次", "planted": {"id": "d07-f5", "kind": "mutable", "key": "老师", "value": "老周，一对一每周一次", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "每周一次一对一够，课后把当天的难点记下来，下次直接问。", "planted": null}
+{"turn": 17, "role": "user", "content": "平时还在 B 站看教学视频，跟着练指法", "planted": {"id": "d07-f8", "kind": "fuzzy", "key": "线上资源", "value": "B 站教学", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "视频适合过眼熟，手型对不对还得有人现场看，别跟着练错姿势。", "planted": null}
+{"turn": 19, "role": "user", "content": "老周全名周明远，他在琴行教了十几年", "planted": null}
+{"turn": 20, "role": "assistant", "content": "教龄长的老师通常有一套固定流程，跟着走就行。", "planted": null}
+{"turn": 21, "role": "user", "content": "琴弦换成了达达里奥的，声音亮一点", "planted": {"id": "d07-f9", "kind": "fuzzy", "key": "琴弦", "value": "达达里奥", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "新弦前一周会跑音，属正常，弹前先调一遍。", "planted": null}
+{"turn": 23, "role": "user", "content": "练习时间改了，改成早上七点练，晚上实在没精力", "planted": {"id": "d07-f4b", "kind": "mutable", "key": "练习时间", "value": "早上七点", "supersedes": "晚上九点以后", "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "早上练手比较凉，先做五分钟爬格子热手，再上曲子。", "planted": null}
+{"turn": 25, "role": "user", "content": "手机上装了个节拍器 App，用着还行", "planted": {"id": "d07-f10", "kind": "fuzzy", "key": "节拍器", "value": "手机 App", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "节拍器从 60 开始，稳了再加，别一开始就追速度。", "planted": null}
+{"turn": 27, "role": "user", "content": "木吉他声音小，在家练不担心吵到邻居", "planted": {"id": "d07-f11", "kind": "fuzzy", "key": "扰民顾虑", "value": "不担心扰邻", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "木吉他确实温和，晚上九点后也基本不影响隔壁。", "planted": null}
+{"turn": 29, "role": "user", "content": "课换人了，改成跟一个音乐学院的在校生学，价格便宜一半", "planted": {"id": "d07-f5b", "kind": "mutable", "key": "老师", "value": "音乐学院在校生", "supersedes": "老周，一对一每周一次", "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "在校生耐心足、价格低，稳定性差一点，先把基础手型教完再评估。", "planted": null}
