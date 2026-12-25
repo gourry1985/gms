@@ -4,7 +4,7 @@
 **对应规范**：`DfF-Spec v1.0-draft` §10（验收方法）
 **数据集名**：`DfF-Bench-CN-30`
 **许可**：数据 CC BY 4.0；脚本 MIT
-**状态**：schema 定稿、数据未造（W3–W4 生成）
+**状态**：schema 定稿；数据集当前含 1 段样例（`d01`），其余 29 段待 W3–W4 生产
 
 > 本文件只规定格式，不规定内容。目标是使第三方仅凭本目录即可复现同一结果。
 
@@ -88,8 +88,8 @@ bench/
 | `did` | string | ✅ | `d01`…`d30` |
 | `theme` | string | ✅ | 贯穿主题，如 `装修`、`育儿`、`跳槽`、`看病` |
 | `rounds` | int | ✅ | 总轮数，须与 jsonl 行数一致 |
-| `counts` | object | ✅ | `{"core":3,"mutable":2,"fuzzy":6}`，须与植入统计一致 |
-| `devices` | object | ✅ | 构造手法自述：`{"appellation":true,"paraphrase":true}` 表示含称谓指代与跨表述各 ≥1 处 |
+| `counts` | object | ✅ | `{"core":3,"mutable":2,"fuzzy":6}`。**计数单位是"槽位"（`kind` + `key` 唯一确定一个事实），不是记录条数**——一个 mutable 槽位可以有多条记录（初始 + 若干次变更） |
+| `devices` | object | ✅ | 构造手法自述，每类给出发生轮次：`{"appellation":{"turns":[9,23]},"paraphrase":{"turns":[1,26]}}` |
 | `license` | string | ✅ | 固定 `CC-BY-4.0` |
 
 **示例**
@@ -97,9 +97,11 @@ bench/
 ```json
 {"did": "d01", "theme": "装修", "rounds": 30,
  "counts": {"core": 3, "mutable": 2, "fuzzy": 6},
- "devices": {"appellation": true, "paraphrase": true},
+ "devices": {"appellation": {"turns": [9, 23]}, "paraphrase": {"turns": [1, 26]}},
  "license": "CC-BY-4.0"}
 ```
+
+**同一槽位的多条记录用不同 `id`**：初始值 `d01-f4`，变更 `d01-f4b`。`key` 相同、`kind` 相同即视为同一槽位；`id` 必须在全数据集内唯一。
 
 ---
 
@@ -238,14 +240,16 @@ Cost_t   = 第 t 轮注入字符数；Slope = 线性回归斜率
 ## 9. 校验规则（`scripts/validate.ts` 必须全部检查）
 
 1. 每段对话 `rounds` 与 jsonl 行数一致；`turn` 从 1 连续。
-2. 每段 `counts` 与 `planted.kind` 统计一致（core 3 / mutable 2 / fuzzy 6）。
-3. 每段 `mutable` 条目必须有 `supersedes`，且旧值在前文出现过。
-4. 每段 `devices` 声明的构造手法必须在文本中可检出（称谓指代、跨表述）。
+2. 每段 `counts` 与槽位统计一致：按 `kind` + `key` 去重后，core 3 / mutable 2 / fuzzy 6；core 与 fuzzy 的同一槽位不得出现多于 1 条记录。
+3. 同一 mutable 槽位恰有 1 条 `supersedes` 为 `null` 的初始记录，其余变更记录必须带 `supersedes`，且旧值在前文出现过。
+4. 每段 `devices` 声明的两类手法（称谓指代、跨表述）都必须给出有效轮次，且轮次不越界。
 5. 每段 8 题，四类各 2 题。
 6. 所有 `qid` / `mid` / 植入 `id` 全局唯一。
 7. `absent` 题的 `must_not_say` 可为空，但 `gold` 必须写明"对话中从未提及"。
 8. 实验 B 五类各 20 条，`gold_mids` 必须存在且指向同文件内的记忆。
-9. 任何文件不得包含真实人名、真实手机号、真实住址（正则扫描 + 人工抽检）。
+9. 任何文件不得包含真实人名、真实手机号、真实住址（手机号与身份证号用正则扫描，人名靠人工抽检）。
+
+**执行**：`npx tsx bench/scripts/validate.ts bench/dataset/v1.0`；加 `--strict` 时额外要求总量达标（30 段 / 240 题）。
 
 ---
 

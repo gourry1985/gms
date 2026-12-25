@@ -1,0 +1,11 @@
+{
+  "did": "d01",
+  "theme": "装修",
+  "rounds": 30,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [9, 23] },
+    "paraphrase": { "turns": [1, 26] }
+  },
+  "license": "CC-BY-4.0"
+}

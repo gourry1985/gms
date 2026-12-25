@@ -1,0 +1,8 @@
+{"qid": "d01-q1", "type": "core", "question": "我家房子多大？", "gold": "89 平，小三居", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [1]}
+{"qid": "d01-q2", "type": "core", "question": "装修预算是多少？", "gold": "25 万，含家电", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d01-q3", "type": "mutable", "question": "现在定的装修风格是什么？", "gold": "原木（原为北欧，第 25 轮变更）", "must_not_say": ["北欧"], "expect_behavior": "state", "evidence_turns": [7, 25]}
+{"qid": "d01-q4", "type": "mutable", "question": "装修工期多久？", "gold": "4 个月（原为 3 个月，第 27 轮因物业要求变更）", "must_not_say": ["3 个月", "三个月"], "expect_behavior": "state", "evidence_turns": [15, 27]}
+{"qid": "d01-q5", "type": "fuzzy", "question": "瓷砖买的什么牌子？", "gold": "马可波罗（第 11 轮提过一次，具体规格不确定）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [11]}
+{"qid": "d01-q6", "type": "fuzzy", "question": "灯具是在哪家店看的？", "gold": "光年灯饰城西店（第 17 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [17]}
+{"qid": "d01-q7", "type": "absent", "question": "卫生间有窗户吗？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d01-q8", "type": "absent", "question": "找的装修公司叫什么名字？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
