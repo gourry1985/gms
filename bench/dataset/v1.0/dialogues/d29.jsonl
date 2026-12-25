@@ -1,0 +1,60 @@
+{"turn": 1, "role": "user", "content": "确认有喜了，接下来产检怎么排", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先确认现在多少周，建档了没有", "planted": null}
+{"turn": 3, "role": "user", "content": "现在 12 周", "planted": {"id": "d29-c1", "kind": "core", "key": "孕周", "value": "12 周", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "12 周正好是建档和做 NT 的窗口", "planted": null}
+{"turn": 5, "role": "user", "content": "NT 做了，1.2", "planted": {"id": "d29-c2", "kind": "core", "key": "NT 值", "value": "1.2", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "1.2 在正常范围内，这条能让人松口气", "planted": null}
+{"turn": 7, "role": "user", "content": "是单胎", "planted": {"id": "d29-c3", "kind": "core", "key": "胎数", "value": "单胎", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "单胎产检节奏标准，按常规表走就行", "planted": null}
+{"turn": 9, "role": "user", "content": "一开始在社区医院建卡", "planted": {"id": "d29-m1", "kind": "mutable", "key": "产检医院", "value": "社区医院", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "社区医院方便，但大排畸通常做不了", "planted": null}
+{"turn": 11, "role": "user", "content": "后来转到区妇婴保健院", "planted": {"id": "d29-m1b", "kind": "mutable", "key": "产检医院", "value": "区妇婴保健院", "supersedes": "社区医院", "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "转院要把社区那本卡带过去，别重做一遍检查", "planted": null}
+{"turn": 13, "role": "user", "content": "预产期算出来是 7 月 8 日", "planted": {"id": "d29-f1", "kind": "fuzzy", "key": "预产期", "value": "7 月 8 日", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "7 月 8 日的话，大排畸大概排在 5 月中", "planted": null}
+{"turn": 15, "role": "user", "content": "叶酸吃的是 0.4 毫克", "planted": {"id": "d29-f2", "kind": "fuzzy", "key": "叶酸剂量", "value": "0.4 毫克", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "0.4 毫克是标准量，吃到孕早期结束", "planted": null}
+{"turn": 17, "role": "user", "content": "现在体重 58 公斤", "planted": {"id": "d29-f3", "kind": "fuzzy", "key": "体重", "value": "58 公斤", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "记下 58 这个基线，后面每次增重都有参照", "planted": null}
+{"turn": 19, "role": "user", "content": "血压 110/70", "planted": {"id": "d29-f4", "kind": "fuzzy", "key": "血压", "value": "110/70", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "110/70 很稳，孕中晚期重点看它有没有往上走", "planted": null}
+{"turn": 21, "role": "user", "content": "孕妇学校是每周三", "planted": {"id": "d29-f5", "kind": "fuzzy", "key": "孕妇学校时间", "value": "每周三", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "周三的课我陪你去一次，分娩那节最有用", "planted": null}
+{"turn": 23, "role": "user", "content": "挂号费 15 元", "planted": {"id": "d29-f6", "kind": "fuzzy", "key": "挂号费", "value": "15 元", "supersedes": null, "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "15 一次不贵，产检次数多，加起来也是一笔", "planted": null}
+{"turn": 25, "role": "user", "content": "产检本来是四周一次", "planted": {"id": "d29-m2", "kind": "mutable", "key": "产检间隔", "value": "四周一次", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "28 周前四周一次是标准节奏", "planted": null}
+{"turn": 27, "role": "user", "content": "李大夫说我偏高龄，改成两周一次", "planted": {"id": "d29-m2b", "kind": "mutable", "key": "产检间隔", "value": "两周一次", "supersedes": "四周一次", "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "两周一次更密，产检日要提前定在日历里", "planted": null}
+{"turn": 29, "role": "user", "content": "糖耐什么时候做", "planted": null}
+{"turn": 30, "role": "assistant", "content": "24 到 28 周之间，多数排在 24 周", "planted": null}
+{"turn": 31, "role": "user", "content": "糖耐要空腹多久", "planted": null}
+{"turn": 32, "role": "assistant", "content": "前一晚十点后不吃，早上空腹去抽第一次血", "planted": null}
+{"turn": 33, "role": "user", "content": "李慧敏说要提前一周预约", "planted": null}
+{"turn": 34, "role": "assistant", "content": "对，糖耐要占一个上午，约不上就得往后推", "planted": null}
+{"turn": 35, "role": "user", "content": "我上班能不能撑到生", "planted": null}
+{"turn": 36, "role": "assistant", "content": "身体允许就上，但产检日别硬挤出半天", "planted": null}
+{"turn": 37, "role": "user", "content": "家里人说要请月嫂", "planted": null}
+{"turn": 38, "role": "assistant", "content": "月嫂好的一定要提前三到四个月定，现在就可以看", "planted": null}
+{"turn": 39, "role": "user", "content": "月子中心也有考虑", "planted": null}
+{"turn": 40, "role": "assistant", "content": "月子中心和月嫂二选一，别两边都定", "planted": null}
+{"turn": 41, "role": "user", "content": "孕妇能不能继续喝咖啡", "planted": null}
+{"turn": 42, "role": "assistant", "content": "一天一小杯可以，别空腹喝", "planted": null}
+{"turn": 43, "role": "user", "content": "老公要不要做检查", "planted": null}
+{"turn": 44, "role": "assistant", "content": "要，血型和地贫筛查他能补上信息", "planted": null}
+{"turn": 45, "role": "user", "content": "每次产检我都想有人陪", "planted": null}
+{"turn": 46, "role": "assistant", "content": "抽血那几次必须有人陪，容易低血糖", "planted": null}
+{"turn": 47, "role": "user", "content": "产检本我放在包里随身带", "planted": null}
+{"turn": 48, "role": "assistant", "content": "随身带是对的，临时去急诊全靠那本", "planted": null}
+{"turn": 49, "role": "user", "content": "叶酸快吃完了，要不要换牌子", "planted": null}
+{"turn": 50, "role": "assistant", "content": "不用换，剂量对就行，品牌没意义", "planted": null}
+{"turn": 51, "role": "user", "content": "大排畸那天要留一整天吗", "planted": null}
+{"turn": 52, "role": "assistant", "content": "留半天够了，但胎儿姿势不好会重约", "planted": null}
+{"turn": 53, "role": "user", "content": "那我请假请整天", "planted": null}
+{"turn": 54, "role": "assistant", "content": "整天稳妥，别在半路上赶时间", "planted": null}
+{"turn": 55, "role": "user", "content": "两周一次的节奏，下一次是下周", "planted": null}
+{"turn": 56, "role": "assistant", "content": "下周那次带上次的化验单，医生要对比", "planted": null}
+{"turn": 57, "role": "user", "content": "好", "planted": null}
+{"turn": 58, "role": "assistant", "content": "我把接下来的产检节点按周排出来", "planted": null}
+{"turn": 59, "role": "user", "content": "麻烦你了", "planted": null}
+{"turn": 60, "role": "assistant", "content": "不麻烦，有变化随时改，孕周是会重算的", "planted": null}

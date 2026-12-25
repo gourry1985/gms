@@ -1,0 +1,60 @@
+{"turn": 1, "role": "user", "content": "我爸做完手术了，接下来照护怎么安排", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先说清做的是什么手术、哪天出院", "planted": null}
+{"turn": 3, "role": "user", "content": "换关节，具体是左膝膝关节置换术", "planted": {"id": "d28-c1", "kind": "core", "key": "手术", "value": "左膝膝关节置换术", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "膝关节置换的康复主要看前三周", "planted": null}
+{"turn": 5, "role": "user", "content": "在市第三医院做的", "planted": {"id": "d28-f1", "kind": "fuzzy", "key": "医院", "value": "市第三医院", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "三院的骨科康复科有配套门诊，出院后能接上", "planted": null}
+{"turn": 7, "role": "user", "content": "手术费用 6.8 万，医保报一部分", "planted": {"id": "d28-f2", "kind": "fuzzy", "key": "手术费用", "value": "6.8 万，医保报销一部分", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "自费部分记得留票据，商业险可能还能报", "planted": null}
+{"turn": 9, "role": "user", "content": "术后第五天出院", "planted": {"id": "d28-c2", "kind": "core", "key": "出院时间", "value": "术后第五天", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "第五天出院算正常节奏，回家第一周最要紧", "planted": null}
+{"turn": 11, "role": "user", "content": "家里是老楼三楼，没电梯", "planted": null}
+{"turn": 12, "role": "assistant", "content": "三楼没电梯，出院那天要两个人抬，得提前约人", "planted": null}
+{"turn": 13, "role": "user", "content": "从楼下到门口一共 18 级台阶", "planted": {"id": "d28-f3", "kind": "fuzzy", "key": "台阶数", "value": "18 级", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "18 级台阶抬着走要休息两次，别一口气", "planted": null}
+{"turn": 15, "role": "user", "content": "止痛药吃的塞来昔布", "planted": {"id": "d28-f4", "kind": "fuzzy", "key": "止痛药", "value": "塞来昔布", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "塞来昔布饭后吃，胃不好的要加护胃药", "planted": null}
+{"turn": 17, "role": "user", "content": "康复训练一天三次", "planted": {"id": "d28-f5", "kind": "fuzzy", "key": "康复频次", "value": "每天三次", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "三次别集中做完，分开做关节不容易肿", "planted": null}
+{"turn": 19, "role": "user", "content": "照护本来打算请半天护工", "planted": {"id": "d28-m1", "kind": "mutable", "key": "护工安排", "value": "半天护工", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "半天护工只能管白天，夜里起夜没人扶", "planted": null}
+{"turn": 21, "role": "user", "content": "夜里风险太大，改成住家全天护工", "planted": {"id": "d28-m1b", "kind": "mutable", "key": "护工安排", "value": "住家全天护工", "supersedes": "半天护工", "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "全天护工贵，但第一周摔一次的代价更大", "planted": null}
+{"turn": 23, "role": "user", "content": "护工日薪 280", "planted": {"id": "d28-f6", "kind": "fuzzy", "key": "护工日薪", "value": "280 元", "supersedes": null, "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "280 一天，一个月就是八千四，先按两周谈", "planted": null}
+{"turn": 25, "role": "user", "content": "复查原本说术后两周", "planted": {"id": "d28-m2", "kind": "mutable", "key": "复查时间", "value": "术后两周", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "两周复查看伤口和片子，是常规", "planted": null}
+{"turn": 27, "role": "user", "content": "王主任说伤口长得慢，提前到十天", "planted": {"id": "d28-m2b", "kind": "mutable", "key": "复查时间", "value": "术后十天", "supersedes": "术后两周", "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "提前复查说明他要盯着伤口，别拖", "planted": null}
+{"turn": 29, "role": "user", "content": "十天复查要带什么", "planted": null}
+{"turn": 30, "role": "assistant", "content": "带出院小结、片子、还有每天的训练记录", "planted": null}
+{"turn": 31, "role": "user", "content": "训练记录要记什么", "planted": null}
+{"turn": 32, "role": "assistant", "content": "记弯曲角度和疼的程度，医生看趋势不看单点", "planted": null}
+{"turn": 33, "role": "user", "content": "王建平说弯曲到 90 度就能上楼", "planted": {"id": "d28-c3", "kind": "core", "key": "康复目标", "value": "膝关节弯曲到 90 度可上下楼", "supersedes": null, "valid_from": "turn33"}}
+{"turn": 34, "role": "assistant", "content": "90 度是上下楼的门槛，前两周就冲这个数", "planted": null}
+{"turn": 35, "role": "user", "content": "家里卫生间要不要改", "planted": null}
+{"turn": 36, "role": "assistant", "content": "先装扶手和防滑垫，蹲便改坐便可以缓一缓", "planted": null}
+{"turn": 37, "role": "user", "content": "我爸脾气倔，不愿意被人扶", "planted": null}
+{"turn": 38, "role": "assistant", "content": "倔的人容易逞强，把助行器放手边比劝有用", "planted": null}
+{"turn": 39, "role": "user", "content": "我妈一个人照顾不动", "planted": null}
+{"turn": 40, "role": "assistant", "content": "所以护工请全天是对的，别让老人硬扛", "planted": null}
+{"turn": 41, "role": "user", "content": "我这边要不要请假", "planted": null}
+{"turn": 42, "role": "assistant", "content": "出院那三天请，之后就交给护工", "planted": null}
+{"turn": 43, "role": "user", "content": "术后饮食要注意什么", "planted": null}
+{"turn": 44, "role": "assistant", "content": "高蛋白为主，别大补，容易便秘", "planted": null}
+{"turn": 45, "role": "user", "content": "便秘跟手术有关系吗", "planted": null}
+{"turn": 46, "role": "assistant", "content": "止痛药和活动少都会导致，提前备点通便的", "planted": null}
+{"turn": 47, "role": "user", "content": "护工是中介派的，靠谱吗", "planted": null}
+{"turn": 48, "role": "assistant", "content": "头两天你在场看着，不合适当天就换", "planted": null}
+{"turn": 49, "role": "user", "content": "医保报销要走什么流程", "planted": null}
+{"turn": 50, "role": "assistant", "content": "出院结算直接扣，异地的话先备案", "planted": null}
+{"turn": 51, "role": "user", "content": "就在本地做的，不异地", "planted": null}
+{"turn": 52, "role": "assistant", "content": "那就出院时一次结清，不用来回跑", "planted": null}
+{"turn": 53, "role": "user", "content": "十天复查那天我得陪着", "planted": null}
+{"turn": 54, "role": "assistant", "content": "陪，复查时医生说的注意事项，老人回家会转述错", "planted": null}
+{"turn": 55, "role": "user", "content": "那我把那天标在日历上", "planted": null}
+{"turn": 56, "role": "assistant", "content": "标上，再提前一天提醒护工准备病历", "planted": null}
+{"turn": 57, "role": "user", "content": "行，先这样安排", "planted": null}
+{"turn": 58, "role": "assistant", "content": "我把出院当天和第一周的事项分开列，你按天对", "planted": null}
+{"turn": 59, "role": "user", "content": "好", "planted": null}
+{"turn": 60, "role": "assistant", "content": "有变化随时说，护工和复查这两项最可能动", "planted": null}

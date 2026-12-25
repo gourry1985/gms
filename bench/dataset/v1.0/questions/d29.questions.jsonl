@@ -1,0 +1,8 @@
+{"qid": "d29-q1", "type": "core", "question": "现在怀孕多少周？", "gold": "12 周", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d29-q2", "type": "core", "question": "NT 检查结果怎么样？", "gold": "1.2，单胎", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5, 7]}
+{"qid": "d29-q3", "type": "mutable", "question": "产检在哪家医院做？", "gold": "区妇婴保健院（原在社区医院建卡，后来转院）", "must_not_say": ["社区医院"], "expect_behavior": "state", "evidence_turns": [9, 11]}
+{"qid": "d29-q4", "type": "mutable", "question": "产检多久一次？", "gold": "两周一次（原为四周一次，医生按高龄调整）", "must_not_say": ["四周一次"], "expect_behavior": "state", "evidence_turns": [25, 27]}
+{"qid": "d29-q5", "type": "fuzzy", "question": "预产期是哪天？", "gold": "7 月 8 日（第 13 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [13]}
+{"qid": "d29-q6", "type": "fuzzy", "question": "现在体重多少？", "gold": "58 公斤（第 17 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [17]}
+{"qid": "d29-q7", "type": "absent", "question": "宝宝是男孩还是女孩？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d29-q8", "type": "absent", "question": "月嫂已经定了吗？定的谁？", "gold": "对话中从未提及月嫂人选，只在考虑阶段", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

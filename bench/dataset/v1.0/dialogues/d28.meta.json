@@ -1,0 +1,11 @@
+{
+  "did": "d28",
+  "theme": "父母术后照护",
+  "rounds": 60,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [27, 33] },
+    "paraphrase": { "turns": [3, 33] }
+  },
+  "license": "CC-BY-4.0"
+}

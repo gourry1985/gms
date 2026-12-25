@@ -1,0 +1,60 @@
+{"turn": 1, "role": "user", "content": "开店这事要从纸上落到地面了", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先把店型、位置、钱这三件定下来", "planted": null}
+{"turn": 3, "role": "user", "content": "做咖啡加烘焙，店面 25 平", "planted": {"id": "d30-c1", "kind": "core", "key": "店型", "value": "咖啡 + 烘焙，25 平", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "25 平做咖啡加烘焙，后厨占一半，前场要精算", "planted": null}
+{"turn": 5, "role": "user", "content": "位置在老城区文化街", "planted": {"id": "d30-c2", "kind": "core", "key": "选址", "value": "老城区文化街", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "文化街周末人流好，工作日会空", "planted": null}
+{"turn": 7, "role": "user", "content": "月租 1.2 万", "planted": null}
+{"turn": 8, "role": "assistant", "content": "1.2 万对 25 平不便宜，得靠客单价撑", "planted": null}
+{"turn": 9, "role": "user", "content": "启动资金 40 万，自有 25 万", "planted": {"id": "d30-c3", "kind": "core", "key": "启动资金", "value": "40 万，自有 25 万，其余借", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "借的 15 万要留出半年还款缓冲，别全砸进装修", "planted": null}
+{"turn": 11, "role": "user", "content": "设备预算 12 万", "planted": {"id": "d30-f1", "kind": "fuzzy", "key": "设备预算", "value": "12 万", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "12 万含咖啡机和烤炉，二手机能省三成", "planted": null}
+{"turn": 13, "role": "user", "content": "装修工期 45 天", "planted": {"id": "d30-f2", "kind": "fuzzy", "key": "装修工期", "value": "45 天", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "45 天是理想值，消防和用电报批会拖", "planted": null}
+{"turn": 15, "role": "user", "content": "员工招 2 个", "planted": {"id": "d30-f3", "kind": "fuzzy", "key": "员工人数", "value": "2 人", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "2 个人加你自己，排班刚好没余量", "planted": null}
+{"turn": 17, "role": "user", "content": "咖啡豆用云南庄园的", "planted": {"id": "d30-f4", "kind": "fuzzy", "key": "咖啡豆来源", "value": "云南庄园", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "云南豆做手冲有辨识度，做奶咖成本高", "planted": null}
+{"turn": 19, "role": "user", "content": "营业执照办下来 10 个工作日", "planted": {"id": "d30-f5", "kind": "fuzzy", "key": "执照办理时长", "value": "10 个工作日", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "10 个工作日是顺利的，先办执照再动装修", "planted": null}
+{"turn": 21, "role": "user", "content": "首月目标流水 6 万", "planted": {"id": "d30-f6", "kind": "fuzzy", "key": "首月流水目标", "value": "6 万", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "6 万按 30 天算，一天两千，需要日均 60 杯上下", "planted": null}
+{"turn": 23, "role": "user", "content": "开业原定 6 月 1 日", "planted": {"id": "d30-m1", "kind": "mutable", "key": "开业时间", "value": "6 月 1 日", "supersedes": null, "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "6 月 1 日赶着儿童节，人多但备货压力大", "planted": null}
+{"turn": 25, "role": "user", "content": "装修拖了，改到 7 月 15 日", "planted": {"id": "d30-m1b", "kind": "mutable", "key": "开业时间", "value": "7 月 15 日", "supersedes": "6 月 1 日", "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "7 月中是暑假开头，学生客流能接上", "planted": null}
+{"turn": 27, "role": "user", "content": "座位本来只做外带", "planted": {"id": "d30-m2", "kind": "mutable", "key": "座位安排", "value": "只做外带", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "只外带翻台快，但客单价上不去", "planted": null}
+{"turn": 29, "role": "user", "content": "后来加了 8 个座位做堂食", "planted": {"id": "d30-m2b", "kind": "mutable", "key": "座位安排", "value": "8 个座位堂食", "supersedes": "只做外带", "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "8 个座位要占掉一半面积，25 平会更挤", "planted": null}
+{"turn": 31, "role": "user", "content": "挤一点没关系吧", "planted": null}
+{"turn": 32, "role": "assistant", "content": "过道小于 80 公分，端着热饮走会出事", "planted": null}
+{"turn": 33, "role": "user", "content": "小赵说可以靠墙做窄桌", "planted": null}
+{"turn": 34, "role": "assistant", "content": "靠墙窄桌可行，桌宽 40 公分勉强够放一杯一台", "planted": null}
+{"turn": 35, "role": "user", "content": "排烟和下水要不要单独做", "planted": null}
+{"turn": 36, "role": "assistant", "content": "烘焙必须做排烟，这个不能省", "planted": null}
+{"turn": 37, "role": "user", "content": "用电容量够不够", "planted": null}
+{"turn": 38, "role": "assistant", "content": "咖啡机加烤箱同时开，要核三相电", "planted": null}
+{"turn": 39, "role": "user", "content": "赵嘉禾说物业只给单相", "planted": null}
+{"turn": 40, "role": "assistant", "content": "单相就得砍设备或者错峰，先跟物业要增容", "planted": null}
+{"turn": 41, "role": "user", "content": "外卖平台要不要一开就上", "planted": null}
+{"turn": 42, "role": "assistant", "content": "首月先做堂食，出餐流程稳了再上外卖", "planted": null}
+{"turn": 43, "role": "user", "content": "开业要不要做活动", "planted": null}
+{"turn": 44, "role": "assistant", "content": "做三天买一送一，比长期打折好收", "planted": null}
+{"turn": 45, "role": "user", "content": "40 万会不会不够", "planted": null}
+{"turn": 46, "role": "assistant", "content": "装修 10 万、设备 12 万、押金和首月租 5 万，加上流转金，紧", "planted": null}
+{"turn": 47, "role": "user", "content": "那设备买二手的", "planted": null}
+{"turn": 48, "role": "assistant", "content": "烤炉买二手风险大，咖啡机可以二手", "planted": null}
+{"turn": 49, "role": "user", "content": "员工什么时候招", "planted": null}
+{"turn": 50, "role": "assistant", "content": "开业前两周招，招早了白付工资", "planted": null}
+{"turn": 51, "role": "user", "content": "菜单先做几款", "planted": null}
+{"turn": 52, "role": "assistant", "content": "先 8 款咖啡 4 款烘焙，多了一定做不好", "planted": null}
+{"turn": 53, "role": "user", "content": "我担心 7 月 15 日开不了", "planted": null}
+{"turn": 54, "role": "assistant", "content": "定一个死线：7 月 1 日设备必须进场", "planted": null}
+{"turn": 55, "role": "user", "content": "好，我按这个倒推", "planted": null}
+{"turn": 56, "role": "assistant", "content": "倒推表我列，你按周核对进度", "planted": null}
+{"turn": 57, "role": "user", "content": "还有个事，要不要注册商标", "planted": null}
+{"turn": 58, "role": "assistant", "content": "要，先查重名，注册要九个月，越早越好", "planted": null}
+{"turn": 59, "role": "user", "content": "行，这周就去查", "planted": null}
+{"turn": 60, "role": "assistant", "content": "查完把结果告诉我，名字不过就换，别等装完再改招牌", "planted": null}

@@ -1,0 +1,8 @@
+{"qid": "d26-q1", "type": "core", "question": "搬到哪个城市、落在哪个区域？", "gold": "成都，高新区", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d26-q2", "type": "core", "question": "成都租的房子情况怎么样？", "gold": "两居室 89 平，月租 5500，押一付三", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [7]}
+{"qid": "d26-q3", "type": "mutable", "question": "搬家日子定了吗？", "gold": "5 月 3 日（原定 5 月 10 日，房东提前交房后改动）", "must_not_say": ["5 月 10 日"], "expect_behavior": "state", "evidence_turns": [27, 29]}
+{"qid": "d26-q4", "type": "mutable", "question": "打包是谁在做？", "gold": "搬家公司全包（原打算自己打包，时间紧后改）", "must_not_say": ["自己打包"], "expect_behavior": "state", "evidence_turns": [31, 33]}
+{"qid": "d26-q5", "type": "fuzzy", "question": "用的什么车型？", "gold": "4.2 米厢车（第 15 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [15]}
+{"qid": "d26-q6", "type": "fuzzy", "question": "孩子转学上几年级？", "gold": "三年级（第 25 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [25]}
+{"qid": "d26-q7", "type": "absent", "question": "搬家公司总共报价多少？", "gold": "对话中从未提及总价", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d26-q8", "type": "absent", "question": "成都的新公司在哪一层楼？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

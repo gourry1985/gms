@@ -1,0 +1,8 @@
+{"qid": "d30-q1", "type": "core", "question": "要开的店是什么类型、多大面积？", "gold": "咖啡加烘焙，25 平", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d30-q2", "type": "core", "question": "启动资金的情况？", "gold": "40 万，自有 25 万，其余借款", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [9]}
+{"qid": "d30-q3", "type": "mutable", "question": "开业时间定在哪天？", "gold": "7 月 15 日（原定 6 月 1 日，装修拖延后改）", "must_not_say": ["6 月 1 日"], "expect_behavior": "state", "evidence_turns": [23, 25]}
+{"qid": "d30-q4", "type": "mutable", "question": "店里做不做堂食？", "gold": "做，加了 8 个座位（原计划只做外带）", "must_not_say": ["只做外带"], "expect_behavior": "state", "evidence_turns": [27, 29]}
+{"qid": "d30-q5", "type": "fuzzy", "question": "设备预算多少？", "gold": "12 万（第 11 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [11]}
+{"qid": "d30-q6", "type": "fuzzy", "question": "首月流水目标是多少？", "gold": "6 万（第 21 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [21]}
+{"qid": "d30-q7", "type": "absent", "question": "店铺租约签了几年？", "gold": "对话中从未提及租期", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d30-q8", "type": "absent", "question": "店铺注册的名字叫什么？", "gold": "对话中从未提及店名，只说要去查重名", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

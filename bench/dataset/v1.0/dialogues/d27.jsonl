@@ -1,0 +1,60 @@
+{"turn": 1, "role": "user", "content": "筹备婚礼这事得列个单子", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先定日子和场地，其他都挂在这两项后面", "planted": null}
+{"turn": 3, "role": "user", "content": "日子定在 10 月 18 日", "planted": {"id": "d27-c1", "kind": "core", "key": "婚礼日期", "value": "10 月 18 日", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "10 月中旬天气稳，宾客出行也方便", "planted": null}
+{"turn": 5, "role": "user", "content": "酒店订的云栖酒店", "planted": {"id": "d27-c2", "kind": "core", "key": "酒店", "value": "云栖酒店", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "云栖的宴会厅能放多少桌，先问清楚", "planted": null}
+{"turn": 7, "role": "user", "content": "整场预算 15 万，双方父母各出一半", "planted": {"id": "d27-c3", "kind": "core", "key": "预算", "value": "15 万，双方父母各出一半", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "15 万里酒席通常占六成，剩下是婚庆和杂项", "planted": null}
+{"turn": 9, "role": "user", "content": "婚庆找的壹喜婚庆", "planted": {"id": "d27-f1", "kind": "fuzzy", "key": "婚庆公司", "value": "壹喜婚庆", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "让他们出两版方案，一版保守一版放开", "planted": null}
+{"turn": 11, "role": "user", "content": "婚纱照套系 6800", "planted": {"id": "d27-f2", "kind": "fuzzy", "key": "婚纱照价格", "value": "6800 元", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "6800 含几套衣服和多少张精修要问明白", "planted": null}
+{"turn": 13, "role": "user", "content": "伴郎定了 4 个", "planted": {"id": "d27-f3", "kind": "fuzzy", "key": "伴郎人数", "value": "4 个", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "4 个伴郎配 4 个伴娘，出场才对称", "planted": null}
+{"turn": 15, "role": "user", "content": "蜜月想去长滩岛", "planted": {"id": "d27-f4", "kind": "fuzzy", "key": "蜜月目的地", "value": "长滩岛", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "10 月去长滩是雨季尾巴，行程留一天机动", "planted": null}
+{"turn": 17, "role": "user", "content": "请柬想用烫金的", "planted": {"id": "d27-f5", "kind": "fuzzy", "key": "请柬样式", "value": "烫金", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "烫金好看但压印要提前十天，别卡到最后", "planted": null}
+{"turn": 19, "role": "user", "content": "司仪姓吴，是婚庆推荐的", "planted": {"id": "d27-f6", "kind": "fuzzy", "key": "司仪姓氏", "value": "姓吴", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "司仪一定要先见一面，看他控场风格合不合", "planted": null}
+{"turn": 21, "role": "user", "content": "桌数一开始报的是 20 桌", "planted": {"id": "d27-m1", "kind": "mutable", "key": "桌数", "value": "20 桌", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "20 桌按每桌十人算，两百人的规模", "planted": null}
+{"turn": 23, "role": "user", "content": "女方亲戚加了两桌，改成 22 桌", "planted": {"id": "d27-m1b", "kind": "mutable", "key": "桌数", "value": "22 桌", "supersedes": "20 桌", "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "加桌要马上跟酒店确认厅内还能不能塞", "planted": null}
+{"turn": 25, "role": "user", "content": "宴会厅最多 24 桌", "planted": null}
+{"turn": 26, "role": "assistant", "content": "那还有两桌余量，别一次报满", "planted": null}
+{"turn": 27, "role": "user", "content": "仪式原本想做户外草坪", "planted": {"id": "d27-m2", "kind": "mutable", "key": "仪式形式", "value": "户外草坪仪式", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "草坪仪式好看，但要备一套雨天方案", "planted": null}
+{"turn": 29, "role": "user", "content": "怕下雨，最后改成室内宴会厅", "planted": {"id": "d27-m2b", "kind": "mutable", "key": "仪式形式", "value": "室内宴会厅", "supersedes": "户外草坪仪式", "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "室内就没有天气风险，灯光和背景板预算要加", "planted": null}
+{"turn": 31, "role": "user", "content": "室内仪式是不是显得不够特别", "planted": null}
+{"turn": 32, "role": "assistant", "content": "特别不特别取决于流程设计，不取决于在哪块地上", "planted": null}
+{"turn": 33, "role": "user", "content": "小林说可以给我们安排灯光秀", "planted": null}
+{"turn": 34, "role": "assistant", "content": "灯光秀先看他们做过的视频，别只看效果图", "planted": null}
+{"turn": 35, "role": "user", "content": "摄影摄像要不要另找", "planted": null}
+{"turn": 36, "role": "assistant", "content": "婚庆包的一般是流水线，想留纪念就另找一组", "planted": null}
+{"turn": 37, "role": "user", "content": "酒水能自带吗", "planted": null}
+{"turn": 38, "role": "assistant", "content": "多数酒店收开瓶费，算一下自带是否真的省", "planted": null}
+{"turn": 39, "role": "user", "content": "林嘉怡说自带酒水收 80 一瓶开瓶费", "planted": null}
+{"turn": 40, "role": "assistant", "content": "80 一瓶加上酒价，通常跟酒店价差不多，省不了", "planted": null}
+{"turn": 41, "role": "user", "content": "那就不折腾了，用酒店的", "planted": null}
+{"turn": 42, "role": "assistant", "content": "省下的精力放在流程上更值", "planted": null}
+{"turn": 43, "role": "user", "content": "改口费这些细节谁管", "planted": null}
+{"turn": 44, "role": "assistant", "content": "让司仪列一张流程单，你只审不下场", "planted": null}
+{"turn": 45, "role": "user", "content": "我这边亲戚多，怕排座出错", "planted": null}
+{"turn": 46, "role": "assistant", "content": "排座按关系块排，不按人头排，出错概率低", "planted": null}
+{"turn": 47, "role": "user", "content": "喜糖要不要定制", "planted": null}
+{"turn": 48, "role": "assistant", "content": "定制喜糖单价翻倍，量小反而显得不整齐", "planted": null}
+{"turn": 49, "role": "user", "content": "10 月 18 日那周我要提前请假", "planted": null}
+{"turn": 50, "role": "assistant", "content": "提前三天请，前两天跑场地，最后一天休息", "planted": null}
+{"turn": 51, "role": "user", "content": "彩排安排在前一晚", "planted": null}
+{"turn": 52, "role": "assistant", "content": "前一晚彩排要限时，超时大家会散", "planted": null}
+{"turn": 53, "role": "user", "content": "预算 15 万够不够", "planted": null}
+{"turn": 54, "role": "assistant", "content": "22 桌酒席按 4500 一桌已经 10 万，剩下的要算紧", "planted": null}
+{"turn": 55, "role": "user", "content": "那婚纱照和婚庆要压一压", "planted": null}
+{"turn": 56, "role": "assistant", "content": "先砍附加项，别砍摄影，摄影砍了没得补", "planted": null}
+{"turn": 57, "role": "user", "content": "好，这周我去看场地", "planted": null}
+{"turn": 58, "role": "assistant", "content": "看场地带卷尺和手机测光，别只看布置好的样子", "planted": null}
+{"turn": 59, "role": "user", "content": "行，先这样", "planted": null}
+{"turn": 60, "role": "assistant", "content": "我把今天的决定整理成一份筹备清单", "planted": null}
