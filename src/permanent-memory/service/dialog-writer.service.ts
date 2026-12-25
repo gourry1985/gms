@@ -2,6 +2,7 @@
 // 独立入口模块，负责对话内容的触发判定、去重校验与自动写入，仅操作梯度记忆
 import type { DialogTurn, WriteResult } from '../types/dialog-writer.types.js';
 import type { GradientMemoryService } from './gradient-memory.service.js';
+import { buildCoarseTags } from './query-tokenizer.js';
 
 export class DialogWriterService {
   private gradientService: GradientMemoryService;
@@ -14,14 +15,17 @@ export class DialogWriterService {
    * 判定单轮对话是否需要写入记忆
    * v0.8.1：返回细化原因（trigger_filtered / exclude_filtered）；
    * skipTriggerKeywords=true 时跳过触发词校验（LLM 判 keep=true 的路径），仍执行排除词校验。
+   * W18（v0.8.4）：triggerMode='score'（默认）时未命中触发词仍可写入（triggered=false，写入时权重打折）；
+   * 'gate' 保留旧硬门槛（未命中 → trigger_filtered）。
    */
   private needWrite(
     content: string,
-    skipTriggerKeywords = false
-  ): { ok: boolean; reason?: 'trigger_filtered' | 'exclude_filtered' } {
+    skipTriggerKeywords = false,
+    triggerMode: 'gate' | 'score' = 'score'
+  ): { ok: boolean; triggered: boolean; reason?: 'trigger_filtered' | 'exclude_filtered' } {
     const config = this.gradientService.getConfig().dialog_writer;
     const text = content.trim();
-    if (text.length < 2) return { ok: false, reason: 'exclude_filtered' };
+    if (text.length < 2) return { ok: false, triggered: false, reason: 'exclude_filtered' };
 
     const allExclude = [
       ...config.exclude_keywords.greeting,
@@ -29,19 +33,22 @@ export class DialogWriterService {
       ...config.exclude_keywords.trivial,
     ];
     if (allExclude.some((word) => text === word || text.startsWith(word))) {
-      return { ok: false, reason: 'exclude_filtered' };
+      return { ok: false, triggered: false, reason: 'exclude_filtered' };
     }
 
-    if (skipTriggerKeywords) return { ok: true };
+    if (skipTriggerKeywords) return { ok: true, triggered: true };
 
     const allTrigger = [
       ...config.trigger_keywords.fact,
       ...config.trigger_keywords.event,
       ...config.trigger_keywords.confirm,
     ];
-    return allTrigger.some((word) => text.includes(word))
-      ? { ok: true }
-      : { ok: false, reason: 'trigger_filtered' };
+    const hit = allTrigger.some((word) => text.includes(word));
+    if (hit) return { ok: true, triggered: true };
+    if (triggerMode === 'gate') {
+      return { ok: false, triggered: false, reason: 'trigger_filtered' };
+    }
+    return { ok: true, triggered: false };
   }
 
   /**
@@ -71,9 +78,11 @@ export class DialogWriterService {
   writeSingle(turn: DialogTurn): WriteResult {
     const content = turn.content.trim();
     const timestamp = turn.timestamp || Date.now();
+    const writerCfg = this.gradientService.getConfig().dialog_writer;
+    const triggerMode: 'gate' | 'score' = writerCfg.trigger_mode === 'gate' ? 'gate' : 'score';
 
     // 1. 触发判定（v0.8.1：LLM keep=true 时跳过 trigger_keywords，保留 exclude_keywords）
-    const need = this.needWrite(content, turn.skip_trigger_keywords === true);
+    const need = this.needWrite(content, turn.skip_trigger_keywords === true, triggerMode);
     if (!need.ok) {
       return { success: false, reason: need.reason ?? 'filtered' };
     }
@@ -89,13 +98,27 @@ export class DialogWriterService {
 
     try {
       // 4. 执行写入
+      // W18（v0.8.4）：未命中触发词（score 模式）按 untriggered_weight_factor 打折；命中/LLM skip 路径保持原权重
+      const factor =
+        !need.triggered && turn.skip_trigger_keywords !== true
+          ? (writerCfg.untriggered_weight_factor ?? 0.7)
+          : undefined;
+      // W18 粗标签：调用方/LLM 标签已提供的不覆盖；空则用同一套切词生成（category 直接、entity 加 kw: 前缀）
+      const coarse = buildCoarseTags(finalContent);
+      const entityTags =
+        turn.entity_tags && turn.entity_tags.length > 0
+          ? turn.entity_tags
+          : coarse.map((t) => `kw:${t}`);
+      const categoryTags =
+        turn.category_tags && turn.category_tags.length > 0 ? turn.category_tags : coarse;
       // [修改] source_dialog_id 已不在 addMemory 入参类型中，改为调试日志输出
       const memoryId = this.gradientService.addMemory({
         content: finalContent,
         role: turn.role,
-        entity_tags: turn.entity_tags || [],
-        category_tags: turn.category_tags || [],
+        entity_tags: entityTags,
+        category_tags: categoryTags,
         emotion_tags: turn.emotion_tags || [],
+        ...(factor !== undefined ? { weight_factor: factor } : {}),
       });
       console.debug(`[DialogWriter] memory=${memoryId} source_dialog_id=dialog_${timestamp}`);
 

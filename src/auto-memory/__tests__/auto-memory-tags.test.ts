@@ -106,10 +106,15 @@ async function run(): Promise<void> {
     });
     assert.equal(res.write.written, true, 'extractor 抛错不应阻塞写入');
     const item = gService.getMemoryById(res.write.memory_id!)!;
-    assert.deepEqual(item.entity_tags, []);
-    assert.deepEqual(item.category_tags, []);
+    // W18：LLM tagExtractor 失败/为空时，DialogWriter 用切词生成的粗标签补位（entity 加 kw: 前缀）
+    assert.ok(item.entity_tags.length > 0, 'W18：空标签由粗标签补位（entity kw: 前缀）');
+    assert.ok(
+      item.entity_tags.every((t) => t.startsWith('kw:')),
+      'entity_tags 为 kw: 前缀粗标签'
+    );
+    assert.ok(item.category_tags.length > 0, 'W18：空标签由粗标签补位（category_tags）');
     assert.deepEqual(item.emotion_tags, []);
-    console.log('✅ 标签测试2通过：extractor 抛错降级空 tags，写入照常成功');
+    console.log('✅ 标签测试2通过：extractor 抛错降级空 tags，由粗标签补位，写入照常成功');
   }
 
   // ---------- 测试 3：未注入 tagExtractor → 返回空、不调模型 ----------
@@ -140,13 +145,14 @@ async function run(): Promise<void> {
     assert.deepEqual(item.category_tags, ['运动']);
     assert.deepEqual(item.emotion_tags, ['positive']);
 
-    // 向后兼容：不传 category_tags/emotion_tags 时为空数组
+    // W18：不传 category_tags 时由切词粗标签补位；emotion_tags 仍为空数组
     const r2 = writer.writeSingle({ content: '我喜欢合租生活', role: 'user', entity_tags: [] });
     assert.equal(r2.success, true);
     const item2 = gService.getMemoryById(r2.memory_id!)!;
-    assert.deepEqual(item2.category_tags, []);
+    assert.deepEqual(item2.category_tags, ['我喜', '喜欢', '欢合', '合租', '租生', '生活']);
+    assert.ok(item2.entity_tags.every((t) => t.startsWith('kw:')));
     assert.deepEqual(item2.emotion_tags, []);
-    console.log('✅ 标签测试4通过：DialogWriter 透传 category_tags/emotion_tags，缺省为空数组');
+    console.log('✅ 标签测试4通过：DialogWriter 透传已给标签；缺省由 W18 粗标签补位');
   }
 
   // ---------- 测试 5：空文本不调用 extractor ----------

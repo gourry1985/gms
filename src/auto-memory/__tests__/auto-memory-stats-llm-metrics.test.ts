@@ -136,9 +136,9 @@ async function testDailyStats(): Promise<void> {
   });
   assert.equal(r2.write.reason, 'llm_filtered');
 
-  // 3) 未命中触发词且没有有效 LLM 判定（没传 pre_write_judge）→ rule_filtered
-  const r3 = service.processUserMessage({ session_id: 's1', content: '随便写点文字内容' });
-  assert.equal(r3.write.reason, 'trigger_filtered');
+  // 3) W18：score 模式下未命中触发词会写入；rule_filtered 统计由 exclude 硬排除项触发
+  const r3 = service.processUserMessage({ session_id: 's1', content: '你好呀' });
+  assert.equal(r3.write.reason, 'exclude_filtered');
 
   const stats = service.getStats();
   assert.equal(stats.writes_today, 1, 'writes_today 应为 1');
