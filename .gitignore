@@ -15,3 +15,6 @@ data/
 # docs/ 下只有顶层文件（boundaries.md）对外公开；任何子目录默认不公开。
 # 需要公开某个子目录时，在该行下方加一条显式例外，如：!docs/guide/
 docs/*/
+
+# 跑批原始产物：可由脚本重算，不进版本库（schema.md 已规定汇总须能从 jsonl 重算）
+bench/results/
