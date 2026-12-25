@@ -1,0 +1,11 @@
+{
+  "did": "d05",
+  "theme": "家庭自驾游",
+  "rounds": 30,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [3, 19] },
+    "paraphrase": { "turns": [15, 29] }
+  },
+  "license": "CC-BY-4.0"
+}

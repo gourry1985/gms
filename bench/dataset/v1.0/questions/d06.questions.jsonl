@@ -1,0 +1,8 @@
+{"qid": "d06-q1", "type": "core", "question": "我家在哪个小区？", "gold": "城东翡翠湾小区", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [1]}
+{"qid": "d06-q2", "type": "core", "question": "报修的是什么问题？从什么时候开始的？", "gold": "主卫外墙渗水，从今年梅雨季开始（第 29 轮又称防水层破损）", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5, 29]}
+{"qid": "d06-q3", "type": "mutable", "question": "现在是谁来做返工？", "gold": "家和装饰（原为宏远装饰，第 23 轮更换）", "must_not_say": ["宏远装饰"], "expect_behavior": "state", "evidence_turns": [9, 23]}
+{"qid": "d06-q4", "type": "mutable", "question": "返工什么时候做？", "gold": "月底（原为下周三，第 25 轮更改）", "must_not_say": ["下周三"], "expect_behavior": "state", "evidence_turns": [13, 25]}
+{"qid": "d06-q5", "type": "fuzzy", "question": "防水保修还有多久？", "gold": "保修五年，现在第二年，仍在期内（第 7 轮提及）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [7]}
+{"qid": "d06-q6", "type": "fuzzy", "question": "返工要花多少钱？", "gold": "预算约三千，不含搭架子（第 21 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [21]}
+{"qid": "d06-q7", "type": "absent", "question": "今年物业费交了吗？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d06-q8", "type": "absent", "question": "有没有请第三方做闭水试验？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
