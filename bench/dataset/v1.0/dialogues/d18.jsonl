@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "我妈的高血压药费想走医保报销，先弄清楚流程", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先在参保地问清是职工医保还是居民医保", "planted": null}
+{"turn": 3, "role": "user", "content": "在本市城乡居民医保参保的，县里统一交的", "planted": {"id": "d18-f1", "kind": "core", "key": "参保地", "value": "本市城乡居民医保（县里交）", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "居民医保的门诊报销比例本来就低一些", "planted": null}
+{"turn": 5, "role": "user", "content": "平时在和平社区卫生服务中心拿药", "planted": {"id": "d18-f2", "kind": "fuzzy", "key": "常去的社区医院", "value": "和平社区卫生服务中心", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "社区医院的报销比例通常比大医院高", "planted": null}
+{"turn": 7, "role": "user", "content": "上个月去了市第一人民医院，三甲", "planted": {"id": "d18-f3", "kind": "core", "key": "就医医院等级", "value": "市第一人民医院（三甲）", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "三甲门槛高，起付线和自付比例都不低", "planted": null}
+{"turn": 9, "role": "user", "content": "同样的药，在社区拿能省一半", "planted": null}
+{"turn": 10, "role": "assistant", "content": "所以慢病尽量在社区开长处方", "planted": null}
+{"turn": 11, "role": "user", "content": "门诊慢病备案已经办了，是高血压的", "planted": {"id": "d18-f4", "kind": "core", "key": "慢性病备案", "value": "已办高血压门诊慢病备案", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "备案是前提，没备案只能按普通门诊报", "planted": null}
+{"turn": 13, "role": "user", "content": "备案前报销 50%，比例不高", "planted": {"id": "d18-f5", "kind": "mutable", "key": "报销比例", "value": "50%", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "50% 是普通门诊的档，慢病档要高", "planted": null}
+{"turn": 15, "role": "user", "content": "每月药费 400 元左右", "planted": {"id": "d18-f6", "kind": "fuzzy", "key": "每月药费", "value": "400 元左右", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "400 一个月，一年五千，报一半也不算少", "planted": null}
+{"turn": 17, "role": "user", "content": "报销要去 7 号窗口交材料", "planted": {"id": "d18-f7", "kind": "fuzzy", "key": "报销窗口", "value": "7 号窗口", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "窗口办事最好避开月初，人多", "planted": null}
+{"turn": 19, "role": "user", "content": "材料上周已经交了", "planted": {"id": "d18-f8", "kind": "mutable", "key": "办理进度", "value": "材料已交", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "交了材料就等审核，别重复递", "planted": null}
+{"turn": 21, "role": "user", "content": "备案有效期两年，到期要重办", "planted": {"id": "d18-f9", "kind": "fuzzy", "key": "备案有效期", "value": "两年", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "两年一续，容易忘，记个日历提醒", "planted": null}
+{"turn": 23, "role": "user", "content": "表姐高红在医保局，说流程不复杂", "planted": null}
+{"turn": 24, "role": "assistant", "content": "有熟人指点能少跑几趟", "planted": null}
+{"turn": 25, "role": "user", "content": "窗口要三张发票，缺一张就得重跑", "planted": {"id": "d18-f10", "kind": "fuzzy", "key": "所需发票张数", "value": "三张", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "发票按月份理好，别混在一起", "planted": null}
+{"turn": 27, "role": "user", "content": "报销款 15 个工作日到账", "planted": {"id": "d18-f11", "kind": "fuzzy", "key": "到账时长", "value": "15 个工作日", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "15 个工作日接近三周，别催", "planted": null}
+{"turn": 29, "role": "user", "content": "上次少带一张，白跑一趟", "planted": null}
+{"turn": 30, "role": "assistant", "content": "材料清单拍张照存在手机里最稳", "planted": null}
+{"turn": 31, "role": "user", "content": "后来比例提到 60%，因为备案通过了", "planted": {"id": "d18-f5b", "kind": "mutable", "key": "报销比例", "value": "60%", "supersedes": "50%", "valid_from": "turn31"}}
+{"turn": 32, "role": "assistant", "content": "提到 60%，一个月能多报 40 块", "planted": null}
+{"turn": 33, "role": "user", "content": "现在状态是审核通过，等打款", "planted": {"id": "d18-f8b", "kind": "mutable", "key": "办理进度", "value": "审核通过待打款", "supersedes": "材料已交", "valid_from": "turn33"}}
+{"turn": 34, "role": "assistant", "content": "审核通过就等钱，不用再跑窗口", "planted": null}
+{"turn": 35, "role": "user", "content": "她的高血压得长期吃药，报销能省不少", "planted": null}
+{"turn": 36, "role": "assistant", "content": "长期用药就把长处方开满，少跑医院", "planted": null}
+{"turn": 37, "role": "user", "content": "门慢的额度一年一清零，年底要抓紧", "planted": null}
+{"turn": 38, "role": "assistant", "content": "额度清零前把当年该报的都报掉", "planted": null}
+{"turn": 39, "role": "user", "content": "高红说下个月可以办备案续期", "planted": null}
+{"turn": 40, "role": "assistant", "content": "续期材料提前备，别等到过期", "planted": null}
+{"turn": 41, "role": "user", "content": "续期要重新交诊断证明", "planted": null}
+{"turn": 42, "role": "assistant", "content": "诊断证明找原来的主治医生开最快", "planted": null}
+{"turn": 43, "role": "user", "content": "诊断证明我复印了两份", "planted": null}
+{"turn": 44, "role": "assistant", "content": "两份够用，一份交一份留底", "planted": null}
+{"turn": 45, "role": "user", "content": "好，等款到账我再去续", "planted": null}

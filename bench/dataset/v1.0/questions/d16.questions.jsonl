@@ -1,0 +1,8 @@
+{"qid": "d16-q1", "type": "core", "question": "副业做的是什么类目？", "gold": "家居收纳（收纳盒、置物架）", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d16-q2", "type": "core", "question": "启动资金准备了多少？", "gold": "3 万元（含货款和推广）", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5]}
+{"qid": "d16-q3", "type": "mutable", "question": "现在走什么供货方式？", "gold": "一件代发（原打算自己囤货，第 19 轮改）", "must_not_say": ["自己囤货"], "expect_behavior": "state", "evidence_turns": [15, 19]}
+{"qid": "d16-q4", "type": "mutable", "question": "店铺几月上架？", "gold": "4 月（原定 6 月，第 37 轮提前）", "must_not_say": ["6 月", "六月"], "expect_behavior": "state", "evidence_turns": [27, 37]}
+{"qid": "d16-q5", "type": "fuzzy", "question": "店铺保证金交了多少？", "gold": "1000 元（第 11 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [11]}
+{"qid": "d16-q6", "type": "fuzzy", "question": "快递首重谈到多少钱？", "gold": "3.5 元（第 25 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [25]}
+{"qid": "d16-q7", "type": "absent", "question": "我的店铺叫什么名字？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d16-q8", "type": "absent", "question": "家里人支持我做这个副业吗？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

@@ -1,0 +1,8 @@
+{"qid": "d17-q1", "type": "core", "question": "孩子多大了？", "gold": "9 岁，三年级", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d17-q2", "type": "core", "question": "孩子之前学过什么编程内容？", "gold": "学校社团学过一年图形化（Scratch）", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5]}
+{"qid": "d17-q3", "type": "mutable", "question": "现在报的是什么课程？", "gold": "Python 入门（原为图形化进阶，第 35 轮变更）", "must_not_say": ["图形化进阶"], "expect_behavior": "state", "evidence_turns": [13, 35]}
+{"qid": "d17-q4", "type": "mutable", "question": "报的是哪家机构？", "gold": "星火学院（原为码趣编程，第 33 轮换）", "must_not_say": ["码趣"], "expect_behavior": "state", "evidence_turns": [11, 33]}
+{"qid": "d17-q5", "type": "fuzzy", "question": "课时包多少钱？", "gold": "48 次 6800 元（第 15 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [15]}
+{"qid": "d17-q6", "type": "fuzzy", "question": "试听课约在什么时候？", "gold": "周日 10 点（第 19 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [19]}
+{"qid": "d17-q7", "type": "absent", "question": "孩子在学校成绩怎么样？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d17-q8", "type": "absent", "question": "孩子爸爸同意报这个班吗？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

@@ -1,0 +1,11 @@
+{
+  "did": "d16",
+  "theme": "淘宝副业",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [7, 35] },
+    "paraphrase": { "turns": [19, 41] }
+  },
+  "license": "CC-BY-4.0"
+}

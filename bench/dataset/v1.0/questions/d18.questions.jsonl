@@ -1,0 +1,8 @@
+{"qid": "d18-q1", "type": "core", "question": "我妈是在哪参保的？", "gold": "本市城乡居民医保（县里统一交）", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d18-q2", "type": "core", "question": "上个月去的是哪一级医院？", "gold": "市第一人民医院（三甲）", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [7]}
+{"qid": "d18-q3", "type": "mutable", "question": "现在报销比例是多少？", "gold": "60%（原为 50%，备案通过后提高）", "must_not_say": ["50%", "百分之五十"], "expect_behavior": "state", "evidence_turns": [13, 31]}
+{"qid": "d18-q4", "type": "mutable", "question": "这笔报销办到哪一步了？", "gold": "审核通过、等打款（原为材料已交）", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [19, 33]}
+{"qid": "d18-q5", "type": "fuzzy", "question": "每月药费大概多少？", "gold": "400 元左右（第 15 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [15]}
+{"qid": "d18-q6", "type": "fuzzy", "question": "报销款多久到账？", "gold": "15 个工作日（第 27 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [27]}
+{"qid": "d18-q7", "type": "absent", "question": "我妈今年多大年纪？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d18-q8", "type": "absent", "question": "我妈有没有糖尿病？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

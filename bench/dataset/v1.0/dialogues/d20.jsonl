@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "城南那套房子想租出去，先定个策略", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先说位置和面积，这决定租给谁", "planted": null}
+{"turn": 3, "role": "user", "content": "湖滨花园，两居 89 平", "planted": {"id": "d20-f1", "kind": "core", "key": "房屋位置面积", "value": "湖滨花园两居 89 平", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "89 平两居，主力客群是小家庭", "planted": null}
+{"turn": 5, "role": "user", "content": "心理价位 4000 一个月", "planted": {"id": "d20-f2", "kind": "mutable", "key": "租金", "value": "4000 元/月", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "同小区两居挂多少，先看挂牌价再定", "planted": null}
+{"turn": 7, "role": "user", "content": "底线 3800，低于这个不租", "planted": {"id": "d20-f3", "kind": "core", "key": "租金底线", "value": "每月 3800 元", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "4000 挂牌、3800 底线，留了 200 让价空间，合理", "planted": null}
+{"turn": 9, "role": "user", "content": "养猫可以，大型犬不行", "planted": {"id": "d20-f4", "kind": "core", "key": "是否可养宠", "value": "可养猫，不可养大型犬", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "宠物条款要写进合同，押金加一档", "planted": null}
+{"turn": 11, "role": "user", "content": "中介费是半月租金，租客出", "planted": {"id": "d20-f5", "kind": "fuzzy", "key": "中介费", "value": "半月租金、租客出", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "租客出半月，挂牌时可以明说", "planted": null}
+{"turn": 13, "role": "user", "content": "房子在 11 楼，采光不错", "planted": {"id": "d20-f6", "kind": "fuzzy", "key": "楼层", "value": "11 楼", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "11 楼中间段，最不容易被挑", "planted": null}
+{"turn": 15, "role": "user", "content": "物业费 2.2 元一平，我承担", "planted": {"id": "d20-f7", "kind": "fuzzy", "key": "物业费", "value": "2.2 元/平，房东承担", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "房东承担物业费，相当于每月让 200", "planted": null}
+{"turn": 17, "role": "user", "content": "付款方式想按押一付三", "planted": null}
+{"turn": 18, "role": "assistant", "content": "押一付三是本地惯例，租客一般能接受", "planted": null}
+{"turn": 19, "role": "user", "content": "车位另算，200 一个月", "planted": {"id": "d20-f8", "kind": "fuzzy", "key": "车位租金", "value": "200 元/月", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "车位分开租，不带车的租客不用付", "planted": null}
+{"turn": 21, "role": "user", "content": "看房约在周六下午", "planted": {"id": "d20-f9", "kind": "fuzzy", "key": "看房时间", "value": "周六下午", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "周末看房效率高，一天能带两三组", "planted": null}
+{"turn": 23, "role": "user", "content": "小张看了很满意，说房子干净", "planted": null}
+{"turn": 24, "role": "assistant", "content": "干净是加分项，说明前租客维护得好", "planted": null}
+{"turn": 25, "role": "user", "content": "她想签一年，我说可以", "planted": {"id": "d20-f10", "kind": "mutable", "key": "租期", "value": "一年", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "一年期灵活，到期可以按行情调价", "planted": null}
+{"turn": 27, "role": "user", "content": "门锁换了智能锁，花了 899", "planted": {"id": "d20-f11", "kind": "fuzzy", "key": "智能锁花费", "value": "899 元", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "智能锁省了钥匙交接的麻烦", "planted": null}
+{"turn": 29, "role": "user", "content": "她说能不能 3800，但可以签两年", "planted": null}
+{"turn": 30, "role": "assistant", "content": "用让价换长约，算总账是划算的", "planted": null}
+{"turn": 31, "role": "user", "content": "租金我让到 3800", "planted": {"id": "d20-f2b", "kind": "mutable", "key": "租金", "value": "3800 元/月", "supersedes": "4000 元/月", "valid_from": "turn31"}}
+{"turn": 32, "role": "assistant", "content": "让到 3800 正好是底线，不再让了", "planted": null}
+{"turn": 33, "role": "user", "content": "租期从一年改成两年，锁死两年", "planted": {"id": "d20-f10b", "kind": "mutable", "key": "租期", "value": "两年", "supersedes": "一年", "valid_from": "turn33"}}
+{"turn": 34, "role": "assistant", "content": "两年长约要写清每年的调价规则", "planted": null}
+{"turn": 35, "role": "user", "content": "张倩说下周签合同", "planted": null}
+{"turn": 36, "role": "assistant", "content": "签之前把家电清单拍照附在合同后", "planted": null}
+{"turn": 37, "role": "user", "content": "押一付三，押金 3800", "planted": null}
+{"turn": 38, "role": "assistant", "content": "押金等于一个月租金，退租时按清单核", "planted": null}
+{"turn": 39, "role": "user", "content": "合同里写明宠物条款，只限猫", "planted": null}
+{"turn": 40, "role": "assistant", "content": "写清宠物损坏的赔偿责任", "planted": null}
+{"turn": 41, "role": "user", "content": "付款方式就按押一付三来，不接受月付", "planted": null}
+{"turn": 42, "role": "assistant", "content": "月付对房东现金流不利，拒绝是对的", "planted": null}
+{"turn": 43, "role": "user", "content": "家电都是旧的，坏了谁修要写清楚", "planted": null}
+{"turn": 44, "role": "assistant", "content": "自然损耗房东修，人为损坏租客修，分界写细", "planted": null}
+{"turn": 45, "role": "user", "content": "好，我周末把合同模板打出来", "planted": null}

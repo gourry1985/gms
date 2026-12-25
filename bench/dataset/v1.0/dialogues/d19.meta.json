@@ -1,0 +1,11 @@
+{
+  "did": "d19",
+  "theme": "换工作谈薪",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [17, 39] },
+    "paraphrase": { "turns": [7, 35] }
+  },
+  "license": "CC-BY-4.0"
+}
