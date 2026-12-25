@@ -216,14 +216,20 @@ export class GradientMemoryService {
     category_tags?: string[];
     emotion_tags?: string[];
     weight?: number;
+    /** W18：可选权重系数（应用在 calcInitialWeight 结果上并 clamp 0-100；未传=1） */
+    weight_factor?: number;
   }): string {
     try {
       const start = performance.now();
-      const calculatedWeight = this.calcInitialWeight({
+      const baseWeight = this.calcInitialWeight({
         weight: params.weight,
         emotion_tags: params.emotion_tags,
         is_user_active: params.role === 'user',
       });
+      const calculatedWeight =
+        params.weight_factor !== undefined && params.weight_factor !== null
+          ? Math.max(0, Math.min(100, Math.round(baseWeight * params.weight_factor)))
+          : baseWeight;
       const id = this._executeAddMemory(params, calculatedWeight);
       this.metrics.inc('add_normal');
       this.metrics.recordAdd(performance.now() - start);

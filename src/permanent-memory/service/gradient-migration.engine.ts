@@ -157,6 +157,7 @@ export class GradientMigrationEngine {
     const resolvedPurify = this.resolvePurifyHook(options);
     const migratedIds: string[] = [];
     const mappings: MigrationMapping[] = [];
+    // W18（Q1 配套）：候选排序语义锁定为 (weight, create_time) 升序——低权重条目先被迁出（DfF 轻的先沉）
     const candidates = sourceStore.getSortedByWeight();
     let stoppedReason: MigrationResult['stopped_reason'] = 'reach_stop_threshold';
 
@@ -326,6 +327,7 @@ export class GradientMigrationEngine {
     const resolvedPurify = this.resolvePurifyHook(options);
     const migratedIds: string[] = [];
     const mappings: MigrationMapping[] = [];
+    // W18（Q1 配套）：候选排序语义锁定为 (weight, create_time) 升序——低权重条目先被迁出（DfF 轻的先沉）
     const candidates = sourceStore.getSortedByWeight();
     let stoppedReason: MigrationResult['stopped_reason'] = 'reach_stop_threshold';
 

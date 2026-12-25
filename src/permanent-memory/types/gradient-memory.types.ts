@@ -200,6 +200,14 @@ export interface GradientMemoryConfig {
     };
     /** 重复内容去重时间窗口，单位毫秒 */
     duplicate_window_ms: number;
+    /**
+     * W18（v0.8.4/DfF 零 LLM 路径）：写入触发模式
+     * - 'score'（默认）：命中触发词保持现有权重；未命中仍写入但初始权重 × untriggered_weight_factor；exclude 仍硬排除
+     * - 'gate'：保留旧硬门槛行为（未命中触发词 → trigger_filtered），可回退
+     */
+    trigger_mode?: 'gate' | 'score';
+    /** W18：'score' 模式下未命中触发词的权重系数（默认 0.7） */
+    untriggered_weight_factor?: number;
   };
   dialog_retriever: {
     /** 正向触发关键词：命中则触发检索 */

@@ -5,6 +5,8 @@ import type { MatchQueryFeatures } from '../types/gradient-layer.types.js';
 import type { MemorySchedulerService } from './memory-scheduler.service.js';
 import type { ConfidenceAdapterService } from './confidence-adapter.service.js';
 import type { GradientMemoryService } from './gradient-memory.service.js';
+import { tokenizeQuery } from './query-tokenizer.js';
+import { expandQuerySynonyms } from '../config/retrieval-synonyms.js';
 
 export class DialogRetrieverService {
   private gradientService: GradientMemoryService;
@@ -95,9 +97,35 @@ ${adaptedResult.usage_guideline}`;
       }
 
       // 2. 执行统一检索 + 置信度适配
-      const searchResult = options?.features
-        ? this.scheduler.search(input, config.default_recall_count, options.features)
-        : this.scheduler.search(input, config.default_recall_count);
+      // W18（v0.8.4 / 零 LLM 路径）：未提供语义 features 时，系统内部用切词构造 core_keywords
+      // （评测/纯规则不要求调用方传词表；LLM 路径传入的 features 优先，不覆盖）
+      const baseTokens = tokenizeQuery(input);
+      const baseFeatures: MatchQueryFeatures = options?.features ?? {
+        raw_keyword: input,
+        core_keywords: baseTokens,
+        synonyms: [],
+        related_entities: [],
+      };
+      let searchResult = this.scheduler.search(input, config.default_recall_count, baseFeatures);
+      // L1 近义映射：仅在切词检索无命中时作为兜底（避免把同义组塞进 core_keywords 摊薄分母）；
+      // 只做同义词组的扩展检索，不做动词推断/不改阈值。
+      if (searchResult.total === 0 && !options?.features) {
+        const synonyms = expandQuerySynonyms(input);
+        if (synonyms.length > 0) {
+          const expandedFeatures: MatchQueryFeatures = {
+            raw_keyword: input,
+            core_keywords: Array.from(new Set([...baseTokens, ...synonyms])),
+            synonyms: [],
+            related_entities: [],
+          };
+          const retried = this.scheduler.search(
+            input,
+            config.default_recall_count,
+            expandedFeatures
+          );
+          if (retried.total > 0) searchResult = retried;
+        }
+      }
       const adaptedResult = this.confidenceAdapter.adaptResult(searchResult);
 
       // force 模式下无命中时返回空文本（不返回「未检索到」兜底）

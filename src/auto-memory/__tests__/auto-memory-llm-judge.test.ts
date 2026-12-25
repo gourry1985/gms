@@ -267,10 +267,12 @@ async function testJudgeDegradedKeepTrueDoesNotBypassTrigger(): Promise<void> {
     content,
     pre_write_judge: preJudge,
   });
-  assert.equal(res.write.written, false, '降级后应回退原规则，无触发词不写入');
-  assert.equal(res.write.reason, 'trigger_filtered');
-  assert.equal(gService.getUsage().total_count, before);
-  console.log('✅ LLM 判定测试10通过：降级 keep=true 不绕过触发词（回退原规则）');
+  // W18：score 模式下不绕过触发词 = 仍走低权重写入（权重 70×0.7=49），而不是 keep=true 的 skip 路径
+  assert.equal(res.write.written, true, '降级后走原规则（score 模式：未命中触发词也低权重写入）');
+  const item = gService.getMemoryById(res.write.memory_id!)!;
+  assert.equal(item.weight, 49, '未绕过触发词：权重按未命中打折为 49，而非 keep=true 的 70');
+  assert.equal(gService.getUsage().total_count, before + 1);
+  console.log('✅ LLM 判定测试10通过：降级 keep=true 不绕过触发词（走 score 新规则低权重写入）');
 }
 
 // 测试11：LLM 有效 keep=true 但仍被 exclude_keywords 拦（exclude 始终生效）

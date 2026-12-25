@@ -62,11 +62,10 @@ function testEmotionFiltered() {
     role: 'user',
   });
 
-  assert.equal(result.success, false);
-  // 说明：exclude_keywords 只按「相等或开头」匹配，'今天好累啊' 不以情绪词开头 → 落到触发词检查被拦
-  assert.equal(result.reason, 'trigger_filtered');
-
-  console.log('✅ 写入测试4通过：纯情绪吐槽被正确过滤（未命中触发词 → trigger_filtered）');
+  // W18：默认 trigger_mode='score'——'今天好累啊' 不以情绪词开头（exclude 只按相等/开头匹配），
+  // 未命中触发词不再硬过滤，而是低权重写入；exclude 硬拦样例见 nollm-retrieval.test.ts
+  assert.equal(result.success, true);
+  console.log('✅ 写入测试4通过：未命中触发词的普通吐槽按 score 模式写入（低权重）');
 }
 
 // 测试5：相同内容24小时内自动去重，不重复写入

@@ -39,7 +39,9 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
       stop_threshold: 0.7,
       weight_decay_rate: 0.8,
       fidelity_level: 2,
-      match_threshold: 0.3,
+      // W18（v0.8.4）：纯规则 2-gram 查询 + 粗标签下阈值试验三档 0.30/0.20/0.15 后采纳 0.15
+      // （覆盖率 41.3%→61.3%→70.0%，gold 命中 29→45→49 不降；误召回率 32.8%→39.0%→45.5%；详见 handoff §10）
+      match_threshold: 0.15,
       // 三维度加权匹配：内容 60% / 实体 30% / 分类 10%
       match_dim_weights: {
         content: 0.6,
@@ -189,6 +191,9 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
       trivial: ['嗯', '哦', '啊', '好的', '收到', '知道了'],
     },
     duplicate_window_ms: 24 * 60 * 60 * 1000, // 24小时
+    // W18（v0.8.4）：触发词从硬门槛改为打分；'gate' 可回退旧行为
+    trigger_mode: 'score',
+    untriggered_weight_factor: 0.7,
   },
   dialog_retriever: {
     trigger_keywords: {

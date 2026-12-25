@@ -80,7 +80,8 @@ function testStatementNotTrigger() {
 // 测试5：无匹配结果时返回兜底规则，禁止编造
 function testNoResultFallback() {
   const { retriever } = buildTestEnv();
-  const result = retriever.getContext('项目B什么时候启动？');
+  // W18：低阈值下共享词面可能命中；用真正无关的问句验证空结果兜底
+  const result = retriever.getContext('明天天气怎么样？');
 
   assert.equal(result.triggered, true);
   assert.equal(result.total, 0);

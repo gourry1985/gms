@@ -151,15 +151,18 @@ function testWriteTriggeredAndCallback(): void {
 function testWriteFiltered(): void {
   const { service, gService, getWriteSuccessCount } = buildEnv();
   const before = gService.getUsage().total_count;
+  // W18：默认 trigger_mode='score'，未命中触发词仍写入（但权重打折 0.7）；这里验证“写入”而非“过滤”
   const res = service.processUserMessage({
     session_id: 's1',
     content: '今天天气不错',
   });
-  assert.equal(res.write.written, false);
-  assert.equal(res.write.reason, 'trigger_filtered');
-  assert.equal(gService.getUsage().total_count, before);
-  assert.equal(getWriteSuccessCount(), 0);
-  console.log('✅ 自动记忆测试5通过：未命中触发词不写入（v0.8.1 原因细化 trigger_filtered）');
+  assert.equal(res.write.written, true, 'W18 score 模式下未命中触发词也写入（低权重）');
+  assert.ok(res.write.memory_id);
+  const item = gService.getMemoryById(res.write.memory_id!)!;
+  assert.equal(item.weight, 49, '未命中触发词的权重=初始 70×0.7=49');
+  assert.equal(gService.getUsage().total_count, before + 1);
+  assert.equal(getWriteSuccessCount(), 1);
+  console.log('✅ 自动记忆测试5通过：未命中触发词仍写入且权重打折 49（v0.8.4 score 模式）');
 }
 
 function testRetrieveBeforeWriteNoSelfHit(): void {
@@ -427,16 +430,16 @@ function testOnWriteSuccessTriggersMonitorRecordWrite() {
     '写入成功后 monitor.recordWrite 应被调用，计数增长 1'
   );
 
-  // 未命中触发词时不写入，计数不变
+  // W18：未命中触发词在 score 模式下会写入；这里改用 exclude 硬拦截项验证“不写入时计数不变”
   const resFiltered = service.processUserMessage({
     session_id: 's1',
-    content: '今天天气不错',
+    content: '你好呀',
   });
-  assert.equal(resFiltered.write.written, false, '未命中触发词不应写入');
+  assert.equal(resFiltered.write.written, false, '问候语被 exclude 硬排除，不应写入');
   assert.equal(
     monitor.getMetrics().operation.total_write_count,
     beforeWriteCount + 1,
-    '未写入时 monitor 计数不应增长'
+    '被排除未写入时 monitor 计数不应增长'
   );
 
   console.log('✅ 自动记忆测试17通过：onWriteSuccess 回调正确触发 monitor.recordWrite');
