@@ -1,0 +1,11 @@
+{
+  "did": "d14",
+  "theme": "考公备考",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [19, 31] },
+    "paraphrase": { "turns": [1, 39] }
+  },
+  "license": "CC-BY-4.0"
+}

@@ -1,0 +1,8 @@
+{"qid": "d11-q1", "type": "core", "question": "我家孩子是哪年哪月出生的？", "gold": "2019 年 10 月", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d11-q2", "type": "core", "question": "我们的户籍在哪？", "gold": "昆山市玉山镇", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5]}
+{"qid": "d11-q3", "type": "mutable", "question": "现在打算读哪所小学？", "gold": "青禾小学（原为明德外国语小学，第 31 轮变更）", "must_not_say": ["明德外国语"], "expect_behavior": "state", "evidence_turns": [11, 31]}
+{"qid": "d11-q4", "type": "mutable", "question": "我们走第几批报名？", "gold": "第二批（原为第一批，第 39 轮变更；5 月报名）", "must_not_say": ["第一批"], "expect_behavior": "state", "evidence_turns": [37, 39]}
+{"qid": "d11-q5", "type": "fuzzy", "question": "孩子幼儿园带班老师叫什么名字？", "gold": "只提到姓周（第 9 轮一次），全名未提及", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [9]}
+{"qid": "d11-q6", "type": "fuzzy", "question": "青禾小学的开放日是哪一天？", "gold": "11 月 16 日（第 33 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [33]}
+{"qid": "d11-q7", "type": "absent", "question": "我先生的社保交了几年？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d11-q8", "type": "absent", "question": "孩子幼儿园每个月学费多少？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

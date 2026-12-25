@@ -1,0 +1,8 @@
+{"qid": "d12-q1", "type": "core", "question": "我现在是什么职位？", "gold": "高级产品经理，做 B 端软件 6 年", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d12-q2", "type": "core", "question": "我的期望薪资是多少？", "gold": "年包 65 万（现 52 万）", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [9]}
+{"qid": "d12-q3", "type": "mutable", "question": "现在主攻的是哪家公司？", "gold": "星野数据（原为云枢科技，第 25 轮变更）", "must_not_say": ["云枢"], "expect_behavior": "state", "evidence_turns": [7, 25]}
+{"qid": "d12-q4", "type": "mutable", "question": "谈薪的底线是多少？", "gold": "61 万（原为 63 万，第 43 轮下调）", "must_not_say": ["63"], "expect_behavior": "state", "evidence_turns": [35, 43]}
+{"qid": "d12-q5", "type": "fuzzy", "question": "前同事的内推奖是多少？", "gold": "8000 元（第 21 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [21]}
+{"qid": "d12-q6", "type": "fuzzy", "question": "星野那边通勤要多久？", "gold": "单程 40 分钟（第 39 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [39]}
+{"qid": "d12-q7", "type": "absent", "question": "我大学学的是什么专业？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d12-q8", "type": "absent", "question": "我现在这家公司叫什么名字？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

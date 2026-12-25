@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "这周要去复查甲减，想把情况先说一下", "planted": null}
+{"turn": 2, "role": "assistant", "content": "甲减复查一般看 TSH、FT3、FT4 三项，医生还会问症状", "planted": null}
+{"turn": 3, "role": "user", "content": "我确诊甲状腺功能减退三年了，一直在吃药", "planted": {"id": "d13-f1", "kind": "core", "key": "病种", "value": "甲状腺功能减退（确诊三年）", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "三年稳定期，重点看剂量合不合适，别的都是次要", "planted": null}
+{"turn": 5, "role": "user", "content": "现在每天吃 50 微克，早上起来空腹吃", "planted": {"id": "d13-f2", "kind": "mutable", "key": "用药剂量", "value": "50 微克", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "空腹半小时后再吃早饭，吸收差别很明显", "planted": null}
+{"turn": 7, "role": "user", "content": "我还得吃钙片和铁剂，跟这个药不能同服，得错开", "planted": {"id": "d13-f3", "kind": "core", "key": "用药禁忌", "value": "不能与钙片、铁剂同服，需错开", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "间隔四小时以上，很多人就是这里吃错了，数值一直不达标", "planted": null}
+{"turn": 9, "role": "user", "content": "我青霉素过敏，之前输液起过疹子，病历上写了", "planted": {"id": "d13-f4", "kind": "core", "key": "过敏史", "value": "青霉素过敏", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "开抗生素的时候一定要主动说，别等医生问", "planted": null}
+{"turn": 11, "role": "user", "content": "张医生让我这次加做个甲状腺彩超", "planted": null}
+{"turn": 12, "role": "assistant", "content": "彩超是看结节和形态，和功能指标是两件事", "planted": null}
+{"turn": 13, "role": "user", "content": "挂号费涨到 30 元了，专家号", "planted": {"id": "d13-f5", "kind": "fuzzy", "key": "挂号费", "value": "30 元", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "专家号 30 元算正常价，比反复挂普通号省事", "planted": null}
+{"turn": 15, "role": "user", "content": "抽血在二楼，彩超在三楼，得跑两趟", "planted": {"id": "d13-f6", "kind": "fuzzy", "key": "检查楼层", "value": "抽血二楼、彩超三楼", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "先抽血再彩超，抽完血就能吃东西了", "planted": null}
+{"turn": 17, "role": "user", "content": "抽血结果要等两小时才出", "planted": {"id": "d13-f7", "kind": "fuzzy", "key": "结果等待时长", "value": "两小时", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "两小时正好去吃点东西，别在候诊区干坐着", "planted": null}
+{"turn": 19, "role": "user", "content": "医院对面有家生煎店，早上排队老长", "planted": {"id": "d13-f8", "kind": "fuzzy", "key": "医院对面的店", "value": "生煎店", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "甲减的人怕冷又容易累，早上吃热的好受一些", "planted": null}
+{"turn": 21, "role": "user", "content": "上次化验单 TSH 是 4.8，参考范围上限 4.2", "planted": {"id": "d13-f9", "kind": "fuzzy", "key": "上次 TSH 数值", "value": "4.8（上限 4.2）", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "略高于上限，多半要加一点剂量", "planted": null}
+{"turn": 23, "role": "user", "content": "医生把剂量加到 75 微克，从明天开始吃", "planted": {"id": "d13-f2b", "kind": "mutable", "key": "用药剂量", "value": "75 微克", "supersedes": "50 微克", "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "加量后四到六周再验一次，别急着加第二次", "planted": null}
+{"turn": 25, "role": "user", "content": "我一般是坐 12 路公交过去，四站路", "planted": {"id": "d13-f10", "kind": "fuzzy", "key": "去医院的公交线路", "value": "12 路", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "四站路不远，抽血那天早点出门就行", "planted": null}
+{"turn": 27, "role": "user", "content": "原本复诊时间定在 3 月", "planted": {"id": "d13-f11", "kind": "mutable", "key": "复诊时间", "value": "3 月", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "三个月一复查是常规节奏", "planted": null}
+{"turn": 29, "role": "user", "content": "张慧敏说加量后要提前看，改到 2 月复查", "planted": {"id": "d13-f11b", "kind": "mutable", "key": "复诊时间", "value": "2 月", "supersedes": "3 月", "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "加量后提前复查是对的，两个月能看出趋势", "planted": null}
+{"turn": 31, "role": "user", "content": "最近老觉得冷，办公室别人穿衬衫我穿毛衣", "planted": null}
+{"turn": 32, "role": "assistant", "content": "怕冷是典型症状，剂量合适了会好转", "planted": null}
+{"turn": 33, "role": "user", "content": "还有掉头发，洗头一把一把的", "planted": null}
+{"turn": 34, "role": "assistant", "content": "甲减也会掉头发，先把指标调稳再看", "planted": null}
+{"turn": 35, "role": "user", "content": "家里人说让我多吃海带补碘", "planted": null}
+{"turn": 36, "role": "assistant", "content": "补碘要看病因，自身免疫引起的反而要控制碘摄入", "planted": null}
+{"turn": 37, "role": "user", "content": "那我先问清楚再吃，别自己乱补", "planted": null}
+{"turn": 38, "role": "assistant", "content": "带上既往化验单去问，医生判断会快很多", "planted": null}
+{"turn": 39, "role": "user", "content": "化验单我都按时间夹在一个文件袋里", "planted": null}
+{"turn": 40, "role": "assistant", "content": "这个习惯好，趋势比单次数值有用", "planted": null}
+{"turn": 41, "role": "user", "content": "复查那天我还得请半天假，上午请下午回", "planted": null}
+{"turn": 42, "role": "assistant", "content": "抽血要空腹，上午去最合适", "planted": null}
+{"turn": 43, "role": "user", "content": "行，我按 2 月的时间先去预约", "planted": null}
+{"turn": 44, "role": "assistant", "content": "预约好把日期记下来，加量后的第一次复查别错过", "planted": null}
+{"turn": 45, "role": "user", "content": "记下了，钙片我也改到中午吃", "planted": null}
