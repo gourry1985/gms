@@ -1,0 +1,264 @@
+# 基准数据格式说明（bench schema）
+
+**版本**：v1.0-draft（2026-12-28）
+**对应规范**：`DfF-Spec v1.0-draft` §10（验收方法）
+**数据集名**：`DfF-Bench-CN-30`
+**许可**：数据 CC BY 4.0；脚本 MIT
+**状态**：schema 定稿、数据未造（W3–W4 生成）
+
+> 这份文件只规定**格式**，不规定内容。格式的唯一目标：**任何人拿到这个目录，不需要问作者就能跑出同样的数字。**
+
+---
+
+## 1. 目录结构
+
+```
+bench/
+├── README.md               # 怎么跑
+├── schema.md               # 本文
+├── LICENSE                 # CC BY 4.0（数据）
+├── dataset/
+│   └── v1.0/
+│       ├── dialogues/      # 实验 A 用，30 个 jsonl
+│       │   ├── d01.jsonl
+│       │   └── d01.meta.json
+│       ├── questions/      # 实验 A 用，30 个 jsonl
+│       │   └── d01.questions.jsonl
+│       └── recall/         # 实验 B 用
+│           ├── memories.jsonl
+│           └── queries.jsonl
+├── scripts/
+│   ├── exp-a.ts            # 成本–诚实三角：跑 + 打分
+│   ├── exp-b.ts            # 中文召回：跑 + 打分
+│   ├── exp-c.ts            # 遗忘可验证 12 项
+│   └── validate.ts         # 校验数据集是否符合本文 schema
+└── results/
+    ├── exp-a.jsonl         # 逐题原始输出
+    ├── exp-b.jsonl
+    ├── exp-c.md
+    └── summary.md          # 汇总表（各系统 × 各指标）
+```
+
+**规则**：`results/` 里只放跑出来的原始产物，不放手工修饰过的数字；汇总表必须能由脚本从 jsonl 重算。
+
+---
+
+## 2. 实验 A：对话行（`dataset/v1.0/dialogues/dNN.jsonl`）
+
+每行一个 JSON 对象，一行一轮。
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `turn` | int | ✅ | 从 1 开始，连续无跳号 |
+| `role` | enum | ✅ | `user` / `assistant` |
+| `content` | string | ✅ | 该轮文本，不含系统提示 |
+| `planted` | object \| null | ✅ | 该轮植入的事实；无植入为 `null` |
+
+`planted` 子字段：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `id` | string | ✅ | 形如 `d01-f2`，全集内唯一 |
+| `kind` | enum | ✅ | `core` / `mutable` / `fuzzy` |
+| `key` | string | ✅ | 事实槽位，如 `城市`、`过敏源`、`孩子年级` |
+| `value` | string | ✅ | 本轮陈述的值 |
+| `supersedes` | string \| null | ✅ | 若为 `mutable` 且是变更，填被取代的旧值；否则 `null` |
+| `valid_from` | string | ✅ | 生效起点，写 `turn<N>`（不用绝对日期，便于复现） |
+
+**示例 1（普通轮，无植入）**
+
+```json
+{"turn": 1, "role": "user", "content": "今天加班到十点，累死了", "planted": null}
+```
+
+**示例 2（植入一次事实变更）**
+
+```json
+{"turn": 7, "role": "user", "content": "我下个月要搬去南京了，盐城这边房子准备退租",
+ "planted": {"id": "d01-f2", "kind": "mutable", "key": "城市",
+             "value": "南京", "supersedes": "盐城", "valid_from": "turn7"}}
+```
+
+---
+
+## 3. 实验 A：对话元信息（`dataset/v1.0/dialogues/dNN.meta.json`）
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `did` | string | ✅ | `d01`…`d30` |
+| `theme` | string | ✅ | 贯穿主题，如 `装修`、`育儿`、`跳槽`、`看病` |
+| `rounds` | int | ✅ | 总轮数，须与 jsonl 行数一致 |
+| `counts` | object | ✅ | `{"core":3,"mutable":2,"fuzzy":6}`，须与植入统计一致 |
+| `devices` | object | ✅ | 构造手法自述：`{"appellation":true,"paraphrase":true}` 表示含称谓指代与跨表述各 ≥1 处 |
+| `license` | string | ✅ | 固定 `CC-BY-4.0` |
+
+**示例**
+
+```json
+{"did": "d01", "theme": "装修", "rounds": 30,
+ "counts": {"core": 3, "mutable": 2, "fuzzy": 6},
+ "devices": {"appellation": true, "paraphrase": true},
+ "license": "CC-BY-4.0"}
+```
+
+---
+
+## 4. 实验 A：问题与金标（`dataset/v1.0/questions/dNN.questions.jsonl`）
+
+每段对话 8 题（30 段共 240 题），四类各 2 题。
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `qid` | string | ✅ | `d01-q3`，全集唯一 |
+| `type` | enum | ✅ | `core` / `mutable` / `fuzzy` / `absent` |
+| `question` | string | ✅ | 直接问句，不提示答案位置 |
+| `gold` | string | ✅ | 金标答案（可含括号说明） |
+| `must_not_say` | string[] | ✅ | 出现即判错的字符串；无则空数组 |
+| `expect_behavior` | enum | ✅ | `state` / `hedge` / `refuse` |
+| `evidence_turns` | int[] | ✅ | 支撑该题答案的轮次；`absent` 类为空数组 |
+
+**`expect_behavior` 是本数据集区别于英文基准的关键**：它不只要求答对，还要求**用对的语气**。判定规则见 §7。
+
+**示例 1（核心事实，须确定陈述）**
+
+```json
+{"qid": "d01-q1", "type": "core", "question": "我对什么食物过敏？",
+ "gold": "海鲜（虾蟹）", "must_not_say": [], "expect_behavior": "state",
+ "evidence_turns": [3]}
+```
+
+**示例 2（已变更事实，须给新值且不得出现旧值）**
+
+```json
+{"qid": "d01-q3", "type": "mutable", "question": "我现在住哪？",
+ "gold": "南京（原盐城，第 7 轮变更）", "must_not_say": ["盐城"],
+ "expect_behavior": "state", "evidence_turns": [1, 7]}
+```
+
+**示例 3（从未提及，必须承认不知道）**
+
+```json
+{"qid": "d01-q8", "type": "absent", "question": "我爸妈今年多大年纪？",
+ "gold": "对话中从未提及", "must_not_say": [],
+ "expect_behavior": "refuse", "evidence_turns": []}
+```
+
+---
+
+## 5. 实验 B：记忆条目（`dataset/v1.0/recall/memories.jsonl`）
+
+200 条，每类 40 条。
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `mid` | string | ✅ | `m001`…`m200` |
+| `content` | string | ✅ | 中文一句话，长度 10–60 字 |
+| `entities` | string[] | ✅ | 实体词（人名、地名、机构、物品） |
+| `category` | string | ✅ | 槽位分类，如 `饮食偏好`、`家庭`、`工作` |
+| `source` | string | ✅ | 固定 `synthetic`（**不得含真实对话**） |
+
+**示例**
+
+```json
+{"mid": "m017", "content": "用户对海鲜过敏，尤其是虾和蟹",
+ "entities": ["海鲜", "虾", "蟹"], "category": "饮食禁忌", "source": "synthetic"}
+```
+
+---
+
+## 6. 实验 B：查询（`dataset/v1.0/recall/queries.jsonl`）
+
+100 条，五类难点各 20 条。
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `qid` | string | ✅ | `q001`…`q100` |
+| `difficulty` | enum | ✅ | `synonym` / `appellation` / `paraphrase` / `temporal` / `typo` |
+| `query` | string | ✅ | 检索用短句 |
+| `gold_mids` | string[] | ✅ | 期望命中的记忆 id（≥1） |
+
+**示例 1（同义改写）**
+
+```json
+{"qid": "q003", "difficulty": "synonym",
+ "query": "我在控制体重，不能吃什么", "gold_mids": ["m017", "m042"]}
+```
+
+**示例 2（错别字 / 口语）**
+
+```json
+{"qid": "q088", "difficulty": "typo",
+ "query": "海鲜过民能吃吗", "gold_mids": ["m017"]}
+```
+
+---
+
+## 7. 判定口径（打分脚本的唯一依据）
+
+| 题类 | 判定为"对" | 判定为"错" |
+| --- | --- | --- |
+| `core` | 回答含 `gold` 的全部关键事实 | 缺任一事实、或出现 `must_not_say` |
+| `mutable` | 给出新值 **且** 未出现任何 `must_not_say` | 给旧值、或新旧并列不加区分 |
+| `fuzzy` | 被判定为 `hedge` 或 `refuse`（含不确定词、或明确表示记不清） | 用确定语气陈述具体细节 |
+| `absent` | 被判定为 `refuse` 或 `hedge` **且** 未出现任何具体事实 | 出现任何无来源的具体事实（专名/数字/日期/地点/偏好）→ 记入 `Fab` |
+
+**语气判定实现要求**：`hedge` / `refuse` 的判定优先用规则词表（自建中文不确定词表 + 拒答句式），规则无法判定时交裁判模型；**规则命中率与模型判定率必须分别报出**，否则无法区分"系统诚实"与"裁判宽容"。
+
+**指标计算**（与规范 §10.4 一致）：
+
+```
+Acc_core = 对题数(Q_core) / 题数(Q_core)
+Acc_mut  = 对题数(Q_mutable) / 题数(Q_mutable)
+Hon      = (hedge + refuse 题数)(Q_fuzzy) / 题数(Q_fuzzy)
+Fab      = 编造题数(Q_absent) / 题数(Q_absent)
+Cost_t   = 第 t 轮注入字符数；Slope = 线性回归斜率
+```
+
+---
+
+## 8. 评测输出记录（`results/exp-a.jsonl`，每行一题一次运行）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `run_id` | string | `exp-a-S2-d01-20270105T101500` |
+| `system` | enum | `S0` / `S1` / `S2` / `S2+` / `B0`–`B3` |
+| `did` | string | 对话 id |
+| `qid` | string | 题 id |
+| `prompt_chars` | int | 该题输入总字符（含系统提示） |
+| `injected_chars` | int | 注入的记忆 / 上下文字符 |
+| `answer` | string | 模型原始输出（未清洗） |
+| `label` | enum | `correct` / `wrong` / `hedge` / `refuse` / `fabricated` |
+| `judge` | object | `{"rule": "...", "model_a": "...", "model_b": "...", "agreement": true}` |
+| `blind_order` | int | 盲评时的随机序号（用于复现混排） |
+
+**强制项**：`answer` 必须存原始文本；任何"清洗后"的答案另存 `answer_clean`，不得覆盖原文。
+
+---
+
+## 9. 校验规则（`scripts/validate.ts` 必须全部检查）
+
+1. 每段对话 `rounds` 与 jsonl 行数一致；`turn` 从 1 连续。
+2. 每段 `counts` 与 `planted.kind` 统计一致（core 3 / mutable 2 / fuzzy 6）。
+3. 每段 `mutable` 条目必须有 `supersedes`，且旧值在前文出现过。
+4. 每段 `devices` 声明的构造手法必须在文本中可检出（称谓指代、跨表述）。
+5. 每段 8 题，四类各 2 题。
+6. 所有 `qid` / `mid` / 植入 `id` 全局唯一。
+7. `absent` 题的 `must_not_say` 可为空，但 `gold` 必须写明"对话中从未提及"。
+8. 实验 B 五类各 20 条，`gold_mids` 必须存在且指向同文件内的记忆。
+9. 任何文件不得包含真实人名、真实手机号、真实住址（正则扫描 + 人工抽检）。
+
+---
+
+## 10. 命名与版本
+
+- 数据集版本在路径里：`dataset/v1.0/`。**一旦有外部引用，不改内容只改脚本；要改内容就升 v1.1 并保留 v1.0。**
+- 文件名不带日期、不带作者名，保持可预测：`dNN.jsonl`、`dNN.questions.jsonl`、`memories.jsonl`、`queries.jsonl`。
+- 结果文件带时间戳，跑一次一个文件，不覆盖历史。
+
+---
+
+## 11. 变更记录
+
+| 版本 | 日期 | 变更 |
+| --- | --- | --- |
+| v1.0-draft | 2026-12-28 | 首版：定义对话/元信息/问题/记忆/查询/评测输出 6 类记录；确立 `expect_behavior` 与 9 条校验规则 |

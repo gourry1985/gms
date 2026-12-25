@@ -12,7 +12,6 @@ Thumbs.db
 .vscode/
 *.tsbuildinfo
 data/
-docs/ai-daily-log/
-docs/plan/
-docs/benchmarks/
-docs/project-plan/
+# docs/ 下只有顶层文件（boundaries.md）对外公开；任何子目录默认不公开。
+# 需要公开某个子目录时，在该行下方加一条显式例外，如：!docs/guide/
+docs/*/
