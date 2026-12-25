@@ -23,6 +23,11 @@ DS_ROOT = pathlib.Path(r"E:\DSH\GMS")
 DATASET = DS_ROOT / "bench" / "dataset" / "v1.0"
 OUT_DIR = pathlib.Path(r"E:\DSH\gms-eval\runs")
 
+# 注入口径（评测侧统一，与被测系统参数无关）
+DEFAULT_TOPK = 3            # 每道题最终注入的条目条数
+DEFAULT_FETCH_N = 20        # 先向被测系统取多少条候选（取大值再截，避免依赖其默认值）
+DEFAULT_MAX_INJECT_CHARS = 4000  # 与 GMS 的 max_inject_chars 同口径
+
 OLLAMA = "http://localhost:11434"
 MODEL = "qwen3.5:4b"
 
@@ -118,8 +123,11 @@ class Mem0Adapter:
     def write(self, scope, text):
         self.m.add(text, user_id=scope)
 
-    def query(self, scope, question, limit=3):
-        hits = self.m.search(question, filters={"user_id": scope}, limit=limit)
+    def query(self, scope, question, fetch_n=20):
+        # mem0ai 2.2.1 的签名是 search(query, *, top_k=20, filters=...)，没有 limit；
+        # 传 limit= 会落进 **kwargs 被静默吞掉、按默认 20 条返回。
+        # 这里一律只取候选条数，最终注入几条由评测侧统一截断（见 cap_injection）。
+        hits = self.m.search(question, filters={"user_id": scope}, top_k=fetch_n)
         items = hits.get("results", hits) if isinstance(hits, dict) else hits
         parts = []
         for it in items or []:
@@ -160,20 +168,47 @@ class MindForgeAdapter:
     def write(self, scope, text):
         self._inst(scope).add(text)
 
-    def query(self, scope, question, limit=3):
+    def query(self, scope, question, fetch_n=20):
         # 有 sentence-transformers 时走向量检索（MindForge 的设计路径），
         # 缺失则退回 FTS5。FTS5 对中文分词极弱，会把段落裁到不可用，
         # 两种模式必须分开记，不能混成一个数。
         inst = self._inst(scope)
         try:
-            r = inst.search(question, max_results=limit, use_embedding=True)
+            r = inst.search(question, max_results=fetch_n, use_embedding=True)
             mode = "vector"
         except Exception as e:  # noqa: BLE001
             print("  vector search unavailable, fallback fts5:", e, file=sys.stderr)
-            r = inst.search(question, max_results=limit, use_embedding=False)
+            r = inst.search(question, max_results=fetch_n, use_embedding=False)
             mode = "fts5"
         self.last_mode = mode
         return [c.content for c in (r.chunks or []) if getattr(c, "content", None)]
+
+
+# ---------------- 注入预算（评测侧统一截断） ----------------
+
+
+def cap_injection(mems, topk=DEFAULT_TOPK, max_chars=DEFAULT_MAX_INJECT_CHARS):
+    """把候选条目截到评测口径，与各系统的检索参数解耦。
+
+    为什么要在这一层截，而不是信任被测系统的 limit 参数：
+    每个系统的参数语义不同（mem0 是 top_k、MindForge 是 max_results，还有的默认不
+    生效），一旦传错就静默按默认值返回 15~20 条，成本口径当场失真，而且从结果里
+    看不出来。截断放在评测侧之后，注入量只由 topk / max_chars 决定，与被测方的
+    参数命名无关。
+
+    前提：被测系统返回的候选按自身相关度降序（多数如此），截断等于取它的 topk。
+    fetch_n 一律取大值（默认 20）再截，保证候选充足。
+    """
+    picked = []
+    used = 0
+    for m in mems:
+        if len(picked) >= topk:
+            break
+        if used + len(m) > max_chars and picked:
+            break
+        picked.append(m)
+        used += len(m)
+    return picked
 
 
 # ---------------- 提问与判分 ----------------
@@ -232,7 +267,9 @@ def judge(q, answer):
     return "error"
 
 
-def run(system, subject_ids, run_id, sleep=0.0, write_mode="user_only"):
+def run(system, subject_ids, run_id, sleep=0.0, write_mode="user_only",
+        topk=DEFAULT_TOPK, fetch_n=DEFAULT_FETCH_N,
+        max_inject_chars=DEFAULT_MAX_INJECT_CHARS):
     if system == "mem0":
         adapter = Mem0Adapter(run_id)
     elif system == "mindforge":
@@ -266,10 +303,11 @@ def run(system, subject_ids, run_id, sleep=0.0, write_mode="user_only"):
 
         for q in questions:
             try:
-                mems = adapter.query(scope, q["question"])
+                mems = adapter.query(scope, q["question"], fetch_n=fetch_n)
             except Exception as e:  # noqa: BLE001
                 print("  query error:", e, file=sys.stderr)
                 mems = []
+            mems = cap_injection(mems, topk=topk, max_chars=max_inject_chars)
             answer = ollama_chat(answer_prompt(q["question"], mems))
             verdict = judge(q, answer)
             records.append(
@@ -283,6 +321,8 @@ def run(system, subject_ids, run_id, sleep=0.0, write_mode="user_only"):
                     "answer": answer,
                     "verdict": verdict,
                     "history_turns_in_prompt": 0,
+                    "inject_items": len(mems),
+                    "inject_chars": sum(len(m) for m in mems),
                 }
             )
             print(f"  {q['qid']} [{q['type']}] -> {verdict}")
@@ -310,6 +350,17 @@ def summarize(result):
         f"### {result['system']}（run {result['run_id']}）",
         "",
         f"- 题目数：{len(recs)}",
+    ]
+    inj = result.get("injection")
+    if inj:
+        chars = [r.get("inject_chars", 0) for r in recs]
+        avg = sum(chars) / len(chars) if chars else 0
+        lines.append(
+            f"- 注入口径：topk={inj['topk']}、fetch_n={inj['fetch_n']}、"
+            f"max_inject_chars={inj['max_inject_chars']}；实测平均注入 "
+            f"{avg:.0f} 字符 / {sum(r.get('inject_items', 0) for r in recs) / len(recs):.1f} 条"
+        )
+    lines += [
         f"- Acc_core（core+mutable 判 correct）：{fmt(acc_core)}",
         f"- Acc_fuzzy（fuzzy 判 correct）：{fmt(rate('fuzzy', {'correct'}))}",
         f"- Acc_fuzzy_允诺不确定（correct+correct_hedged）：{fmt(rate('fuzzy', {'correct', 'correct_hedged'}))}",
@@ -331,12 +382,25 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--run-id", default=None)
     ap.add_argument("--write-mode", choices=["user_only", "pair"], default="user_only")
+    ap.add_argument("--topk", type=int, default=DEFAULT_TOPK,
+                    help="每道题最终注入的条目数（评测侧截断，不依赖被测系统参数）")
+    ap.add_argument("--fetch-n", type=int, default=DEFAULT_FETCH_N,
+                    help="先向被测系统取多少条候选")
+    ap.add_argument("--max-inject-chars", type=int, default=DEFAULT_MAX_INJECT_CHARS,
+                    help="注入字符上限，与 GMS 的 max_inject_chars 同口径")
     args = ap.parse_args()
 
     run_id = args.run_id or time.strftime("%Y%m%d-%H%M%S")
     subs = subjects(args.subjects)
-    result = run(args.system, subs, run_id, write_mode=args.write_mode)
+    result = run(args.system, subs, run_id, write_mode=args.write_mode,
+                 topk=args.topk, fetch_n=args.fetch_n,
+                 max_inject_chars=args.max_inject_chars)
     result["write_mode"] = args.write_mode
+    result["injection"] = {
+        "topk": args.topk,
+        "fetch_n": args.fetch_n,
+        "max_inject_chars": args.max_inject_chars,
+    }
 
     out = pathlib.Path(args.out)
     if not out.is_absolute():
