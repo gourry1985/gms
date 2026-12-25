@@ -215,6 +215,9 @@ async function chat(prompt: string, system: string, numPredict = 160): Promise<C
     body: JSON.stringify({
       model: MODEL,
       stream: false,
+      // qwen3.5 系列默认进思考模式：160 token 预算会被 thinking 全部吃掉，content 返回空
+      // （done_reason=length、message.thinking 非空）。显式关闭思考，否则整批答案是空字符串。
+      think: false,
       options: { temperature: 0, num_predict: numPredict },
       messages: [
         ...(system ? [{ role: 'system', content: system }] : []),
@@ -223,8 +226,18 @@ async function chat(prompt: string, system: string, numPredict = 160): Promise<C
     }),
   });
   if (!res.ok) throw new Error(`Ollama ${res.status}: ${await res.text()}`);
-  const body = (await res.json()) as { message?: { content?: string } };
-  return { text: (body.message?.content ?? '').trim(), ms: Date.now() - t0 };
+  const body = (await res.json()) as {
+    message?: { content?: string; thinking?: string };
+    done_reason?: string;
+  };
+  const text = (body.message?.content ?? '').trim();
+  if (!text && body.message?.thinking) {
+    throw new Error(
+      `答案为空但 thinking 非空（${body.message.thinking.length} 字，done_reason=${body.done_reason ?? '?'}）：` +
+        '模型仍在思考模式，检查请求里的 think:false 是否生效',
+    );
+  }
+  return { text, ms: Date.now() - t0 };
 }
 
 function parseJudge(text: string): Label | null {
