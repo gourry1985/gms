@@ -26,6 +26,11 @@ import { searchAcrossLayers } from './gradient-search.helper.js';
 import { MergeEnhanceEngine } from './gradient-merge-enhance.engine.js';
 import { GradientMigrationEngine } from './gradient-migration.engine.js';
 import { detectConflicts } from './conflict-detector.js';
+import {
+  findSupersededItem,
+  hasSupersedeMarker,
+  isSupersedeDetectionEnabled,
+} from './supersede-detector.js';
 import type { ConflictPair, ListConflictsParams } from '../types/gradient-memory.types.js';
 
 /**
@@ -1125,6 +1130,9 @@ export class GradientMemoryService {
       invalidated_at: null,
     });
 
+    // W16（DfF-Spec T-01/T-03）：生产写入路径的取代检测（纯规则；enabled=false 时完全跳过）
+    this.applySupersedeDetection(params.content, memoryId, config);
+
     this.logAudit('add', memoryId, {
       source: 'executeAdd',
       layer_id: bottomStore.getConfig().layer_id,
@@ -1154,6 +1162,63 @@ export class GradientMemoryService {
       this.triggerMigrationAsync();
     }
     return memoryId;
+  }
+
+  /**
+   * W16（DfF-Spec T-01/T-03）：生产写入路径的取代检测（纯规则）
+   * - 独立开关 config.supersede_detection.enabled（默认 true）；显式 false 直接返回（行为同 spec-ref-v0）
+   * - 先做超轻量「变更信号词」正则；无信号立即返回（快路径几乎零开销）
+   * - 命中信号再按属性词匹配当前有效旧条目；仅当恰好唯一命中才标记旧条目 invalidated_at
+   *   （保守：宁可漏判，不误标有效记忆）
+   */
+  private applySupersedeDetection(
+    newContent: string,
+    newMemoryId: string,
+    config: ReturnType<GradientMemoryStore['getConfig']>
+  ): void {
+    const supCfg = config.supersede_detection;
+    if (!supCfg || supCfg.enabled === false) return;
+    if (!hasSupersedeMarker(newContent, supCfg)) return;
+
+    // 收集所有层的当前有效条目（不含刚写入的新条目自身）
+    const candidates: Array<{
+      memory_id: string;
+      content: string;
+      invalidated_at?: number | null;
+      entity_tags?: string[];
+      layer_id: string;
+    }> = [];
+    for (const layerConfig of config.layers) {
+      const layerStore = this.store.getLayerStore(layerConfig.layer_id);
+      if (!layerStore) continue;
+      for (const it of layerStore.getList()) {
+        if (it.memory_id === newMemoryId) continue;
+        candidates.push({
+          memory_id: it.memory_id,
+          content: it.content,
+          invalidated_at: it.invalidated_at ?? null,
+          entity_tags: it.entity_tags ?? [],
+          layer_id: layerConfig.layer_id,
+        });
+      }
+    }
+
+    const hit = findSupersededItem(newContent, candidates, supCfg);
+    if (!hit) return;
+    const oldId = hit.item.memory_id;
+    const now = Date.now();
+    this.forEachStore((store) => {
+      store.markInvalidated(oldId, now);
+    });
+    this.logAudit('supersede', oldId, {
+      reason: 'same_attribute_new_value',
+      attribute: hit.attribute,
+      old_memory_id: oldId,
+      new_memory_id: newMemoryId,
+      old_content: hit.item.content,
+      new_content: newContent,
+    });
+    console.debug(`[GradientMemory] 取代检测：旧 ${oldId} 标记失效（属性「${hit.attribute}」）`);
   }
 
   /**

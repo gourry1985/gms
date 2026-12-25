@@ -206,6 +206,18 @@ export interface GradientMemoryConfig {
   /** 单条记忆最大字符长度，超长自动截断 */
   max_content_length: number;
   conflict_detection: ConflictDetectionConfig;
+  /**
+   * W16（DfF-Spec T-01/T-03）：生产写入路径的取代检测（纯规则）
+   * 可选；缺省按默认配置（enabled=true）处理；enabled=false 时行为与 spec-ref-v0 一致
+   */
+  supersede_detection?: {
+    /** 独立开关（默认 true）；false 时关闭取代检测 */
+    enabled?: boolean;
+    /** 变更信号词（可选，覆盖默认表） */
+    change_markers?: string[];
+    /** 属性词表（可选，覆盖默认表） */
+    attribute_words?: string[];
+  };
   migration: MigrationConfig;
   audit_log: AuditLogConfig;
   /** 技能记忆域路由配置（可选；缺省时用默认关键词） */
