@@ -82,6 +82,9 @@ export class GradientLayerStore {
       update_time: item.update_time ?? now,
     };
     if (item.suppressed === true) newItem.suppressed = true;
+    // T-01（DfF-Spec，W15）：双时态字段；可缺省，缺省时读作 null（写入时刻生效 / 仍然有效）
+    if (item.valid_from !== undefined) newItem.valid_from = item.valid_from;
+    if (item.invalidated_at !== undefined) newItem.invalidated_at = item.invalidated_at;
 
     this.items.push(newItem);
     this.lowerCache.set(newItem.memory_id, this.buildLowerCache(newItem));
@@ -276,7 +279,14 @@ export class GradientLayerStore {
     patch: Partial<
       Pick<
         GradientLayerItem,
-        'content' | 'weight' | 'entity_tags' | 'category_tags' | 'emotion_tags'
+        | 'content'
+        | 'weight'
+        | 'entity_tags'
+        | 'category_tags'
+        | 'emotion_tags'
+        | 'valid_from'
+        | 'invalidated_at'
+        | 'suppressed'
       >
     >
   ): boolean {
@@ -290,9 +300,37 @@ export class GradientLayerStore {
     if (patch.entity_tags !== undefined) item.entity_tags = patch.entity_tags;
     if (patch.category_tags !== undefined) item.category_tags = patch.category_tags;
     if (patch.emotion_tags !== undefined) item.emotion_tags = patch.emotion_tags;
+    // T-01（DfF-Spec，W15）：双时态字段（可选，null 合法）
+    if (patch.valid_from !== undefined) item.valid_from = patch.valid_from;
+    if (patch.invalidated_at !== undefined) item.invalidated_at = patch.invalidated_at;
+    if (patch.suppressed !== undefined) {
+      if (patch.suppressed) item.suppressed = true;
+      else delete item.suppressed;
+    }
     item.update_time = Date.now();
     this.lowerCache.delete(memory_id);
     return true;
+  }
+
+  /**
+   * T-03（DfF-Spec，W15）：把条目标记为已失效（仅标记、不删除、不改原文、不动 valid_from/create_time）
+   */
+  markInvalidated(memory_id: string, invalidated_at = Date.now()): boolean {
+    const item = this.getItemById(memory_id);
+    if (!item) return false;
+    item.invalidated_at = invalidated_at;
+    item.update_time = Date.now();
+    return true;
+  }
+
+  /** T-01：当前有效条目（invalidated_at 为空）——只读视图，不参与默认检索排序变化 */
+  getValidItems(): GradientLayerItem[] {
+    return this.items.filter((i) => i.invalidated_at === undefined || i.invalidated_at === null);
+  }
+
+  /** T-03：已失效（历史）条目——仍在存储中，可按 memory_id 正常取回 */
+  getInvalidatedItems(): GradientLayerItem[] {
+    return this.items.filter((i) => i.invalidated_at !== undefined && i.invalidated_at !== null);
   }
 
   // ========== 权重操作 ==========

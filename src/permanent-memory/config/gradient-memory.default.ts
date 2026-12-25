@@ -219,6 +219,11 @@ export const DEFAULT_GRADIENT_CONFIG: GradientMemoryConfig = {
   migration: {
     enable_auto_trigger: true,
   },
+  // W16（DfF-Spec T-01/T-03）：生产写入路径取代检测（纯规则）
+  // enabled:false → 关闭取代检测，行为与 spec-ref-v0 一致（可回退）
+  supersede_detection: {
+    enabled: true,
+  },
   // 内部审计日志（默认关闭）
   audit_log: {
     enable: false,

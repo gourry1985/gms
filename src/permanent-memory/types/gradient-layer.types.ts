@@ -85,6 +85,20 @@ export interface GradientLayerItem {
    * - 缺省或 false：正常条目（向后兼容：旧数据无此字段）
    */
   suppressed?: boolean;
+  /**
+   * T-01（DfF-Spec，W15）：生效时刻（毫秒时间戳，number | null）
+   * - null / 缺省：该条写入时刻即生效（等价于 create_time）
+   * - 从旧条目复制出来的历史事实必须沿用原事实的生效时刻，不得用 create_time / update_time 顶替
+   * - 与 invalidated_at 独立于 suppressed（遗忘≠失效）
+   */
+  valid_from?: number | null;
+  /**
+   * T-01/T-03（DfF-Spec，W15）：失效时刻（毫秒时间戳，number | null）
+   * - null / 缺省：仍然有效
+   * - 非空：事实已被新事实取代（仅标记、不删除旧条目，历史可查）
+   * - 不使用 is_active 布尔值表示有效性
+   */
+  invalidated_at?: number | null;
 }
 
 /**

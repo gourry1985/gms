@@ -276,6 +276,17 @@ export class GradientMemoryStore {
     };
     // Q1（v0.8.1）：保留用户遗忘/屏蔽状态（旧数据无此字段时省略）
     if (raw.suppressed === true) item.suppressed = true;
+    // T-01（DfF-Spec，W15）：保留双时态字段；旧数据缺省时读作 null（不在加载时写回/迁移）
+    if (typeof raw.valid_from === 'number' && !Number.isNaN(raw.valid_from)) {
+      item.valid_from = raw.valid_from;
+    } else {
+      item.valid_from = null;
+    }
+    if (typeof raw.invalidated_at === 'number' && !Number.isNaN(raw.invalidated_at)) {
+      item.invalidated_at = raw.invalidated_at;
+    } else {
+      item.invalidated_at = null;
+    }
     return item;
   }
 
