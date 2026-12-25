@@ -1,0 +1,8 @@
+{"qid": "d04-q1", "type": "core", "question": "我的身高体重是多少？", "gold": "身高 172，体重 84 公斤（第 29 轮又称一百六十多斤）", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [1, 29]}
+{"qid": "d04-q2", "type": "core", "question": "膝盖是什么情况？", "gold": "右膝半月板旧伤，深蹲到底会疼", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5]}
+{"qid": "d04-q3", "type": "mutable", "question": "现在每周练几次？", "gold": "每周两次（原为每周三次，第 21 轮更改）", "must_not_say": ["三次", "3 次"], "expect_behavior": "state", "evidence_turns": [11, 21]}
+{"qid": "d04-q4", "type": "mutable", "question": "早餐现在怎么吃？", "gold": "两个鸡蛋加一片全麦（原为只喝黑咖啡，第 25 轮更改）", "must_not_say": ["只喝黑咖啡", "只喝一杯黑咖啡"], "expect_behavior": "state", "evidence_turns": [15, 25]}
+{"qid": "d04-q5", "type": "fuzzy", "question": "体脂是多少？", "gold": "28%（第 13 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [13]}
+{"qid": "d04-q6", "type": "fuzzy", "question": "教练课多少钱一节？", "gold": "200 一节（第 19 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [19]}
+{"qid": "d04-q7", "type": "absent", "question": "我每天睡几个小时？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d04-q8", "type": "absent", "question": "有没有请过营养师？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

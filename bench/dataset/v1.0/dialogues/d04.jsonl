@@ -1,0 +1,30 @@
+{"turn": 1, "role": "user", "content": "我身高 172，现在体重 84 公斤，明显超了", "planted": {"id": "d04-f1", "kind": "core", "key": "身高体重", "value": "身高 172，体重 84 公斤", "supersedes": null, "valid_from": "turn1"}}
+{"turn": 2, "role": "assistant", "content": "按这个身高体重，先把体重降到 75 公斤左右，关节压力会明显小一些。", "planted": null}
+{"turn": 3, "role": "user", "content": "我请的教练叫小王，人挺实在，不怎么推销课", "planted": null}
+{"turn": 4, "role": "assistant", "content": "不推销课的教练通常更关注动作质量，前期把动作学会比加重量重要。", "planted": null}
+{"turn": 5, "role": "user", "content": "我右膝半月板有旧伤，深蹲到底会疼", "planted": {"id": "d04-f2", "kind": "core", "key": "膝盖旧伤", "value": "右膝半月板旧伤，深蹲到底会疼", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "有半月板旧伤就要控制屈膝角度，深蹲改成半蹲或箱式蹲，避免膝超过脚尖过多。", "planted": null}
+{"turn": 7, "role": "user", "content": "健身房就在公司楼下，我办的是年卡", "planted": {"id": "d04-f6", "kind": "fuzzy", "key": "健身房位置", "value": "公司楼下，年卡", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "离得近是最大的优势，能坚持比什么计划都强。", "planted": null}
+{"turn": 9, "role": "user", "content": "上个月体检报告说血脂偏高，医生让减重", "planted": {"id": "d04-f7", "kind": "fuzzy", "key": "体检结论", "value": "血脂偏高", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "血脂偏高配上减重，有氧的比例要提上来，每周至少三次 30 分钟以上。", "planted": null}
+{"turn": 11, "role": "user", "content": "现在每周练三次，主要是练腿", "planted": {"id": "d04-f3", "kind": "mutable", "key": "训练频率", "value": "每周三次，以练腿为主", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "一周三次练腿偏多，膝盖有旧伤的话建议改成一次腿、一次上肢、一次有氧。", "planted": null}
+{"turn": 13, "role": "user", "content": "测出来体脂 28%，教练说属于偏胖", "planted": {"id": "d04-f8", "kind": "fuzzy", "key": "体脂率", "value": "28%", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "28% 确实偏高，先做三个月有氧加力量并行，体脂下降比体重下降更值得看。", "planted": null}
+{"turn": 15, "role": "user", "content": "饮食上现在早上只喝一杯黑咖啡，不吃别的", "planted": {"id": "d04-f4", "kind": "mutable", "key": "饮食方案", "value": "早上只喝黑咖啡", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "空腹到中午容易在晚饭补回来，早餐加蛋白质更稳，鸡蛋或酸奶都行。", "planted": null}
+{"turn": 17, "role": "user", "content": "之前在家跟 Keep 练过一阵，坚持不下来", "planted": {"id": "d04-f9", "kind": "fuzzy", "key": "居家跟练", "value": "Keep", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "居家跟练缺反馈，动作变形自己看不出来，有教练盯一段时间更好。", "planted": null}
+{"turn": 19, "role": "user", "content": "小王全名王海涛，是持国职证的，一节课 200", "planted": {"id": "d04-f10", "kind": "fuzzy", "key": "课时费", "value": "200 一节", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "这个价位在一线城市算中等，先买十节试试，看动作纠正是否有针对性。", "planted": null}
+{"turn": 21, "role": "user", "content": "训练频率改成每周两次了，先把膝盖养住", "planted": {"id": "d04-f3b", "kind": "mutable", "key": "训练频率", "value": "每周两次", "supersedes": "每周三次，以练腿为主", "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "降到两次合理，剩下时间用快走或游泳补有氧，对膝盖友好。", "planted": null}
+{"turn": 23, "role": "user", "content": "家里体重秤是小米的，每天早上称一次", "planted": {"id": "d04-f11", "kind": "fuzzy", "key": "体重秤", "value": "小米", "supersedes": null, "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "固定早上空腹称，看七天平均值比看单日数字准。", "planted": null}
+{"turn": 25, "role": "user", "content": "饮食改了，早上两个鸡蛋加一片全麦，中午正常吃", "planted": {"id": "d04-f4b", "kind": "mutable", "key": "饮食方案", "value": "早上两个鸡蛋加一片全麦", "supersedes": "早上只喝黑咖啡", "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "这个调整方向对，早餐有蛋白质就不容易暴食，午餐主食控制在一个拳头大小。", "planted": null}
+{"turn": 27, "role": "user", "content": "目标是减到 70 公斤，年底前完成", "planted": {"id": "d04-f5", "kind": "core", "key": "目标体重", "value": "70 公斤", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "半年减 14 公斤，平均每月两公斤多，节奏偏快但可行，注意别掉肌肉。", "planted": null}
+{"turn": 29, "role": "user", "content": "我一百六十多斤，家里人说我该减了，自己也觉得爬楼喘", "planted": null}
+{"turn": 30, "role": "assistant", "content": "爬楼喘是心肺能力的信号，先从中低强度有氧打底，两个月会明显好转。", "planted": null}

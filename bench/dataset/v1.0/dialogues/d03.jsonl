@@ -1,0 +1,30 @@
+{"turn": 1, "role": "user", "content": "想买台二手车，落地最多 12 万，不能再高了", "planted": {"id": "d03-f1", "kind": "core", "key": "预算上限", "value": "12 万（落地价）", "supersedes": null, "valid_from": "turn1"}}
+{"turn": 2, "role": "assistant", "content": "12 万落地，扣掉购置税和保险，车价大概能到 10 万出头，选择面不小。", "planted": null}
+{"turn": 3, "role": "user", "content": "我找的是老陈，他做二手车十几年了，人还算实在", "planted": null}
+{"turn": 4, "role": "assistant", "content": "熟人介绍通常省心些，但车况还是要自己看一遍，或者找个第三方检测。", "planted": null}
+{"turn": 5, "role": "user", "content": "平时主要上下班通勤，单程 40 公里，周末带孩子出去玩", "planted": {"id": "d03-f2", "kind": "core", "key": "用车场景", "value": "通勤单程 40 公里，周末带孩子", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "单程 40 公里油耗差别会放大，优先看小排量自吸或者混动。", "planted": null}
+{"turn": 7, "role": "user", "content": "车都在城南二手车市场里，我上周去看过一圈", "planted": {"id": "d03-f6", "kind": "fuzzy", "key": "车源位置", "value": "城南二手车市场", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "市场里车多，但同一台车不同档口报价差别大，多问两家更稳。", "planted": null}
+{"turn": 9, "role": "user", "content": "家里一家四口，后排要能坐得下老人", "planted": {"id": "d03-f3", "kind": "core", "key": "家庭成员数", "value": "一家四口", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "四口人加偶尔带老人，紧凑级三厢或小型 SUV 都能应付，后排坐垫长度值得看一眼。", "planted": null}
+{"turn": 11, "role": "user", "content": "现在看中的是轩逸，销售说这个价位最省心", "planted": {"id": "d03-f4", "kind": "mutable", "key": "目标车型", "value": "轩逸", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "轩逸保有量大、维修便宜，通勤场景合适。要留意的是 CVT 变速箱的保养记录。", "planted": null}
+{"turn": 13, "role": "user", "content": "那台轩逸是 2021 年上牌的，跑了大概四万公里", "planted": {"id": "d03-f7", "kind": "fuzzy", "key": "轩逸上牌年份", "value": "2021 年", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "年里程一万多，属正常范围。重点核对维保记录和是否出过险。", "planted": null}
+{"turn": 15, "role": "user", "content": "约了周六上午过去看车，老陈说那天车都在", "planted": {"id": "d03-f5", "kind": "mutable", "key": "看车时间", "value": "周六上午", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "上午光线好，看漆面和缝隙更准。带块磁铁和手电，检查补漆和底盘。" , "planted": null}
+{"turn": 17, "role": "user", "content": "我是在懂车帝上先筛的车源，价格区间一拉就出来了", "planted": {"id": "d03-f8", "kind": "fuzzy", "key": "选车平台", "value": "懂车帝", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "线上筛完线下验，别只看图。同款车挂牌价差异往往在事故和里程上。", "planted": null}
+{"turn": 19, "role": "user", "content": "加了老陈微信，他发了几段车身视频过来", "planted": {"id": "d03-f9", "kind": "fuzzy", "key": "联系方式", "value": "微信", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "视频能看个大概，真实车况还是要上架子看底盘，锈蚀和托底痕迹视频里看不出来。", "planted": null}
+{"turn": 21, "role": "user", "content": "老陈大名叫陈国强，合同上签的是这个名字", "planted": null}
+{"turn": 22, "role": "assistant", "content": "签合同要核对身份证和营业执照，个人名义还是车行名义，责任不一样。", "planted": null}
+{"turn": 23, "role": "user", "content": "我又看了台朗逸，配置比轩逸高一点，决定改看朗逸", "planted": {"id": "d03-f4b", "kind": "mutable", "key": "目标车型", "value": "朗逸", "supersedes": "轩逸", "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "朗逸的底盘质感和隔音普遍评价更好，双离合的低速顿挫要试驾感受一下。", "planted": null}
+{"turn": 25, "role": "user", "content": "朗逸那台报价 9.8 万，比轩逸贵六千", "planted": {"id": "d03-f10", "kind": "fuzzy", "key": "朗逸报价", "value": "9.8 万", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "贵六千如果能换来更好的车况和更全的保养记录，是值得的。谈价时把检测报告作为条件。", "planted": null}
+{"turn": 27, "role": "user", "content": "看车时间改到周日下午了，周六临时有事", "planted": {"id": "d03-f5b", "kind": "mutable", "key": "看车时间", "value": "周日下午", "supersedes": "周六上午", "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "改到下午也没问题，试驾尽量排在光线还足的时候，回程可以走一段高速感受风噪。", "planted": null}
+{"turn": 29, "role": "user", "content": "家里两个孩子都还小，销售说店里送脚垫和行车记录仪", "planted": {"id": "d03-f11", "kind": "fuzzy", "key": "赠品", "value": "脚垫和行车记录仪", "supersedes": null, "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "有小孩的话，后排安全座椅接口和车窗防夹要确认；赠品写进合同再签字。", "planted": null}

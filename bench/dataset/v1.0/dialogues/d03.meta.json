@@ -1,0 +1,11 @@
+{
+  "did": "d03",
+  "theme": "买二手车",
+  "rounds": 30,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [3, 21] },
+    "paraphrase": { "turns": [9, 29] }
+  },
+  "license": "CC-BY-4.0"
+}
