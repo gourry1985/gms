@@ -2,6 +2,22 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]（W18，0.8.4 计划）
+
+零 LLM 路径可用性。**两处默认行为变更**：写入不再按触发词硬过滤，l1 匹配阈值下调。
+
+### Changed
+- **写入触发词从硬门槛改为打分**：`dialog_writer.trigger_mode` 默认 `'score'` —— 未命中 `trigger_keywords` 的内容不再被丢弃，仍然写入，但初始权重乘 `untriggered_weight_factor`（默认 0.7，70→49）；`exclude_keywords`（问候/情绪/无意义）仍为硬排除；设 `'gate'` 可回退为旧行为（未命中即 `trigger_filtered`）
+- **写入时生成粗标签**：调用方或 LLM 未提供标签时，用内容切词结果填充 —— `category_tags` 直接填，`entity_tags` 填 `kw:` 前缀版（如 `kw:房子`），避免与永久记忆实体名相撞而触发 `conflict_filter` 过滤；显式传入的标签不覆盖
+- **检索内部切词**：未提供语义 `features` 时，系统用 `query-tokenizer` 把查询切成多个 `core_keywords`（中文 2-gram + 停用短语剔除）；调用方传入 features 时优先，不覆盖
+- **l1 `match_threshold` 0.3 → 0.15**：零 LLM 路径下 `entity_tags`/`category_tags` 长期由粗标签承担，三维加权实际只剩内容维度，0.3 等价于要求查询词半数以上字面命中。d01–d10 实测：召回覆盖 41.3%（0.30）→ 61.3%（0.20）→ 70.0%（0.15），gold 命中同步上升，误召回率同期由 32.8% 升至 45.5%（独立复算 52.1%）。`min_relevance_score` 未动
+
+### Added
+- `src/permanent-memory/service/query-tokenizer.ts`：`tokenizeQuery` / `buildCoarseTags`
+- `src/permanent-memory/config/retrieval-synonyms.ts`：33 组名词属性近义组，仅在切词检索 0 命中时兜底重试（并入 `core_keywords` 会摊薄内容维度分母，实测反而降低召回）
+- `dialog_writer.untriggered_weight_factor`、`addMemory({ weight_factor })`
+- 测试 `nollm-retrieval.test.ts`（8 项：权重打折、exclude 硬排除、gate 回退、切词/粗标签、`kw:` 前缀与不覆盖显式标签、`conflict_filter` 与永久实体交互、内部切词召回、迁移低权重先迁出）
+
 ## [0.8.2] - 2026-12-25（未发布）
 
 上下文切片优化：语义特征注入（可选、默认关闭、失败降级）+ 保守同源合并（默认关闭）。本次不含 token 使用量采集（已移除，见下）。
