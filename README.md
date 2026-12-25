@@ -79,11 +79,15 @@ GMS 不会替调用方回答"哪条记忆是对的"。冲突如何裁决、如�
 
 ## 安装
 
+本包**尚未发布到 npm**（`npm install @gourry1985/gms` 会返回 404）。当前使用方式为源码构建：
+
 ```bash
-npm install @gourry1985/gms
+git clone https://github.com/gourry1985/gms.git
+cd gms && npm install && npm run build
+# 之后通过相对路径引入 lib/index.js
 ```
 
-首次发布前可用本地构建：`npm run build` 后通过相对路径引入 `lib/index.js`。
+npm 首发计划在规范与证据发布窗口（W10–W13）一并完成。
 
 ## 快速开始
 
