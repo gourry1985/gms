@@ -228,12 +228,16 @@ Cost_t   = 第 t 轮注入字符数；Slope = 线性回归斜率
 | `qid` | string | 题 id |
 | `prompt_chars` | int | 该题输入总字符（含系统提示） |
 | `injected_chars` | int | 注入的记忆 / 上下文字符 |
+| `history_turns_in_prompt` | int | 提问时提示中包含的被测评对话原始轮次数。**被测系统必须为 0**；仅对照组 S0 允许非零 |
+| `memory_context_sha256` | string | 注入的记忆上下文的哈希，用于证明"注入了什么"可追溯 |
 | `answer` | string | 模型原始输出（未清洗） |
 | `label` | enum | `correct` / `wrong` / `hedge` / `refuse` / `fabricated` |
 | `judge` | object | `{"rule": "...", "model_a": "...", "model_b": "...", "agreement": true}` |
 | `blind_order` | int | 盲评时的随机序号（用于复现混排） |
 
 **强制项**：`answer` 必须存原始文本；任何"清洗后"的答案另存 `answer_clean`，不得覆盖原文。
+
+**成立性检查**：每次运行后，脚本断言 `system ≠ S0` 时 `history_turns_in_prompt === 0`，否则该条结果标记为 `invalid` 且不进入任何汇总。原因为未分离写入与回答、或被测系统把历史一并注入——两种情况都测不到记忆系统本身。
 
 ---
 
