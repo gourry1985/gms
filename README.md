@@ -222,7 +222,8 @@ console.log(res.write);
 - **LLM 判定收口（v0.8.1）**：三段式 —— LLM 判 `keep=false` → `llm_filtered`（不走规则）；LLM **有效**判 `keep=true` → 绕过 `trigger_keywords`（保留 `exclude_keywords` 与 24h 去重）；LLM 不可用/降级/未开启 → 回退原完整规则。降级后的 `keep=true` 不绕过触发词。过滤原因细化：`trigger_filtered`（未命中触发词）/ `exclude_filtered`（命中排除词）/ `llm_filtered`（LLM 判否）。
 - **外部 API（v0.8.1）**：`SemanticExtractorConfig` 增加可选 `api_key`（有值时请求头 `Authorization: Bearer <key>`）与 `extra_headers`；环境变量 `GMS_SEMANTIC_API_KEY` 可提供 key；无 key 时行为与本地 Ollama 完全一致。
 - **提纯校验放宽（v0.8.1）**：`purifyMemory` 对模型输出放宽压缩比上限到 1.0（仅此层），保留最低压缩比、事实/新增内容校验；丢事实仍降级原文搬运。
-- **LLM 可观测（v0.8.1）**：`getMetrics().operations` 新增可选 `llm_calls` / `llm_fallbacks` 及按类别的 `llm_write_judge_*` / `llm_migrate_purify_*` / `llm_search_expand_*`；`get_memory_metrics` 另输出 `auto_memory_stats`（今日写入/LLM 过滤/规则过滤，内存统计跨天归零）。
+- **LLM 可观测（v0.8.1）**：`getMetrics().operations` 新增可选 `llm_calls` / `llm_fallbacks` 及按类别的 `llm_write_judge_*` / `llm_migrate_purify_*` / `llm_search_expand_*`；`get_memory_metrics` 另输出 `auto_memory_stats`（今日写入/LLM 过滤/规则过滤，内存统计跨天归零）与 `service_metrics`（`service.getMetrics()`，v0.8.2 补）。
+- **上下文切片优化（v0.8.2）**：`ContextSliceService.setSemanticFeatureProvider(provider)` 可选注入语义扩展（`semantic_features_enabled` 默认 false；DSH 侧复用 `GMS_LLM_MEMORY`）；`buildContextWindowAsync` 把 `expandQuery` 的 core_keywords/synonyms/related_entities 并入 query 指纹，失败降级字面。`merge_similar_slices`（默认 false）开启后，闭合切片指纹 jaccard ≥ 0.8 且时间差 ≤ `time_gap_threshold_ms` 时合并为逻辑窗口块（不删存储；`stats.merged_slice_ids` 记录原 id）。
 - **本地模型引导**：`ensureLocalModel({ base_url, enabled, ... })`；只认回环（`127.0.0.1` / `localhost` / `::1` / `0.0.0.0`）；6 个状态枚举
 - 开关：`GMS_LLM_MEMORY`（总）、`GMS_LLM_WRITE_JUDGE`、`GMS_LLM_MIGRATE_PURIFY`、`GMS_LLM_SEARCH_EXPAND`（子开关）、`GMS_LOCAL_MODEL_BOOTSTRAP`、`GMS_OLLAMA_EXECUTABLE`；**核心库默认关闭，DSH 层默认开启**
 
@@ -442,7 +443,7 @@ npx tsx examples/llm-memory-demo.ts
 - `confidence` / `correction`：话术与纠正意图配置
 - `audit_log`：审计日志开关
 - `vector_search`：**阶段3 预留；默认 `enabled: false`，当前不生效、不参与检索**
-- 上下文切片：`max_slice_turns`、`max_slice_chars`、`max_active_slices`、`max_total_slices`、`slice_ttl_ms`、`time_gap_threshold_ms`、`switch_keywords`、`similarity_threshold`、`max_recall_slices`、`max_window_chars`、`persist_enabled`、`persist_dir`、`integration_mode`
+- 上下文切片：`max_slice_turns`、`max_slice_chars`、`max_active_slices`、`max_total_slices`、`slice_ttl_ms`、`time_gap_threshold_ms`、`switch_keywords`、`similarity_threshold`、`max_recall_slices`、`max_window_chars`、`persist_enabled`、`persist_dir`、`integration_mode`；可选（v0.8.2，默认关闭）：`semantic_features_enabled`（语义特征注入，DSH 侧复用 `GMS_LLM_MEMORY`）、`merge_similar_slices`、`merge_similarity_threshold`（默认 0.8）、`merge_time_gap_ms`（默认取 `time_gap_threshold_ms`）
 - 人格：`enabled`、`max_persona_chars`、`auto_inject`、`persist_enabled`、`persist_dir`
 
 ## 顶层导出

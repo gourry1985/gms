@@ -37,6 +37,8 @@ export interface ContextWindowStats {
   total_messages: number;
   total_chars: number;
   truncated: boolean;
+  /** 可选（v0.8.2）：被同源合并的各原切片 id（诊断可见；未合并时不设置） */
+  merged_slice_ids?: string[];
 }
 
 /** 上下文窗口生成结果 */
@@ -66,6 +68,27 @@ export interface ContextSliceConfig {
   integration_mode: ContextIntegrationMode;
   persist_enabled: boolean;
   persist_dir: string;
+  /** 可选（v0.8.2）：语义特征注入开关（默认 false；开启后 buildContextWindow 用语义扩展 query 指纹） */
+  semantic_features_enabled?: boolean;
+  /** 可选（v0.8.2）：保守同源合并开关（默认 false） */
+  merge_similar_slices?: boolean;
+  /** 可选（v0.8.2）：同源合并的指纹相似度阈值（默认 0.8） */
+  merge_similarity_threshold?: number;
+  /** 可选（v0.8.2）：同源合并的时间接近阈值（毫秒，默认取 time_gap_threshold_ms） */
+  merge_time_gap_ms?: number;
+}
+
+/**
+ * 语义特征提供者（v0.8.2）
+ * 结构上兼容 SemanticExtractor.expandQuery 返回值；由宿主注入（如 DSH 的 llmExtractor）
+ */
+export interface SemanticFeatureProvider {
+  expandQuery(text: string): Promise<{
+    core_keywords?: string[];
+    synonyms?: string[];
+    related_entities?: string[];
+    degraded?: boolean;
+  }>;
 }
 
 /** 记录单条消息时的可选控制参数 */
@@ -97,6 +120,11 @@ export interface BuildContextWindowOptions {
   max_recall_slices?: number;
   /** 最大窗口字符数，默认取配置 max_window_chars */
   max_window_chars?: number;
+  /**
+   * 可选（v0.8.2）：语义扩展后的额外查询指纹词（由 buildContextWindowAsync 计算后传入，
+   * 并入 queryFp 参与历史切片相似度打分；不影响存储）
+   */
+  extra_fingerprint?: string[];
 }
 
 /** 清理结果 */

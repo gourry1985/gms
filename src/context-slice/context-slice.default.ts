@@ -19,4 +19,8 @@ export const DEFAULT_CONTEXT_SLICE_CONFIG: ContextSliceConfig = {
   integration_mode: 'replace',
   persist_enabled: false,
   persist_dir: './data/context-slices',
+  // v0.8.2：可选能力默认关闭（保持零依赖默认行为与 v0.8.1 一致）
+  semantic_features_enabled: false,
+  merge_similar_slices: false,
+  merge_similarity_threshold: 0.8,
 };

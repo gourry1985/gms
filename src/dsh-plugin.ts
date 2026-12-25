@@ -202,8 +202,14 @@ export async function apply(ctx: Context) {
   const contextSliceStore = new ContextSliceStore({
     persist_enabled: persistEnabled,
     persist_dir: path.join(dataDir, 'context-slices'),
+    // v0.8.2：语义特征注入复用 GMS_LLM_MEMORY 总开关（不新增环境变量）
+    semantic_features_enabled: llmMemory.enabled,
   });
   const contextSliceService = new ContextSliceService(contextSliceStore);
+  // v0.8.2：LLM 增强开启时把 llmExtractor 作为语义特征提供者注入（p. buildContextWindowAsync 使用）
+  if (llmMemory.enabled && llmExtractor) {
+    contextSliceService.setSemanticFeatureProvider(llmExtractor);
+  }
   if (persistEnabled) {
     const csRes = await loadSafe('上下文切片', () => contextSliceStore.loadFromDisk());
     if (!csRes.ok) {
@@ -651,8 +657,16 @@ export async function apply(ctx: Context) {
         const skillUsage = service.getSkillUsage();
         // v0.8.1：附带自动记忆今日轻量统计（供 0.9.0 UI 今日动态面板）
         const autoMemoryStats = autoMemoryService.getStats();
+        // v0.8.2：补 service.getMetrics()（含 v0.8.1 的 llm_* 指标），之前工具输出里看不到
+        const serviceMetrics = service.getMetrics();
         return JSON.stringify(
-          { metrics, usage, skill_usage: skillUsage, auto_memory_stats: autoMemoryStats },
+          {
+            metrics,
+            usage,
+            skill_usage: skillUsage,
+            auto_memory_stats: autoMemoryStats,
+            service_metrics: serviceMetrics,
+          },
           null,
           2
         );

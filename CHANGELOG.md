@@ -2,6 +2,27 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.8.2] - 2026-12-25（未发布）
+
+上下文切片优化：语义特征注入（可选、默认关闭、失败降级）+ 保守同源合并（默认关闭）。本次不含 token 使用量采集（已移除，见下）。
+
+### Added
+- `ContextSliceService.setSemanticFeatureProvider(provider)` / `getSemanticFeatureProvider()`：可选注入语义特征提供者（结构兼容 `SemanticExtractor.expandQuery`）
+- `ContextSliceService.buildContextWindowAsync(sessionId, options?)`：语义开启时把 expandQuery 的 core_keywords / synonyms / related_entities 并入 query 指纹；失败/degraded 回退字面
+- `ContextSliceConfig` 可选字段（默认关闭）：`semantic_features_enabled?: boolean`、`merge_similar_slices?: boolean`、`merge_similarity_threshold?: number`（默认 0.8）、`merge_time_gap_ms?: number`（默认取 `time_gap_threshold_ms`）
+- `BuildContextWindowOptions.extra_fingerprint?: string[]`：调用方可传入额外指纹词（由异步语义路径使用）
+- `ContextWindowStats.merged_slice_ids?: string[]`：同源合并时记录被合并的原切片 id
+- `get_memory_metrics` 输出新增 `service_metrics: service.getMetrics()`（含 storage / operations / performance 与 v0.8.1 的 `llm_*` 指标）
+- 测试 `context-slice-v082.test.ts`（6 项：语义召回/关闭一致/provider 抛错降级/degraded 忽略/合并开启/合并默认关）
+
+### Changed
+- `buildContextWindow`：开启 `merge_similar_slices` 时，closed 切片 jaccard ≥ 阈值（默认 0.8）且 last_active_time 差 ≤ `time_gap_threshold_ms`（或 `merge_time_gap_ms`）合并为逻辑窗口块（消息按时间合并排序）；不删存储、不改存储格式；默认关闭时行为与 v0.8.1 完全一致
+- DSH 插件：`semantic_features_enabled` 复用 `GMS_LLM_MEMORY`（不新增环境变量）；LLM 增强开启时把 `llmExtractor` 注入 `contextSliceService`
+- README / docs/boundaries.md 第 18 节
+
+### Removed（v0.8.2 计划调整）
+- 原计划的 token 使用量采集（`inject_chars_total` / `inject_count` / `inject_skipped_count` / `injected_entries_total` / `cache_hit_estimate`）**不做**：真实缓存命中数据来自模型 provider usage（核心库拿不到）；前缀相似度启发式与真实 KV/prompt 缓存无关，会误导
+
 ## [0.8.1] - 2026-12-25
 
 质量加固（Q1–Q7，来自《代码质量与开源规范审查报告》提交 `3ea9944`）+ 外部 API 支持 + LLM 判定收口。

@@ -9,6 +9,7 @@ import type {
   ContextWindowStats,
   RecordMessageOptions,
   RecordMessageResult,
+  SemanticFeatureProvider,
 } from './context-slice.types.js';
 import { ContextSliceStore } from './context-slice.store.js';
 import { extractFingerprint, jaccard } from './context-slice.utils.js';
@@ -19,9 +20,24 @@ import { extractFingerprint, jaccard } from './context-slice.utils.js';
  */
 export class ContextSliceService {
   private store: ContextSliceStore;
+  /** 可选（v0.8.2）：语义特征提供者，由宿主注入（如 DSH 的 llmExtractor）；默认 null */
+  private semanticProvider: SemanticFeatureProvider | null = null;
 
   constructor(store: ContextSliceStore) {
     this.store = store;
+  }
+
+  /**
+   * 注入语义特征提供者（v0.8.2）
+   * - 兼容 SemanticExtractor.expandQuery 的结构（core_keywords/synonyms/related_entities/degraded）
+   * - 传 null 清除；未注入或关闭 semantic_features_enabled 时不参与（默认零依赖行为）
+   */
+  setSemanticFeatureProvider(provider: SemanticFeatureProvider | null): void {
+    this.semanticProvider = provider;
+  }
+
+  getSemanticFeatureProvider(): SemanticFeatureProvider | null {
+    return this.semanticProvider;
   }
 
   private newSliceId(): string {
@@ -278,6 +294,15 @@ export class ContextSliceService {
       } else {
         queryFp = active.topic_fingerprint;
       }
+      // v0.8.2：语义扩展的额外指纹词并入 query 指纹（去重、小写归一）
+      if (options?.extra_fingerprint && options.extra_fingerprint.length > 0) {
+        const merged = new Set(queryFp.map((w) => w.toLowerCase()));
+        for (const w of options.extra_fingerprint) {
+          const t = (w || '').trim().toLowerCase();
+          if (t) merged.add(t);
+        }
+        queryFp = Array.from(merged);
+      }
 
       const scored = closedSlices.map((slice) => {
         let sim = 0;
@@ -302,13 +327,70 @@ export class ContextSliceService {
     }
 
     selectedHistory.sort((a, b) => a.last_active_time - b.last_active_time);
-    const allSlices: ContextSlice[] = [...selectedHistory, active];
 
-    type Entry = { sliceId: string; message: ContextMessage };
+    /**
+     * v0.8.2 保守同源合并：
+     * merge_similar_slices=true 时，把 selectedHistory（closed 切片）中指纹高重叠（jaccard ≥
+     * merge_similarity_threshold，默认 0.8）且 last_active_time 接近（≤ merge_time_gap_ms，
+     * 默认 time_gap_threshold_ms）的切片合并为一个逻辑窗口块（消息按时间合并排序）。
+     * 不动存储、不删切片；仅在窗口结果里体现。
+     */
+    type WindowBlock = { slice: ContextSlice; ids: string[]; merged: boolean };
+    const blocks: WindowBlock[] = [];
+    const mergeEnabled = config.merge_similar_slices === true;
+    if (mergeEnabled) {
+      const simThr = config.merge_similarity_threshold ?? 0.8;
+      const gapMs = config.merge_time_gap_ms ?? config.time_gap_threshold_ms;
+      const used = new Set<number>();
+      for (let i = 0; i < selectedHistory.length; i++) {
+        if (used.has(i)) continue;
+        const group = [selectedHistory[i]!];
+        used.add(i);
+        for (let j = i + 1; j < selectedHistory.length; j++) {
+          if (used.has(j)) continue;
+          const a = group[group.length - 1]!;
+          const b = selectedHistory[j]!;
+          const sim = jaccard(a.topic_fingerprint, b.topic_fingerprint);
+          const gap = Math.abs(a.last_active_time - b.last_active_time);
+          if (sim >= simThr && gap <= gapMs) {
+            group.push(b);
+            used.add(j);
+          }
+        }
+        if (group.length === 1) {
+          blocks.push({ slice: group[0]!, ids: [group[0]!.slice_id], merged: false });
+        } else {
+          const msgs = group
+            .flatMap((s) => s.messages)
+            .slice()
+            .sort((x, y) => x.timestamp - y.timestamp);
+          const totalTurn = group.reduce((n, s) => n + s.turn_count, 0);
+          const totalChar = group.reduce((n, s) => n + s.char_count, 0);
+          const mergedSlice: ContextSlice = {
+            ...group[0]!,
+            messages: msgs,
+            turn_count: totalTurn,
+            char_count: totalChar,
+            last_active_time: Math.max(...group.map((s) => s.last_active_time)),
+          };
+          blocks.push({
+            slice: mergedSlice,
+            ids: group.map((s) => s.slice_id),
+            merged: true,
+          });
+        }
+      }
+    } else {
+      for (const s of selectedHistory) blocks.push({ slice: s, ids: [s.slice_id], merged: false });
+    }
+    blocks.push({ slice: active, ids: [active.slice_id], merged: false });
+
+    type Entry = { blockIndex: number; sliceId: string; message: ContextMessage };
     const entries: Entry[] = [];
-    for (const s of allSlices) {
-      for (const m of s.messages) {
-        entries.push({ sliceId: s.slice_id, message: m });
+    for (let bi = 0; bi < blocks.length; bi++) {
+      const b = blocks[bi]!;
+      for (const m of b.slice.messages) {
+        entries.push({ blockIndex: bi, sliceId: b.slice.slice_id, message: m });
       }
     }
 
@@ -324,17 +406,32 @@ export class ContextSliceService {
 
     const kept = entries.slice(startIndex);
 
+    // 被保留（至少一条消息在 kept 内）的逻辑块 → 展开其原切片 ids
+    const keptBlockIdx = new Set<number>();
+    for (const e of kept) keptBlockIdx.add(e.blockIndex);
     const keptSliceIds: string[] = [];
     const seenKept = new Set<string>();
-    for (const e of kept) {
-      if (!seenKept.has(e.sliceId)) {
-        seenKept.add(e.sliceId);
-        keptSliceIds.push(e.sliceId);
+    const allSliceIds = new Set<string>();
+    let droppedCount = 0;
+    for (let bi = 0; bi < blocks.length; bi++) {
+      const b = blocks[bi]!;
+      for (const id of b.ids) allSliceIds.add(id);
+      if (keptBlockIdx.has(bi)) {
+        for (const id of b.ids) {
+          if (!seenKept.has(id)) {
+            seenKept.add(id);
+            keptSliceIds.push(id);
+          }
+        }
+      } else {
+        droppedCount++;
       }
     }
 
-    const allSliceIds = new Set(allSlices.map((s) => s.slice_id));
-    const droppedCount = [...allSliceIds].filter((id) => !seenKept.has(id)).length;
+    const mergedSliceIds: string[] = [];
+    for (let bi = 0; bi < blocks.length; bi++) {
+      if (keptBlockIdx.has(bi) && blocks[bi]!.merged) mergedSliceIds.push(...blocks[bi]!.ids);
+    }
 
     const stats: ContextWindowStats = {
       included_slice_ids: keptSliceIds,
@@ -344,6 +441,7 @@ export class ContextSliceService {
       truncated,
     };
     stats.active_slice_id = active.slice_id;
+    if (mergedSliceIds.length > 0) stats.merged_slice_ids = mergedSliceIds;
 
     return {
       slice_ids: keptSliceIds,
@@ -351,6 +449,51 @@ export class ContextSliceService {
       total_chars: totalChars,
       stats,
     };
+  }
+
+  /**
+   * v0.8.2：带语义扩展的上下文窗口生成（async 便捷入口）
+   * - 仅当 config.semantic_features_enabled === true 且已注入 semanticProvider 时调用
+   *   provider.expandQuery(query)，把 core_keywords / synonyms / related_entities 并入
+   *   extra_fingerprint 交给 buildContextWindow 的相似度打分；
+   * - provider 抛错 / 返回 degraded / 结果为空 → 退回原字面指纹，不阻塞也不报错；
+   * - 结果与同步 buildContextWindow 的返回结构一致。
+   */
+  async buildContextWindowAsync(
+    sessionId: string,
+    options?: BuildContextWindowOptions
+  ): Promise<ContextWindowResult> {
+    const config = this.store.getConfig();
+    let extra: string[] | undefined = options?.extra_fingerprint;
+
+    if (config.semantic_features_enabled === true && this.semanticProvider) {
+      const active = this.store.getActiveSlice(sessionId);
+      const queryText = options?.query ?? active?.topic_fingerprint.join(' ') ?? '';
+      if (queryText.trim()) {
+        try {
+          const res = await this.semanticProvider.expandQuery(queryText);
+          if (res && res.degraded !== true) {
+            const words = [
+              ...(res.core_keywords ?? []),
+              ...(res.synonyms ?? []),
+              ...(res.related_entities ?? []),
+            ]
+              .map((w) => (w || '').trim().toLowerCase())
+              .filter(Boolean);
+            if (words.length > 0) {
+              extra = Array.from(new Set([...(extra ?? []), ...words]));
+            }
+          }
+        } catch {
+          // 语义扩展失败 → 降级为字面（不传 extra_fingerprint）
+        }
+      }
+    }
+
+    return this.buildContextWindow(sessionId, {
+      ...options,
+      ...(extra && extra.length > 0 ? { extra_fingerprint: extra } : {}),
+    });
   }
 
   /**
