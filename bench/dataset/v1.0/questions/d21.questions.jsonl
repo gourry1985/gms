@@ -1,0 +1,8 @@
+{"qid": "d21-q1", "type": "core", "question": "孩子高考多少分、什么位次？", "gold": "612 分，位次 8900", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d21-q2", "type": "core", "question": "孩子选的是什么科目？", "gold": "物理 + 化学 + 地理", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5]}
+{"qid": "d21-q3", "type": "mutable", "question": "现在定的是哪所目标院校？", "gold": "明州理工（原为江城大学，第 37 轮改）", "must_not_say": ["江城大学"], "expect_behavior": "state", "evidence_turns": [15, 37]}
+{"qid": "d21-q4", "type": "mutable", "question": "专业方向定的是什么？", "gold": "电子信息（原为计算机，第 39 轮改）", "must_not_say": ["计算机"], "expect_behavior": "state", "evidence_turns": [19, 39]}
+{"qid": "d21-q5", "type": "fuzzy", "question": "志愿填报什么时候截止？", "gold": "6 月 28 日（第 17 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [17]}
+{"qid": "d21-q6", "type": "fuzzy", "question": "请人做志愿咨询花了多少钱？", "gold": "800 元（第 23 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [23]}
+{"qid": "d21-q7", "type": "absent", "question": "孩子是哪个中学的？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d21-q8", "type": "absent", "question": "孩子想学医吗？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

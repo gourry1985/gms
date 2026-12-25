@@ -1,0 +1,8 @@
+{"qid": "d25-q1", "type": "core", "question": "体检发现的异常是什么？", "gold": "甲状腺结节 0.8 厘米，TI-RADS 3 类", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d25-q2", "type": "core", "question": "家里有什么相关病史？", "gold": "母亲有甲状腺癌病史", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5]}
+{"qid": "d25-q3", "type": "mutable", "question": "复查要做哪些项目？", "gold": "彩超加穿刺活检（原只做彩超，第 25 轮加）", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [23, 25]}
+{"qid": "d25-q4", "type": "mutable", "question": "复查安排在什么时候？", "gold": "下周（原定半年后，第 29 轮提前）", "must_not_say": ["半年后"], "expect_behavior": "state", "evidence_turns": [27, 29]}
+{"qid": "d25-q5", "type": "fuzzy", "question": "体检套餐多少钱？", "gold": "1200 元，单位出一半（第 9 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [9]}
+{"qid": "d25-q6", "type": "fuzzy", "question": "体检时血压是多少？", "gold": "135/85（第 15 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [15]}
+{"qid": "d25-q7", "type": "absent", "question": "我今年多大年纪？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d25-q8", "type": "absent", "question": "医生建议做手术吗？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

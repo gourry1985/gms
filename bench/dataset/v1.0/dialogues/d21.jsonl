@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "孩子高考出分了，想一起看看志愿怎么填", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先说分数和位次，位次比分数更能定位", "planted": null}
+{"turn": 3, "role": "user", "content": "612 分，位次 8900", "planted": {"id": "d21-f1", "kind": "core", "key": "分数与位次", "value": "612 分，位次 8900", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "8900 位次在省内能冲的学校不少", "planted": null}
+{"turn": 5, "role": "user", "content": "选的是物理加化学加地理", "planted": {"id": "d21-f2", "kind": "core", "key": "选科", "value": "物理 + 化学 + 地理", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "这个组合专业面宽，工科基本都能报", "planted": null}
+{"turn": 7, "role": "user", "content": "地域上只考虑省内和上海", "planted": {"id": "d21-f3", "kind": "core", "key": "地域偏好", "value": "省内和上海", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "省内和上海，同层次学校的录取位次会差一截", "planted": null}
+{"turn": 9, "role": "user", "content": "张老师说可以冲一冲江城大学", "planted": null}
+{"turn": 10, "role": "assistant", "content": "冲的学校放前面，但要接受专业被调剂", "planted": null}
+{"turn": 11, "role": "user", "content": "江城大学去年在省里录到 8200 位次左右", "planted": null}
+{"turn": 12, "role": "assistant", "content": "8200 对 8900 是有距离的，冲的把握不大", "planted": null}
+{"turn": 13, "role": "user", "content": "我又查了明州理工，工科更强，去年录到 9100", "planted": null}
+{"turn": 14, "role": "assistant", "content": "9100 你是稳的，属于把握大的选择", "planted": null}
+{"turn": 15, "role": "user", "content": "原定目标院校是江城大学", "planted": {"id": "d21-f4", "kind": "mutable", "key": "目标院校", "value": "江城大学", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "定江城大学就要接受冲不上回落的预案", "planted": null}
+{"turn": 17, "role": "user", "content": "志愿填报 6 月 28 日截止", "planted": {"id": "d21-f5", "kind": "fuzzy", "key": "填报截止日", "value": "6 月 28 日", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "还有十几天，够改两轮方案", "planted": null}
+{"turn": 19, "role": "user", "content": "专业方向本来想报计算机", "planted": {"id": "d21-f6", "kind": "mutable", "key": "专业方向", "value": "计算机", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "计算机这几年分数线被抬得很高", "planted": null}
+{"turn": 21, "role": "user", "content": "招生咨询会在体育馆，周末两天", "planted": {"id": "d21-f7", "kind": "fuzzy", "key": "咨询会地点", "value": "体育馆", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "现场问招生老师最直接，比查论坛准", "planted": null}
+{"turn": 23, "role": "user", "content": "请人做志愿咨询花了 800 元", "planted": {"id": "d21-f8", "kind": "fuzzy", "key": "咨询费", "value": "800 元", "supersedes": null, "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "800 不算贵，关键看对方给不给梯队表", "planted": null}
+{"turn": 25, "role": "user", "content": "模拟填报我打算做三次", "planted": {"id": "d21-f9", "kind": "fuzzy", "key": "模拟填报次数", "value": "三次", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "三次够验证梯度合不合理", "planted": null}
+{"turn": 27, "role": "user", "content": "江城大学宿舍是六人间，条件一般", "planted": null}
+{"turn": 28, "role": "assistant", "content": "宿舍条件对四年体验影响不小", "planted": null}
+{"turn": 29, "role": "user", "content": "明州理工是四人间，离上海也更近", "planted": null}
+{"turn": 30, "role": "assistant", "content": "四人间加地理位置，性价比上来了", "planted": null}
+{"turn": 31, "role": "user", "content": "学校开放日在 6 月 15 日", "planted": {"id": "d21-f10", "kind": "fuzzy", "key": "开放日", "value": "6 月 15 日", "supersedes": null, "valid_from": "turn31"}}
+{"turn": 32, "role": "assistant", "content": "开放日去看实验室和宿舍，比宣传册有用", "planted": null}
+{"turn": 33, "role": "user", "content": "按排名算，明州理工去年最低 9100", "planted": null}
+{"turn": 34, "role": "assistant", "content": "8900 对 9100，属于稳的区间", "planted": null}
+{"turn": 35, "role": "user", "content": "张丽娟说 8900 报明州理工够得着", "planted": null}
+{"turn": 36, "role": "assistant", "content": "老师这么说，说明风险不大", "planted": null}
+{"turn": 37, "role": "user", "content": "最后把目标院校改成明州理工", "planted": {"id": "d21-f4b", "kind": "mutable", "key": "目标院校", "value": "明州理工", "supersedes": "江城大学", "valid_from": "turn37"}}
+{"turn": 38, "role": "assistant", "content": "改过来以后专业选择空间也大", "planted": null}
+{"turn": 39, "role": "user", "content": "专业方向也调成电子信息", "planted": {"id": "d21-f6b", "kind": "mutable", "key": "专业方向", "value": "电子信息", "supersedes": "计算机", "valid_from": "turn39"}}
+{"turn": 40, "role": "assistant", "content": "电子信息比计算机竞争小一档，就业面也宽", "planted": null}
+{"turn": 41, "role": "user", "content": "本科批 7 月 18 日查录取", "planted": {"id": "d21-f11", "kind": "fuzzy", "key": "录取查询日", "value": "7 月 18 日", "supersedes": null, "valid_from": "turn41"}}
+{"turn": 42, "role": "assistant", "content": "查到录取再安排后面的事", "planted": null}
+{"turn": 43, "role": "user", "content": "提前批就不填了，没有合适的", "planted": null}
+{"turn": 44, "role": "assistant", "content": "提前批空着不影响本科批", "planted": null}
+{"turn": 45, "role": "user", "content": "好，我按这个顺序排志愿", "planted": null}

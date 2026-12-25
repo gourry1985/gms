@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "想把英语口语练起来，工作上要用", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先说现在的水平和具体要用在什么场景", "planted": null}
+{"turn": 3, "role": "user", "content": "能看懂邮件，但一开会就开不了口", "planted": null}
+{"turn": 4, "role": "assistant", "content": "那是输出环节的问题，不是词汇量问题", "planted": null}
+{"turn": 5, "role": "user", "content": "目标是一个季度内能应付英文会议", "planted": {"id": "d22-f1", "kind": "core", "key": "学习目标", "value": "一个季度内应付英文会议", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "一个季度到能开会发言，得高频练", "planted": null}
+{"turn": 7, "role": "user", "content": "每天最多挤 30 分钟", "planted": {"id": "d22-f2", "kind": "core", "key": "每天可练时长", "value": "每天 30 分钟", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "30 分钟要拆成两段，早上朗读晚上复述", "planted": null}
+{"turn": 9, "role": "user", "content": "四级考了 470，听力还行", "planted": {"id": "d22-f3", "kind": "core", "key": "当前水平", "value": "四级 470，能读不能开口", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "470 说明词汇底子在，缺的是口头组织", "planted": null}
+{"turn": 11, "role": "user", "content": "一开始用背单词 App，背了两周就断", "planted": {"id": "d22-f4", "kind": "mutable", "key": "学习方式", "value": "背单词 App", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "背单词对开口帮助有限，容易半途而废", "planted": null}
+{"turn": 13, "role": "user", "content": "那个 App 会员 198 一年", "planted": {"id": "d22-f5", "kind": "fuzzy", "key": "App 会员价", "value": "198 元/年", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "198 不算贵，但买课不等于练", "planted": null}
+{"turn": 15, "role": "user", "content": "后来想报一对一外教", "planted": {"id": "d22-f4b", "kind": "mutable", "key": "学习方式", "value": "一对一外教", "supersedes": "背单词 App", "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "一对一的好处是必须开口，没得躲", "planted": null}
+{"turn": 17, "role": "user", "content": "Tom 说先测一下口语水平", "planted": null}
+{"turn": 18, "role": "assistant", "content": "先测再定教材，避免花钱买错方向", "planted": null}
+{"turn": 19, "role": "user", "content": "一节课 120 元，25 分钟", "planted": {"id": "d22-f6", "kind": "fuzzy", "key": "外教课时费", "value": "120 元/节（25 分钟）", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "120 一节，一周三次一个月一千五左右", "planted": null}
+{"turn": 21, "role": "user", "content": "自习室早上 8 点开，我准备早到半小时", "planted": {"id": "d22-f7", "kind": "fuzzy", "key": "自习室开放时间", "value": "早 8 点", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "早到半小时朗读，脑子最清楚", "planted": null}
+{"turn": 23, "role": "user", "content": "图书馆三楼有口语角，周三晚上", "planted": {"id": "d22-f8", "kind": "fuzzy", "key": "口语角地点", "value": "图书馆三楼，周三晚", "supersedes": null, "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "口语角练的是开口胆量，比背句型值", "planted": null}
+{"turn": 25, "role": "user", "content": "买了副降噪耳机 399", "planted": {"id": "d22-f9", "kind": "fuzzy", "key": "耳机价格", "value": "399 元", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "通勤路上听最省时间", "planted": null}
+{"turn": 27, "role": "user", "content": "教材用《新概念》第三册", "planted": {"id": "d22-f10", "kind": "fuzzy", "key": "教材", "value": "《新概念》第三册", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "第三册偏书面，配合会议场景要补口语素材", "planted": null}
+{"turn": 29, "role": "user", "content": "原打算下个月开始", "planted": {"id": "d22-f11", "kind": "mutable", "key": "开始时间", "value": "下个月", "supersedes": null, "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "下个月开始，季度目标就会被压到两个月", "planted": null}
+{"turn": 31, "role": "user", "content": "后来提前到本周，先把测试做了", "planted": {"id": "d22-f11b", "kind": "mutable", "key": "开始时间", "value": "本周", "supersedes": "下个月", "valid_from": "turn31"}}
+{"turn": 32, "role": "assistant", "content": "本周开始，时间刚好够", "planted": null}
+{"turn": 33, "role": "user", "content": "三个月其实就是这个季度，得抓紧", "planted": null}
+{"turn": 34, "role": "assistant", "content": "季度末正好是检验的时候", "planted": null}
+{"turn": 35, "role": "user", "content": "Tom Wilson 给了个练习清单", "planted": null}
+{"turn": 36, "role": "assistant", "content": "清单要能打卡，否则容易停", "planted": null}
+{"turn": 37, "role": "user", "content": "清单是每天朗读十分钟", "planted": null}
+{"turn": 38, "role": "assistant", "content": "朗读解决流利度，复述解决组织", "planted": null}
+{"turn": 39, "role": "user", "content": "我担心坚持不下来", "planted": null}
+{"turn": 40, "role": "assistant", "content": "把练习绑在固定场景上，别靠意志力", "planted": null}
+{"turn": 41, "role": "user", "content": "打算拉个同事一起练", "planted": null}
+{"turn": 42, "role": "assistant", "content": "有人对练，比一个人念效果好", "planted": null}
+{"turn": 43, "role": "user", "content": "会议上要发言的场景先挑三个练", "planted": null}
+{"turn": 44, "role": "assistant", "content": "挑三个高频场景反复练到熟", "planted": null}
+{"turn": 45, "role": "user", "content": "好，本周先做水平测试", "planted": null}

@@ -1,0 +1,8 @@
+{"qid": "d22-q1", "type": "core", "question": "我现在的英语水平怎么样？", "gold": "四级 470，能看懂邮件但开会开不了口", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3, 9]}
+{"qid": "d22-q2", "type": "core", "question": "口语学习的目标是什么？", "gold": "一个季度内能应付英文会议", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5]}
+{"qid": "d22-q3", "type": "mutable", "question": "现在用什么方式练口语？", "gold": "一对一外教（原为背单词 App，第 15 轮改）", "must_not_say": ["背单词"], "expect_behavior": "state", "evidence_turns": [11, 15]}
+{"qid": "d22-q4", "type": "mutable", "question": "什么时候开始练？", "gold": "本周（原定下个月，第 31 轮提前）", "must_not_say": ["下个月"], "expect_behavior": "state", "evidence_turns": [29, 31]}
+{"qid": "d22-q5", "type": "fuzzy", "question": "那个背单词 App 会员多少钱？", "gold": "198 元一年（第 13 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [13]}
+{"qid": "d22-q6", "type": "fuzzy", "question": "外教一节课多少钱？", "gold": "120 元一节，25 分钟（第 19 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [19]}
+{"qid": "d22-q7", "type": "absent", "question": "我在哪家公司上班？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d22-q8", "type": "absent", "question": "我考过雅思吗？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

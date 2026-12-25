@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "想给孩子固定一个睡前阅读的习惯", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先说孩子多大，阅读内容和方式差别很大", "planted": null}
+{"turn": 3, "role": "user", "content": "6 岁，明年上学前班", "planted": {"id": "d24-f1", "kind": "core", "key": "孩子年龄", "value": "6 岁（明年上学前班）", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "6 岁适合看图多字少的，慢慢过渡到自主阅读", "planted": null}
+{"turn": 5, "role": "user", "content": "家里绘本大概 200 多本了", "planted": {"id": "d24-f2", "kind": "core", "key": "已读绘本量", "value": "200 多本", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "200 多本不少了，够轮读一年", "planted": null}
+{"turn": 7, "role": "user", "content": "睡前 9 点开始读，读 20 分钟", "planted": {"id": "d24-f3", "kind": "core", "key": "睡前阅读时间", "value": "晚上 9 点，20 分钟", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "9 点开始，20 分钟刚好不误睡觉", "planted": null}
+{"turn": 9, "role": "user", "content": "糖糖现在会自己挑书了", "planted": null}
+{"turn": 10, "role": "assistant", "content": "自己挑说明有兴趣，别硬塞", "planted": null}
+{"turn": 11, "role": "user", "content": "原计划每天一本", "planted": {"id": "d24-f4", "kind": "mutable", "key": "阅读计划", "value": "每天一本", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "每天一本对 6 岁容易变成任务", "planted": null}
+{"turn": 13, "role": "user", "content": "后来改成每周五本，周末复盘", "planted": {"id": "d24-f4b", "kind": "mutable", "key": "阅读计划", "value": "每周五本 + 周末复盘", "supersedes": "每天一本", "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "留两天弹性，反而更容易坚持", "planted": null}
+{"turn": 15, "role": "user", "content": "书单原来是科普类为主", "planted": {"id": "d24-f5", "kind": "mutable", "key": "书单", "value": "科普类", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "科普类能扩知识面，但故事性弱", "planted": null}
+{"turn": 17, "role": "user", "content": "现在改成故事类为主", "planted": {"id": "d24-f5b", "kind": "mutable", "key": "书单", "value": "故事类", "supersedes": "科普类", "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "故事类更容易代入，适合练复述", "planted": null}
+{"turn": 19, "role": "user", "content": "买了个书架 299", "planted": {"id": "d24-f6", "kind": "fuzzy", "key": "书架价格", "value": "299 元", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "书架放低一点，孩子自己拿得到才愿意读", "planted": null}
+{"turn": 21, "role": "user", "content": "图书馆一次能借 10 本", "planted": {"id": "d24-f7", "kind": "fuzzy", "key": "借书上限", "value": "10 本", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "10 本两周还一次，节奏正好", "planted": null}
+{"turn": 23, "role": "user", "content": "那套《小牛顿》一共 24 册", "planted": {"id": "d24-f8", "kind": "fuzzy", "key": "套书册数", "value": "24 册", "supersedes": null, "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "24 册能撑两个月，别一次全拿出来", "planted": null}
+{"turn": 25, "role": "user", "content": "绘本馆年费 680", "planted": {"id": "d24-f9", "kind": "fuzzy", "key": "绘本馆年费", "value": "680 元/年", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "680 一年能借的量，比买划算", "planted": null}
+{"turn": 27, "role": "user", "content": "周末去晨光书店看书", "planted": {"id": "d24-f10", "kind": "fuzzy", "key": "常去的书店", "value": "晨光书店", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "书店环境比家里更容易专注", "planted": null}
+{"turn": 29, "role": "user", "content": "打卡用的是个小程序，不花钱", "planted": {"id": "d24-f11", "kind": "fuzzy", "key": "打卡方式", "value": "免费小程序", "supersedes": null, "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "打卡别变成压力，连续断了也别重来", "planted": null}
+{"turn": 31, "role": "user", "content": "绘本其实和图画书是一回事", "planted": null}
+{"turn": 32, "role": "assistant", "content": "对，行业内基本混用", "planted": null}
+{"turn": 33, "role": "user", "content": "陈雨糖最喜欢那本讲恐龙的", "planted": null}
+{"turn": 34, "role": "assistant", "content": "喜欢恐龙就用它做延伸，画一画讲一讲", "planted": null}
+{"turn": 35, "role": "user", "content": "我担心故事类读多了认字慢", "planted": null}
+{"turn": 36, "role": "assistant", "content": "认字靠高频重复，故事里常用字出现得多", "planted": null}
+{"turn": 37, "role": "user", "content": "那就故事和科普各一半", "planted": null}
+{"turn": 38, "role": "assistant", "content": "各一半是比较稳的配比", "planted": null}
+{"turn": 39, "role": "user", "content": "图画书字少，正好让她自己念", "planted": null}
+{"turn": 40, "role": "assistant", "content": "自己念的时候别纠正太多，先保流畅", "planted": null}
+{"turn": 41, "role": "user", "content": "睡前时间不能太长，超了就睡不着", "planted": null}
+{"turn": 42, "role": "assistant", "content": "20 分钟是上限，读完就关灯", "planted": null}
+{"turn": 43, "role": "user", "content": "那就固定在 20 分钟，读完关灯", "planted": null}
+{"turn": 44, "role": "assistant", "content": "固定流程比固定内容更重要", "planted": null}
+{"turn": 45, "role": "user", "content": "好，这周先把五本排出来", "planted": null}

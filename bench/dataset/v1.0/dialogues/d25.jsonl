@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "体检报告出来有几项异常，想理一下", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先说哪一项最需要处理", "planted": null}
+{"turn": 3, "role": "user", "content": "甲状腺有个结节，0.8 厘米，报了 TI-RADS 3 类", "planted": {"id": "d25-f1", "kind": "core", "key": "异常指标", "value": "甲状腺结节 0.8 厘米，TI-RADS 3 类", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "3 类多数是良性，按指南是随访观察", "planted": null}
+{"turn": 5, "role": "user", "content": "我妈有甲状腺癌病史，这个我一直挺在意", "planted": {"id": "d25-f2", "kind": "core", "key": "家族病史", "value": "母亲有甲状腺癌病史", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "有家族史，随访间隔要缩短", "planted": null}
+{"turn": 7, "role": "user", "content": "平时吃降压药氨氯地平，一天一片", "planted": {"id": "d25-f3", "kind": "core", "key": "正在服用的药", "value": "氨氯地平，一天一片", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "降压药对甲状腺检查影响不大，抽血时如实说", "planted": null}
+{"turn": 9, "role": "user", "content": "体检套餐 1200 元，单位出一半", "planted": {"id": "d25-f4", "kind": "fuzzy", "key": "套餐价格", "value": "1200 元", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "1200 的套餐通常含甲状腺彩超", "planted": null}
+{"turn": 11, "role": "user", "content": "抽血早上 7 点半开始", "planted": {"id": "d25-f5", "kind": "fuzzy", "key": "抽血时间", "value": "早上 7 点半", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "7 点半去人最少，抽完还能赶上班", "planted": null}
+{"turn": 13, "role": "user", "content": "体检中心在二楼", "planted": {"id": "d25-f6", "kind": "fuzzy", "key": "体检中心楼层", "value": "二楼", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "二楼的话上楼先取号，再按指引走", "planted": null}
+{"turn": 15, "role": "user", "content": "血压量出来 135/85", "planted": {"id": "d25-f7", "kind": "fuzzy", "key": "血压数值", "value": "135/85", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "135/85 偏高一点点，回家多测几次", "planted": null}
+{"turn": 17, "role": "user", "content": "报告用自助机打印，不用等窗口", "planted": {"id": "d25-f8", "kind": "fuzzy", "key": "取报告方式", "value": "自助机打印", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "自助机打出来只有结论，影像还得去窗口", "planted": null}
+{"turn": 19, "role": "user", "content": "停车两小时内免费", "planted": {"id": "d25-f9", "kind": "fuzzy", "key": "停车政策", "value": "两小时内免费", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "两小时够体检走完", "planted": null}
+{"turn": 21, "role": "user", "content": "刘医生看了报告，说先复查", "planted": null}
+{"turn": 22, "role": "assistant", "content": "复查是关键，别拖到明年体检", "planted": null}
+{"turn": 23, "role": "user", "content": "原定复查项目只有彩超", "planted": {"id": "d25-f10", "kind": "mutable", "key": "复查项目", "value": "甲状腺彩超", "supersedes": null, "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "彩超看形态变化，够做基线", "planted": null}
+{"turn": 25, "role": "user", "content": "后来加了穿刺活检", "planted": {"id": "d25-f10b", "kind": "mutable", "key": "复查项目", "value": "彩超 + 穿刺活检", "supersedes": "甲状腺彩超", "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "加穿刺说明医生想拿到病理，别怕", "planted": null}
+{"turn": 27, "role": "user", "content": "原本说半年后复查", "planted": {"id": "d25-f11", "kind": "mutable", "key": "复查时间", "value": "半年后", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "半年是常规随访间隔", "planted": null}
+{"turn": 29, "role": "user", "content": "因为家族史，改到下周就查", "planted": {"id": "d25-f11b", "kind": "mutable", "key": "复查时间", "value": "下周", "supersedes": "半年后", "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "提前查能早点有结论，心里也踏实", "planted": null}
+{"turn": 31, "role": "user", "content": "结节这个词听着吓人，其实就是个小团块", "planted": null}
+{"turn": 32, "role": "assistant", "content": "对，绝大多数结节不影响功能", "planted": null}
+{"turn": 33, "role": "user", "content": "刘敏说 3 类不用太紧张", "planted": null}
+{"turn": 34, "role": "assistant", "content": "医生这么说就按随访走，别自己查资料吓自己", "planted": null}
+{"turn": 35, "role": "user", "content": "穿刺要停药吗", "planted": null}
+{"turn": 36, "role": "assistant", "content": "降压药一般不用停，具体问麻醉和穿刺的医生", "planted": null}
+{"turn": 37, "role": "user", "content": "那就正常吃，不停", "planted": null}
+{"turn": 38, "role": "assistant", "content": "停药反而有血压波动的风险", "planted": null}
+{"turn": 39, "role": "user", "content": "报告上写的占位性病变待查，就是这个结节", "planted": null}
+{"turn": 40, "role": "assistant", "content": "报告用词偏保守，性质要病理才能定", "planted": null}
+{"turn": 41, "role": "user", "content": "下周复查要空腹", "planted": null}
+{"turn": 42, "role": "assistant", "content": "空腹八小时，前一天晚上别吃太晚", "planted": null}
+{"turn": 43, "role": "user", "content": "我把之前的报告都带上", "planted": null}
+{"turn": 44, "role": "assistant", "content": "带上历史影像，医生好做对比", "planted": null}
+{"turn": 45, "role": "user", "content": "好，下周一一早去", "planted": null}

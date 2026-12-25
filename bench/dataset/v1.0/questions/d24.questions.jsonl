@@ -1,0 +1,8 @@
+{"qid": "d24-q1", "type": "core", "question": "孩子多大了？", "gold": "6 岁，明年上学前班", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d24-q2", "type": "core", "question": "家里已经有多少本绘本？", "gold": "200 多本", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5]}
+{"qid": "d24-q3", "type": "mutable", "question": "现在的阅读计划是怎样的？", "gold": "每周五本 + 周末复盘（原为每天一本，第 13 轮改）", "must_not_say": ["每天一本"], "expect_behavior": "state", "evidence_turns": [11, 13]}
+{"qid": "d24-q4", "type": "mutable", "question": "书单现在以什么为主？", "gold": "故事类（原为科普类，第 17 轮改）", "must_not_say": ["科普"], "expect_behavior": "state", "evidence_turns": [15, 17]}
+{"qid": "d24-q5", "type": "fuzzy", "question": "书架花了多少钱？", "gold": "299 元（第 19 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [19]}
+{"qid": "d24-q6", "type": "fuzzy", "question": "图书馆一次能借几本？", "gold": "10 本（第 21 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [21]}
+{"qid": "d24-q7", "type": "absent", "question": "孩子在哪家幼儿园？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d24-q8", "type": "absent", "question": "孩子爸爸每晚也陪读吗？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
