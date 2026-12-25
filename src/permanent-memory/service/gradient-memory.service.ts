@@ -25,6 +25,8 @@ import { MemoryAuditLogger } from './audit-logger.js';
 import { searchAcrossLayers } from './gradient-search.helper.js';
 import { MergeEnhanceEngine } from './gradient-merge-enhance.engine.js';
 import { GradientMigrationEngine } from './gradient-migration.engine.js';
+import { detectConflicts } from './conflict-detector.js';
+import type { ConflictPair, ListConflictsParams } from '../types/gradient-memory.types.js';
 
 /**
  * 梯度记忆业务层：配置驱动的多层级写入、检索、迁移、权重管理
@@ -244,6 +246,9 @@ export class GradientMemoryService {
     try {
       const start = performance.now();
       const result = searchAcrossLayers(this.store, query, options);
+      // X-02（DfF-Spec，W15）：检索结果旁挂结构化矛盾对；无冲突时不输出 conflicts 键
+      const conflicts = this.detectSearchConflicts(result.items);
+      if (conflicts) result.conflicts = conflicts;
       this.metrics.inc('search_general');
       this.metrics.recordSearch(performance.now() - start);
       return result;
@@ -251,6 +256,50 @@ export class GradientMemoryService {
       this.metrics.inc('internal_error');
       console.error('[GradientMemory] search 异常:', err);
       return this.emptySearchResult();
+    }
+  }
+
+  // ========== X-02（DfF-Spec，W15）：结构化矛盾对 ==========
+
+  /** 仅对检索命中条目做两两冲突检测；无冲突返回 undefined（不输出 conflicts 键） */
+  private detectSearchConflicts(items: GradientLayerItem[]): ConflictPair[] | undefined {
+    try {
+      const cfg = this.store.getConfig().conflict_detection;
+      return detectConflicts(items, { opposite_words_map: cfg.opposite_words_map });
+    } catch (err) {
+      console.error('[GradientMemory] 冲突检测异常:', err);
+      return undefined;
+    }
+  }
+
+  /**
+   * X-02（W15）：独立查询当前有效条目之间的结构化矛盾对
+   * @param params layer_id 可选限定层；limit 可选最多返回条数（默认 50）
+   * @returns ConflictPair[]（无冲突返回空数组）
+   */
+  listConflicts(params?: ListConflictsParams): ConflictPair[] {
+    try {
+      const config = this.store.getConfig();
+      const cfg = config.conflict_detection;
+      const layerId = params?.layer_id;
+      const limit = params?.limit ?? 50;
+      let items: GradientLayerItem[];
+      if (layerId) {
+        const layerConfig = config.layers.find((l) => l.layer_id === layerId);
+        const layerStore = layerConfig ? this.store.getLayerStore(layerConfig.layer_id) : null;
+        items = layerStore ? [...layerStore.getList()] : [];
+      } else {
+        items = [];
+        for (const layerConfig of config.layers) {
+          const s = this.store.getLayerStore(layerConfig.layer_id);
+          if (s) items.push(...s.getList());
+        }
+      }
+      const pairs = detectConflicts(items, { opposite_words_map: cfg.opposite_words_map }) ?? [];
+      return limit >= 0 ? pairs.slice(0, limit) : pairs;
+    } catch (err) {
+      console.error('[GradientMemory] listConflicts 异常:', err);
+      return [];
     }
   }
 
@@ -773,6 +822,10 @@ export class GradientMemoryService {
         const candidates = this.search(searchKey, { top_n: 5 }).items;
 
         for (const oldMem of candidates) {
+          // T-03（DfF-Spec，W15）：若命中的候选已被取代（invalidated_at 非空），不再作为变更对象
+          // （只针对当前有效条目做去重/变更判定；历史条目保留可查）
+          if (oldMem.invalidated_at !== undefined && oldMem.invalidated_at !== null) continue;
+
           const hasConflict = this.checkOppositeWords(
             oldMem.content,
             params.content,
@@ -800,24 +853,64 @@ export class GradientMemoryService {
 
           const similarity = this.calculateSimilarity(oldMem.content, params.content);
           if (similarity >= conflictConfig.similarity_threshold) {
-            const before = this.snapshotEntries(this.findMemoryEntries(oldMem.memory_id));
-            this.forEachStore((store) => {
-              store.updateItemContent(oldMem.memory_id, params.content);
-              store.addWeight(oldMem.memory_id, 10);
+            // T-03（§2.2）：完全一致不新建、不置失效，返回原 id（沿用既有"重复提及提权"行为）
+            if (oldMem.content === params.content) {
+              const before = this.snapshotEntries(this.findMemoryEntries(oldMem.memory_id));
+              this.forEachStore((store) => {
+                store.addWeight(oldMem.memory_id, 10);
+              });
+              const after = this.snapshotEntries(this.findMemoryEntries(oldMem.memory_id));
+              this.logAudit('dedup_refresh', oldMem.memory_id, {
+                reason: 'exact_duplicate',
+                similarity,
+                old_memory_id: oldMem.memory_id,
+                new_memory_id: oldMem.memory_id,
+                old_content: oldMem.content,
+                new_content: params.content,
+                weight_delta: 10,
+                before,
+                after,
+              });
+              this.metrics.inc('add_dedup');
+              return oldMem.memory_id;
+            }
+            // T-03（§2.1）：相似但内容不同 → 旧条目标记失效（保留原文/ID/时间/权重），新建条目承载新内容
+            const now = Date.now();
+            const oldId = oldMem.memory_id;
+            const bottomStore = this.getBottomStore();
+            const newId = bottomStore.addItem({
+              content: params.content,
+              role: params.role,
+              entity_tags: params.entity_tags ?? [],
+              category_tags: params.category_tags ?? [],
+              emotion_tags: params.emotion_tags ?? [],
+              weight: calculatedWeight,
+              valid_from: now,
+              invalidated_at: null,
             });
-            const after = this.snapshotEntries(this.findMemoryEntries(oldMem.memory_id));
-            this.logAudit('dedup_refresh', oldMem.memory_id, {
+            this.forEachStore((store) => {
+              store.markInvalidated(oldId, now);
+            });
+            const before = this.snapshotEntries(this.findMemoryEntries(oldId));
+            const after = this.snapshotEntries(this.findMemoryEntries(newId));
+            this.logAudit('dedup_refresh', oldId, {
               reason: 'high_similarity',
               similarity,
+              old_memory_id: oldId,
+              new_memory_id: newId,
               old_content: oldMem.content,
               new_content: params.content,
-              weight_delta: 10,
+              weight_delta: 0,
               before,
               after,
             });
-            console.debug(`[GradientMemory] 高度重复记忆，提权刷新：${oldMem.memory_id}`);
+            console.debug(`[GradientMemory] 高度相似记忆变更：旧 ${oldId} 失效，新 ${newId}`);
+            this.checkBottomCapacity();
+            if (this.store.getConfig().migration?.enable_auto_trigger) {
+              this.triggerMigrationAsync();
+            }
             this.metrics.inc('add_dedup');
-            return oldMem.memory_id;
+            return newId;
           }
         }
       }
@@ -830,6 +923,9 @@ export class GradientMemoryService {
         category_tags: params.category_tags ?? [],
         emotion_tags: params.emotion_tags ?? [],
         weight: calculatedWeight,
+        // T-01（DfF-Spec，W15）：写入时刻即生效；当前有效
+        valid_from: Date.now(),
+        invalidated_at: null,
       });
 
       this.logAudit('add', memoryId, {
@@ -1024,6 +1120,9 @@ export class GradientMemoryService {
       category_tags: params.category_tags ?? [],
       emotion_tags: params.emotion_tags ?? [],
       weight: calculatedWeight,
+      // T-01（DfF-Spec，W15）：写入时刻即生效；当前有效（invalidated_at=null）
+      valid_from: Date.now(),
+      invalidated_at: null,
     });
 
     this.logAudit('add', memoryId, {

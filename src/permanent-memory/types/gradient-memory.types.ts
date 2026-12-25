@@ -8,6 +8,34 @@ import type { VectorSearchConfig } from './vector-search.types.js';
 export type MemoryRole = 'user' | 'assistant' | 'mixed';
 
 /**
+ * X-02（DfF-Spec，W15）：结构化矛盾对（字段按 SPEC 附录 C，不新增/不改名）
+ * 禁止字段：correct、winner、is_true、recommend、suggested
+ */
+export interface ConflictPair {
+  /** 两条冲突条目的 memory_id；a 为较早生效的一条 */
+  a_id: string;
+  b_id: string;
+  /** 冲突类型：取值不同 / 时序矛盾 / 同一称呼指向不同实体 / 一正一反 */
+  conflict_type: 'value' | 'temporal' | 'entity' | 'negation';
+  /** 检测方式：纯规则路径一律 rule */
+  detected_by: 'rule' | 'model' | 'user';
+  /** 两条 valid_from 之差（秒）；任一为 null 时输出 null（不许填 0） */
+  time_gap: number | null;
+  /** 来源证据（缺失写 null，不许省略键） */
+  evidence: {
+    a: { turn: number | string | null; session: string | null; writer: string | null };
+    b: { turn: number | string | null; session: string | null; writer: string | null };
+  };
+}
+
+export interface ListConflictsParams {
+  /** 可选：限定在某层内查找 */
+  layer_id?: string;
+  /** 可选：最多返回条数（默认 50） */
+  limit?: number;
+}
+
+/**
  * 检索结果
  * 动态适配所有配置层级，不绑定具体层级数量与名称
  */
@@ -16,6 +44,8 @@ export interface SearchResult {
   items: (GradientLayerItem & { fidelity_level: number; layer_id: string })[];
   /** 按层级ID统计的召回数量 */
   layer_counts: Record<string, number>;
+  /** X-02（W15）：本次检索命中条目之间存在冲突时出现；无冲突时不输出该键 */
+  conflicts?: ConflictPair[];
 }
 
 /**
