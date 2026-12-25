@@ -137,7 +137,13 @@ for (const file of dialogueFiles) {
   });
 
   // 植入统计：以「(kind, key) 事实槽位」为单位计数——mutable 的一个槽位可有多条记录（初始 + 变更）
-  const planted = turns.map((t) => t.planted).filter((p): p is Planted => p !== null);
+  const missingPlanted = turns.filter((t) => !('planted' in t) || t.planted === undefined);
+  for (const t of missingPlanted) {
+    err(`${where} turn ${t.turn} 缺少 planted 字段（无植入时须显式写 null）`);
+  }
+  const planted = turns
+    .filter((t) => 'planted' in t && t.planted !== null && t.planted !== undefined)
+    .map((t) => t.planted as Planted);
   const slots = new Map<string, { kind: Kind; key: string; records: number; initials: number }>();
   const plantedByTurn = new Map<number, Planted>();
 

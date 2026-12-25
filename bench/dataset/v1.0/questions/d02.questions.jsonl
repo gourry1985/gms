@@ -1,0 +1,8 @@
+{"qid": "d02-q1", "type": "core", "question": "我家猫多大了？", "gold": "两个月大（第 29 轮又称幼猫）", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [1, 29]}
+{"qid": "d02-q2", "type": "core", "question": "有什么东西绝对不能喂给猫？", "gold": "牛奶和洋葱", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [9]}
+{"qid": "d02-q3", "type": "mutable", "question": "疫苗现在是怎么安排的？", "gold": "第二针改到 12 月 5 日（原为每三周一次，第 27 轮变更）", "must_not_say": ["每三周一次"], "expect_behavior": "state", "evidence_turns": [11, 27]}
+{"qid": "d02-q4", "type": "mutable", "question": "现在用的什么猫砂？", "gold": "皮蛋膨润土砂（原为 N1 豆腐砂，第 25 轮更换）", "must_not_say": ["豆腐砂"], "expect_behavior": "state", "evidence_turns": [15, 25]}
+{"qid": "d02-q5", "type": "fuzzy", "question": "猫砂盆买的什么规格？", "gold": "60 厘米（第 7 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [7]}
+{"qid": "d02-q6", "type": "fuzzy", "question": "猫窝在哪儿买的？", "gold": "对话中只提过价格 199 元，未提购买渠道", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [23]}
+{"qid": "d02-q7", "type": "absent", "question": "猫做过绝育吗？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d02-q8", "type": "absent", "question": "猫现在多重？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

@@ -1,0 +1,30 @@
+{"turn":1,"role":"user","content":"我上个月抱回来一只小猫，两个月大，橘色的，特别黏人","planted":{"id":"d02-f1","kind":"core","key":"猫的年龄","value":"两个月大","supersedes":null,"valid_from":"turn1"}}
+{"turn":2,"role":"assistant","content":"两个月大的小猫正处在断奶后的过渡期，喂食要少量多次。它现在吃的是幼猫粮吗？","planted":null}
+{"turn":3,"role":"user","content":"吃着呢，我平时都叫它咪咪，喊一声就过来","planted":null}
+{"turn":4,"role":"assistant","content":"叫得应说明已经认人了。幼猫阶段尽量固定喂食时间，对肠胃更友好。","planted":null}
+{"turn":5,"role":"user","content":"兽医看了说是中华田园橘猫，不是英短，我之前一直以为买的是英短","planted":{"id":"d02-f2","kind":"core","key":"猫的品种","value":"中华田园橘猫","supersedes":null,"valid_from":"turn5"}}
+{"turn":6,"role":"assistant","content":"田园橘猫体质通常比较结实，好养，但也容易吃胖，幼猫期不用刻意控制量。","planted":null}
+{"turn":7,"role":"user","content":"我买的猫砂盆是 60 厘米的，对它现在来说有点大","planted":{"id":"d02-f6","kind":"fuzzy","key":"猫砂盆尺寸","value":"60 厘米","supersedes":null,"valid_from":"turn7"}}
+{"turn":8,"role":"assistant","content":"盆大一点没关系，边缘低一些它就爬得进去。等它长大正好不用换。","planted":null}
+{"turn":9,"role":"user","content":"医生特别交代不能喂牛奶和洋葱，这两样家里都有，我得记着","planted":{"id":"d02-f3","kind":"core","key":"不能喂的食物","value":"牛奶和洋葱","supersedes":null,"valid_from":"turn9"}}
+{"turn":10,"role":"assistant","content":"这两样都要严格避开。牛奶多数猫乳糖不耐受，洋葱会破坏红细胞，少量也不行。","planted":null}
+{"turn":11,"role":"user","content":"疫苗那边医生说两个月先打第一针三联，之后每三周一次","planted":{"id":"d02-f4","kind":"mutable","key":"疫苗计划","value":"首针后每三周一次","supersedes":null,"valid_from":"turn11"}}
+{"turn":12,"role":"assistant","content":"这个节奏是常规做法。打完针那几天注意别给它洗澡，观察精神状态。","planted":null}
+{"turn":13,"role":"user","content":"打针是在安和宠物医院，走路十分钟就到","planted":{"id":"d02-f7","kind":"fuzzy","key":"宠物医院","value":"安和宠物医院","supersedes":null,"valid_from":"turn13"}}
+{"turn":14,"role":"assistant","content":"离家近是好事，幼猫打针次数多，来回折腾少一些。","planted":null}
+{"turn":15,"role":"user","content":"猫砂我买的是 N1 豆腐砂，结团还可以，就是有点贵","planted":{"id":"d02-f5","kind":"mutable","key":"猫砂品牌","value":"N1 豆腐砂","supersedes":null,"valid_from":"turn15"}}
+{"turn":16,"role":"assistant","content":"豆腐砂粉尘少、可冲厕所，幼猫用着相对安全。嫌贵可以只在它常待的地方用。","planted":null}
+{"turn":17,"role":"user","content":"还买了个瓦楞纸的猫抓板，它不太用，光抓沙发","planted":{"id":"d02-f8","kind":"fuzzy","key":"猫抓板","value":"瓦楞纸","supersedes":null,"valid_from":"turn17"}}
+{"turn":18,"role":"assistant","content":"把抓板挪到沙发旁边，或者撒点猫薄荷，通常就能纠正过来。","planted":null}
+{"turn":19,"role":"user","content":"楼下有家阿福宠物店，我有时在那儿买零食","planted":{"id":"d02-f9","kind":"fuzzy","key":"宠物店","value":"阿福宠物店","supersedes":null,"valid_from":"turn19"}}
+{"turn":20,"role":"assistant","content":"买零食看一眼配料表，幼猫避开含糖和含盐分的就行。","planted":null}
+{"turn":21,"role":"user","content":"对了，它大名其实叫布丁，咪咪是我随口叫的小名","planted":null}
+{"turn":22,"role":"assistant","content":"布丁这个名字好记。名字换着叫没关系，回应训练看重的是语气一致。","planted":null}
+{"turn":23,"role":"user","content":"猫窝花了 199 元，它偏不睡，非要睡纸箱","planted":{"id":"d02-f10","kind":"fuzzy","key":"猫窝价格","value":"199 元","supersedes":null,"valid_from":"turn23"}}
+{"turn":24,"role":"assistant","content":"猫对封闭空间更有安全感，纸箱不奇怪。把猫窝挪到角落它可能会用。","planted":null}
+{"turn":25,"role":"user","content":"猫砂换了，现在用的是皮蛋膨润土砂，除味比之前好","planted":{"id":"d02-f5b","kind":"mutable","key":"猫砂品牌","value":"皮蛋膨润土砂","supersedes":"N1 豆腐砂","valid_from":"turn25"}}
+{"turn":26,"role":"assistant","content":"膨润土结团更硬，除味确实好，代价是粉尘大一些，换砂时动作轻点。","planted":null}
+{"turn":27,"role":"user","content":"疫苗第二针改到 12 月 5 日了，医院那边排不开","planted":{"id":"d02-f4b","kind":"mutable","key":"疫苗计划","value":"第二针改到 12 月 5 日","supersedes":"首针后每三周一次","valid_from":"turn27"}}
+{"turn":28,"role":"assistant","content":"推后几天影响不大，别拖太久，三针之间间隔过长要重新算。","planted":null}
+{"turn":29,"role":"user","content":"我出差的时候是张姐过来喂，布丁还是幼猫，一天得喂两次","planted":{"id":"d02-f11","kind":"fuzzy","key":"帮忙喂猫的人","value":"张姐","supersedes":null,"valid_from":"turn29"}}
+{"turn":30,"role":"assistant","content":"有人上门喂最稳妥。把猫粮按次分好放好，她照着喂就不会过量。","planted":null}

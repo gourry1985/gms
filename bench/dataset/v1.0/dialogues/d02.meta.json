@@ -1,0 +1,11 @@
+{
+  "did": "d02",
+  "theme": "养猫",
+  "rounds": 30,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [3, 21] },
+    "paraphrase": { "turns": [1, 29] }
+  },
+  "license": "CC-BY-4.0"
+}
