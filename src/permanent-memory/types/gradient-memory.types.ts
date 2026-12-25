@@ -35,6 +35,20 @@ export interface ListConflictsParams {
   limit?: number;
 }
 
+/** W17（DfF T-02）：历史（已失效）条目取回参数 */
+export interface ListInvalidatedParams {
+  /** 可选：限定在某层内查找 */
+  layer_id?: string;
+  /** 可选：最多返回条数（默认 50） */
+  limit?: number;
+}
+
+/**
+ * W17（DfF T-02）：已失效条目（历史）视图项
+ * 保留 valid_from / invalidated_at 原值（不改写、不新增语义字段），仅附 layer_id 便于定位层级
+ */
+export type InvalidatedMemoryItem = GradientLayerItem & { layer_id: string };
+
 /**
  * 检索结果
  * 动态适配所有配置层级，不绑定具体层级数量与名称

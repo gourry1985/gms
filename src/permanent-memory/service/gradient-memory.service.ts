@@ -31,7 +31,12 @@ import {
   hasSupersedeMarker,
   isSupersedeDetectionEnabled,
 } from './supersede-detector.js';
-import type { ConflictPair, ListConflictsParams } from '../types/gradient-memory.types.js';
+import type {
+  ConflictPair,
+  ListConflictsParams,
+  ListInvalidatedParams,
+  InvalidatedMemoryItem,
+} from '../types/gradient-memory.types.js';
 
 /**
  * 梯度记忆业务层：配置驱动的多层级写入、检索、迁移、权重管理
@@ -246,6 +251,11 @@ export class GradientMemoryService {
       only_bottom?: boolean;
       filter_role?: 'user' | 'assistant';
       features?: MatchQueryFeatures;
+      /**
+       * W17（DfF T-02）：默认 false = 排除 invalidated_at 非空的已失效条目；
+       * true = 历史取回（含已失效条目，条目保留 valid_from / invalidated_at 原值）
+       */
+      include_invalidated?: boolean;
     }
   ): SearchResult {
     try {
@@ -304,6 +314,49 @@ export class GradientMemoryService {
       return limit >= 0 ? pairs.slice(0, limit) : pairs;
     } catch (err) {
       console.error('[GradientMemory] listConflicts 异常:', err);
+      return [];
+    }
+  }
+
+  /**
+   * W17（DfF T-02）：历史取回——列出已失效条目（invalidated_at 非空）
+   * - 服务层公开入口（不再只留在 store 层）；read-only
+   * - 条目保留 valid_from / invalidated_at 原值，另附 layer_id
+   * - 排序：invalidated_at 降序（最近失效在前），同值按 create_time 降序
+   * @param params layer_id 可选限定层；limit 可选最多返回条数（默认 50）
+   */
+  listInvalidated(params?: ListInvalidatedParams): InvalidatedMemoryItem[] {
+    try {
+      const config = this.store.getConfig();
+      const layerId = params?.layer_id;
+      const limit = params?.limit ?? 50;
+      const result: InvalidatedMemoryItem[] = [];
+
+      const collect = (layerConfigId: string): void => {
+        const layerStore = this.store.getLayerStore(layerConfigId);
+        if (!layerStore) return;
+        for (const it of layerStore.getList()) {
+          if (it.invalidated_at === undefined || it.invalidated_at === null) continue;
+          result.push({ ...it, layer_id: layerConfigId });
+        }
+      };
+
+      if (layerId) {
+        const layerConfig = config.layers.find((l) => l.layer_id === layerId);
+        if (layerConfig) collect(layerConfig.layer_id);
+      } else {
+        for (const layerConfig of config.layers) collect(layerConfig.layer_id);
+      }
+
+      result.sort((a, b) => {
+        const ai = a.invalidated_at ?? 0;
+        const bi = b.invalidated_at ?? 0;
+        if (bi !== ai) return bi - ai;
+        return b.create_time - a.create_time;
+      });
+      return limit >= 0 ? result.slice(0, limit) : result;
+    } catch (err) {
+      console.error('[GradientMemory] listInvalidated 异常:', err);
       return [];
     }
   }
@@ -711,6 +764,8 @@ export class GradientMemoryService {
       only_bottom?: boolean;
       filter_role?: 'user' | 'assistant';
       features?: MatchQueryFeatures;
+      /** W17（DfF T-02）：默认排除已失效条目；true = 历史取回 */
+      include_invalidated?: boolean;
       domain?: MemoryDomain;
     }
   ): SearchResult {
@@ -758,6 +813,8 @@ export class GradientMemoryService {
       only_bottom?: boolean;
       filter_role?: 'user' | 'assistant';
       features?: MatchQueryFeatures;
+      /** W17（DfF T-02）：默认排除已失效条目；true = 历史取回 */
+      include_invalidated?: boolean;
     }
   ): SearchResult {
     try {

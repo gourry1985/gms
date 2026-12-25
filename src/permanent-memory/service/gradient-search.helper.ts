@@ -134,6 +134,11 @@ export function searchAcrossLayers(
     only_bottom?: boolean;
     filter_role?: 'user' | 'assistant';
     features?: MatchQueryFeatures;
+    /**
+     * W17（DfF T-02）：默认 false = 只返回当前有效条目（invalidated_at 为空）；
+     * true = 历史取回（同时包含已失效条目），条目保留 valid_from / invalidated_at 原值
+     */
+    include_invalidated?: boolean;
   }
 ): SearchResult {
   const config = store.getConfig();
@@ -164,9 +169,18 @@ export function searchAcrossLayers(
   }
 
   const filterRole = options?.filter_role;
+  const includeInvalidated = options?.include_invalidated === true;
   const filtered = allScored.filter((item) => {
     if (item.score < config.min_relevance_score) return false;
     if (filterRole && item.memory.role !== filterRole) return false;
+    // W17（DfF T-02）：默认排除已失效条目（invalidated_at 非空）；include_invalidated=true 时保留
+    if (
+      !includeInvalidated &&
+      item.memory.invalidated_at !== undefined &&
+      item.memory.invalidated_at !== null
+    ) {
+      return false;
+    }
     return true;
   });
 
