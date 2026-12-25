@@ -232,7 +232,7 @@ def judge(q, answer):
     return "error"
 
 
-def run(system, subject_ids, run_id, sleep=0.0):
+def run(system, subject_ids, run_id, sleep=0.0, write_mode="user_only"):
     if system == "mem0":
         adapter = Mem0Adapter(run_id)
     elif system == "mindforge":
@@ -246,12 +246,17 @@ def run(system, subject_ids, run_id, sleep=0.0):
         questions = load_questions(did)
         scope = adapter.new_scope(did)
         user_turns = [t for t in turns if t["role"] == "user"]
-        print(f"[{system}] {did}: 写入 {len(user_turns)} 轮")
+        print(f"[{system}] {did}: 写入 {len(user_turns)} 轮（write_mode={write_mode}）")
         for i, t in enumerate(turns):
             if t["role"] != "user":
                 continue
-            nxt = turns[i + 1] if i + 1 < len(turns) and turns[i + 1]["role"] == "assistant" else None
-            text = t["content"] if nxt is None else f"用户：{t['content']}\n助手：{nxt['content']}"
+            if write_mode == "pair":
+                nxt = turns[i + 1] if i + 1 < len(turns) and turns[i + 1]["role"] == "assistant" else None
+                text = t["content"] if nxt is None else f"用户：{t['content']}\n助手：{nxt['content']}"
+            else:
+                # 统一口径：只喂用户说的话。助手回应是模型产出的复述，
+                # 不属于"用户记忆"，喂进去会让检索被复述文本稀释。
+                text = t["content"]
             try:
                 adapter.write(scope, text)
             except Exception as e:  # noqa: BLE001
@@ -325,11 +330,13 @@ def main():
     ap.add_argument("--subjects", default="all")
     ap.add_argument("--out", required=True)
     ap.add_argument("--run-id", default=None)
+    ap.add_argument("--write-mode", choices=["user_only", "pair"], default="user_only")
     args = ap.parse_args()
 
     run_id = args.run_id or time.strftime("%Y%m%d-%H%M%S")
     subs = subjects(args.subjects)
-    result = run(args.system, subs, run_id)
+    result = run(args.system, subs, run_id, write_mode=args.write_mode)
+    result["write_mode"] = args.write_mode
 
     out = pathlib.Path(args.out)
     if not out.is_absolute():
