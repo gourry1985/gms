@@ -2,7 +2,7 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [0.8.1] - 2026-12-25（未发布，开发中）
+## [0.8.1] - 2026-12-25
 
 质量加固（Q1–Q7，来自《代码质量与开源规范审查报告》提交 `3ea9944`）+ 外部 API 支持 + LLM 判定收口。
 

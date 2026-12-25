@@ -352,7 +352,7 @@ npx tsx examples/llm-memory-demo.ts
       name: './lib/dsh-plugin.js'
       config:
         greeting: 'GMS 梯度记忆系统已加载。'
-        version: '0.8.0'
+        version: '0.8.1'
 ```
 
 本地开发：`npm run build` 后重启 DSH。
