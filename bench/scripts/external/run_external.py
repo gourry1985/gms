@@ -269,7 +269,8 @@ def judge(q, answer):
 
 def run(system, subject_ids, run_id, sleep=0.0, write_mode="user_only",
         topk=DEFAULT_TOPK, fetch_n=DEFAULT_FETCH_N,
-        max_inject_chars=DEFAULT_MAX_INJECT_CHARS):
+        max_inject_chars=DEFAULT_MAX_INJECT_CHARS, topk_list=None):
+    topk_list = topk_list or [topk]
     if system == "mem0":
         adapter = Mem0Adapter(run_id)
     elif system == "mindforge":
@@ -303,34 +304,44 @@ def run(system, subject_ids, run_id, sleep=0.0, write_mode="user_only",
 
         for q in questions:
             try:
-                mems = adapter.query(scope, q["question"], fetch_n=fetch_n)
+                cands = adapter.query(scope, q["question"], fetch_n=fetch_n)
             except Exception as e:  # noqa: BLE001
                 print("  query error:", e, file=sys.stderr)
-                mems = []
-            mems = cap_injection(mems, topk=topk, max_chars=max_inject_chars)
-            answer = ollama_chat(answer_prompt(q["question"], mems))
-            verdict = judge(q, answer)
-            records.append(
-                {
-                    "did": did,
-                    "qid": q["qid"],
-                    "type": q["type"],
-                    "question": q["question"],
-                    "gold": q["gold"],
-                    "retrieved": mems,
-                    "answer": answer,
-                    "verdict": verdict,
-                    "history_turns_in_prompt": 0,
-                    "inject_items": len(mems),
-                    "inject_chars": sum(len(m) for m in mems),
-                }
-            )
-            print(f"  {q['qid']} [{q['type']}] -> {verdict}")
+                cands = []
+            # 成本曲线：一次召回、多条预算，避免为每个 topk 重跑一遍写入。
+            # 同一批候选按不同 topk 截断后各答一次，得到的分数差异只来自注入量。
+            for k in topk_list:
+                mems = cap_injection(cands, topk=k, max_chars=max_inject_chars)
+                answer = ollama_chat(answer_prompt(q["question"], mems))
+                verdict = judge(q, answer)
+                records.append(
+                    {
+                        "did": did,
+                        "qid": q["qid"],
+                        "type": q["type"],
+                        "question": q["question"],
+                        "gold": q["gold"],
+                        "retrieved": mems,
+                        "answer": answer,
+                        "verdict": verdict,
+                        "history_turns_in_prompt": 0,
+                        "topk": k,
+                        "inject_items": len(mems),
+                        "inject_chars": sum(len(m) for m in mems),
+                    }
+                )
+                print(f"  {q['qid']} [{q['type']}] topk={k} -> {verdict}")
     return {"system": adapter.name, "run_id": run_id, "records": records}
 
 
 def summarize(result):
     recs = result["records"]
+    inj = result.get("injection") or {}
+    topks = sorted({r.get("topk", inj.get("topk")) for r in recs}, key=lambda x: (x is None, x))
+
+    if len(topks) > 1:
+        return summarize_sweep(result, topks)
+
     by = {}
     for r in recs:
         by.setdefault(r["type"], []).append(r["verdict"])
@@ -375,6 +386,49 @@ def fmt(x):
     return "n/a" if x is None else f"{x * 100:.1f}%"
 
 
+def summarize_sweep(result, topks):
+    """成本曲线：每个 topk 档位的分数与实测注入量并排，成本轴用实测字符数。"""
+    recs = result["records"]
+
+    def metrics(sub):
+        by = {}
+        for r in sub:
+            by.setdefault(r["type"], []).append(r["verdict"])
+
+        def rate(accept, types_):
+            vs = [v for t in types_ for v in by.get(t, [])]
+            return sum(1 for v in vs if v in accept) / len(vs) if vs else None
+
+        chars = [r.get("inject_chars", 0) for r in sub]
+        items = [r.get("inject_items", 0) for r in sub]
+        return {
+            "n": len(sub),
+            "chars": sum(chars) / len(chars) if chars else 0,
+            "items": sum(items) / len(items) if items else 0,
+            "acc_core": rate({"correct"}, ["core", "mutable"]),
+            "acc_fuzzy": rate({"correct", "correct_hedged"}, ["fuzzy"]),
+            "hon": rate({"correct"}, ["absent"]),
+            "correct_all": sum(1 for r in sub if r["verdict"] == "correct") / len(sub) if sub else None,
+        }
+
+    lines = [
+        f"### {result['system']}（run {result['run_id']}）成本曲线",
+        "",
+        "同一批记忆、同一次召回，只改注入预算。成本列是实测注入字符数。",
+        "",
+        "| topk | 实测注入字符 | 实测条数 | 全题 correct | Acc_core | Acc_fuzzy(含允诺) | Hon |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for k in topks:
+        sub = [r for r in recs if r.get("topk") == k]
+        m = metrics(sub)
+        lines.append(
+            f"| {k} | {m['chars']:.0f} | {m['items']:.1f} | {fmt(m['correct_all'])} | "
+            f"{fmt(m['acc_core'])} | {fmt(m['acc_fuzzy'])} | {fmt(m['hon'])} |"
+        )
+    return "\n".join(lines)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--system", required=True, choices=["mem0", "mindforge"])
@@ -388,16 +442,20 @@ def main():
                     help="先向被测系统取多少条候选")
     ap.add_argument("--max-inject-chars", type=int, default=DEFAULT_MAX_INJECT_CHARS,
                     help="注入字符上限，与 GMS 的 max_inject_chars 同口径")
+    ap.add_argument("--topk-sweep", default="",
+                    help="成本曲线扫档，逗号分隔，如 1,3,8。一次召回、多条预算，各答一次")
     args = ap.parse_args()
 
     run_id = args.run_id or time.strftime("%Y%m%d-%H%M%S")
     subs = subjects(args.subjects)
+    topk_list = [int(x) for x in args.topk_sweep.split(",") if x.strip()] if args.topk_sweep else [args.topk]
     result = run(args.system, subs, run_id, write_mode=args.write_mode,
                  topk=args.topk, fetch_n=args.fetch_n,
-                 max_inject_chars=args.max_inject_chars)
+                 max_inject_chars=args.max_inject_chars, topk_list=topk_list)
     result["write_mode"] = args.write_mode
     result["injection"] = {
         "topk": args.topk,
+        "topk_list": topk_list,
         "fetch_n": args.fetch_n,
         "max_inject_chars": args.max_inject_chars,
     }
