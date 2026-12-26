@@ -2,9 +2,9 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]（W18，0.8.4 计划）
+## [Unreleased]（v0.8.4，待发布）
 
-零 LLM 路径可用性。**两处默认行为变更**：写入不再按触发词硬过滤，l1 匹配阈值下调。
+零 LLM 路径可用性 + 本地 LLM 调用统一封装。**两处默认行为变更**：写入不再按触发词硬过滤，l1 匹配阈值下调。
 
 ### Changed
 - **写入触发词从硬门槛改为打分**：`dialog_writer.trigger_mode` 默认 `'score'` —— 未命中 `trigger_keywords` 的内容不再被丢弃，仍然写入，但初始权重乘 `untriggered_weight_factor`（默认 0.7，70→49）；`exclude_keywords`（问候/情绪/无意义）仍为硬排除；设 `'gate'` 可回退为旧行为（未命中即 `trigger_filtered`）
@@ -17,16 +17,16 @@
 - `src/permanent-memory/config/retrieval-synonyms.ts`：33 组名词属性近义组，仅在切词检索 0 命中时兜底重试（并入 `core_keywords` 会摊薄内容维度分母，实测反而降低召回）
 - `dialog_writer.untriggered_weight_factor`、`addMemory({ weight_factor })`
 - 测试 `nollm-retrieval.test.ts`（8 项：权重打折、exclude 硬排除、gate 回退、切词/粗标签、`kw:` 前缀与不覆盖显式标签、`conflict_filter` 与永久实体交互、内部切词召回、迁移低权重先迁出）
-
-## [Unreleased]（E16，2026-12-26）
-
-本地 LLM 调用统一封装（不改默认行为；当前默认已关闭思考）。
+- `src/utils/local-llm-client.ts`：本地 LLM 调用统一出口（`openAiCompatibleChat` 固定 `reasoning_effort: 'none'`；`ollamaNativeChat` 固定 `think: false`；白名单字段 + `EmptyAnswerError` 空答案保护），`SemanticExtractor` 与 `local-model-bootstrap` 预热改走此出口
+- 测试 `local-llm-client.test.ts`（6 项：两个接口正确字段、调用方不可覆盖、OpenAI/原生空答案保护、SemanticExtractor 走统一出口）
 
 ### Removed
-- 移除 `SemanticExtractorConfig.enable_thinking` 配置项（取消“使用方开启思考”的路径）；思考关闭字段只由统一出口按接口写死：OpenAI 兼容 `/v1/chat/completions` → `reasoning_effort: 'none'`，原生 `/api/chat` → `think: false`。
-- 新增 `src/utils/local-llm-client.ts` 统一出口，并加空答案保护（`EmptyAnswerError`，带 `finish_reason` / 内容长度）。
+- 移除 `SemanticExtractorConfig.enable_thinking` 配置项（取消“使用方开启思考”的路径）；思考关闭字段只由统一出口按接口写死：OpenAI 兼容 `/v1/chat/completions` → `reasoning_effort: 'none'`，原生 `/api/chat` → `think: false`
 
 ## [0.8.2] - 2026-12-25（未发布）
+
+> 未发布，内容并见 0.8.4
+
 
 上下文切片优化：语义特征注入（可选、默认关闭、失败降级）+ 保守同源合并（默认关闭）。本次不含 token 使用量采集（已移除，见下）。
 

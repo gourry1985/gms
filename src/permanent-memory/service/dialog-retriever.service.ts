@@ -7,7 +7,6 @@ import type { ConfidenceAdapterService } from './confidence-adapter.service.js';
 import type { GradientMemoryService } from './gradient-memory.service.js';
 import { tokenizeQuery } from './query-tokenizer.js';
 import { expandQuerySynonyms } from '../config/retrieval-synonyms.js';
-import { buildRetrievalQueryFeatures } from './query-feature-merge.js';
 
 export class DialogRetrieverService {
   private gradientService: GradientMemoryService;
@@ -101,35 +100,56 @@ ${adaptedResult.usage_guideline}`;
       // W18（v0.8.4 / 零 LLM 路径）：系统内部用切词构造 core_keywords。
       // W19（查询扩展方案 A）：传入 LLM features 时，core_keywords 取「切词 ∪ 经 input.includes 过滤的 LLM 词」，
       // 扩展只做加法；synonyms 保留在 synonyms 字段（只进实体/分类维度，不进内容分母）。
+      // 方案 C（双路召回合并）：有 LLM features 时，用切词 features 与 LLM features 各检索一次，
+      // 在 gradient 层同一趟分层打分中按 memory_id 取较高 score 合并去重（不稀释内容分母）。
       const tokens = tokenizeQuery(input);
-      const merged = buildRetrievalQueryFeatures(input, options?.features);
-      const baseTokens = tokens;
-      const baseFeatures: MatchQueryFeatures = merged.features;
+      const tokenFeatures: MatchQueryFeatures = {
+        raw_keyword: input,
+        core_keywords: tokens,
+        synonyms: [],
+        related_entities: [],
+      };
+      let searchResult;
       if (options?.features) {
-        console.debug(
-          `[DialogRetriever] query-keyword-merge tokens=${merged.stats.tokenCount} llm_requested=${merged.stats.requestedLlmCount} llm_kept=${merged.stats.keptLlmCount} union=${merged.stats.unionCount} growth=${(merged.stats.growthRatio * 100).toFixed(1)}%`
+        const llmFeatures: MatchQueryFeatures = {
+          ...options.features,
+          raw_keyword: options.features.raw_keyword || input,
+          core_keywords: options.features.core_keywords ?? [],
+          synonyms: options.features.synonyms ?? [],
+          related_entities: options.features.related_entities ?? [],
+        };
+        searchResult = this.scheduler.search(
+          input,
+          config.default_recall_count,
+          tokenFeatures,
+          llmFeatures
         );
-      }
-      let searchResult = this.scheduler.search(input, config.default_recall_count, baseFeatures);
-      // L1 近义映射：仅在切词检索无命中时作为兜底（避免把同义组塞进 core_keywords 摊薄分母）；
-      // 只做同义词组的扩展检索，不做动词推断/不改阈值。
-      if (searchResult.total === 0 && !options?.features) {
-        const synonyms = expandQuerySynonyms(input);
-        if (synonyms.length > 0) {
-          const expandedFeatures: MatchQueryFeatures = {
-            raw_keyword: input,
-            core_keywords: Array.from(new Set([...baseTokens, ...synonyms])),
-            synonyms: [],
-            related_entities: [],
-          };
-          const retried = this.scheduler.search(
-            input,
-            config.default_recall_count,
-            expandedFeatures
-          );
-          if (retried.total > 0) searchResult = retried;
+        console.debug(
+          `[DialogRetriever] query-dual-path tokens=${tokens.length} llm_core=${llmFeatures.core_keywords!.length} llm_syn=${llmFeatures.synonyms!.length} llm_rel=${llmFeatures.related_entities!.length} merged=${searchResult.total}`
+        );
+      } else {
+        searchResult = this.scheduler.search(input, config.default_recall_count, tokenFeatures);
+        // L1 近义映射：仅在切词检索无命中时作为兜底（避免把同义组塞进 core_keywords 摊薄分母）；
+        // 只做同义词组的扩展检索，不做动词推断/不改阈值。
+        if (searchResult.total === 0) {
+          const synonyms = expandQuerySynonyms(input);
+          if (synonyms.length > 0) {
+            const expandedFeatures: MatchQueryFeatures = {
+              raw_keyword: input,
+              core_keywords: Array.from(new Set([...tokens, ...synonyms])),
+              synonyms: [],
+              related_entities: [],
+            };
+            const retried = this.scheduler.search(
+              input,
+              config.default_recall_count,
+              expandedFeatures
+            );
+            if (retried.total > 0) searchResult = retried;
+          }
         }
       }
+
       const adaptedResult = this.confidenceAdapter.adaptResult(searchResult);
 
       // force 模式下无命中时返回空文本（不返回「未检索到」兜底）

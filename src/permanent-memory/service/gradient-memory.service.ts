@@ -296,6 +296,8 @@ export class GradientMemoryService {
        * true = 历史取回（含已失效条目，条目保留 valid_from / invalidated_at 原值）
        */
       include_invalidated?: boolean;
+      /** 方案 C（双路召回）：第二套查询特征，两路分层打分后按 score 取高合并去重 */
+      secondary_features?: MatchQueryFeatures;
     }
   ): SearchResult {
     try {

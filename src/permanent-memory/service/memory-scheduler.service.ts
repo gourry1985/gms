@@ -33,7 +33,12 @@ export class MemorySchedulerService {
    * @param top_n 召回数量上限
    * @param features 可选：语义扩展特征（v0.8.0 起透传给梯度检索）
    */
-  search(query: string, top_n?: number, features?: MatchQueryFeatures): UnifiedSearchResult {
+  search(
+    query: string,
+    top_n?: number,
+    features?: MatchQueryFeatures,
+    secondaryFeatures?: MatchQueryFeatures
+  ): UnifiedSearchResult {
     const config = this.gradientService.getConfig();
     const finalTopN = top_n ?? config.scheduler.default_recall_top_n;
     const keyword = query.trim();
@@ -50,8 +55,13 @@ export class MemorySchedulerService {
     const permanentResults = this.permanentService.searchEntities(keyword);
 
     // 透传 features（v0.8.0）：条件构造 options，避免 exactOptionalPropertyTypes 下传 features: undefined
-    const searchOptions: { features?: MatchQueryFeatures } = {};
+    // 方案 C（双路召回）：secondaryFeatures 非空时，gradient 层按两套特征各打分一次合并
+    const searchOptions: {
+      features?: MatchQueryFeatures;
+      secondary_features?: MatchQueryFeatures;
+    } = {};
     if (features !== undefined) searchOptions.features = features;
+    if (secondaryFeatures !== undefined) searchOptions.secondary_features = secondaryFeatures;
     const gradientResult = this.gradientService.search(query, searchOptions);
 
     const permanentItems = permanentResults.map((item) => this.mapPermanentToUnified(item));
