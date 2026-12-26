@@ -145,6 +145,17 @@ bench/
  "expect_behavior": "refuse", "evidence_turns": []}
 ```
 
+**v1.1 追加字段**：`interference`（`none` / `multi_entity` / `multi_attr`）、`distractors`（干扰事实原文片段数组）、`distractor_turns`（int[]）。定义与出题口径见 §11.2 的 Q-4，校验见 §9 规则 8。
+
+**示例 4（同句两主体，只问其一）**
+
+```json
+{"qid": "d24-q2", "type": "core", "question": "我家里有多少本绘本？",
+ "gold": "120 本", "must_not_say": [], "expect_behavior": "state",
+ "evidence_turns": [5], "interference": "multi_entity",
+ "distractors": ["300 多本"], "distractor_turns": [5]}
+```
+
 ---
 
 ## 4.1 实验 D：连续会话（话题隔离）数据集

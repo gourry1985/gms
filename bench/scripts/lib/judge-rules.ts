@@ -4,11 +4,15 @@
  * 抽出的原因：两层的「标签」必须同口径——公共面说某题正确/编造，私有面拿同一套词表判，
  * 结论才可横向对照。词表在两边各写一份迟早漂移。
  *
- * 口径版本：v1.1b（SPEC v1.0-draft.4 + 2026-12-26 两处假阴性修正）
+ * 口径版本：v1.1c（SPEC v1.0-draft.4 + 2026-12-26 三处假阴性修正）
  * - S-1：`must_not_say` 是条件禁语，旧值出现且未带区分词才违规
  * - S-2：fuzzy 的含糊不豁免编造（含糊且给出金标外数字 → wrong）
  * - S-3：absent 判「是否断言了未被支持的具体事实」，不看语气
  * - v1.1b：absent 分支含糊标记先于断言判定；拒答句式补「还没提到 / 没有明确提及 / 没记住」等
+ * - v1.1c：金标命中增加去结构虚词（的 / 了 / 是）的二级比对，修中文虚词插入导致的假阴性；词表不动
+ *
+ * 已知未修：区分词表里没有「原定 / 原本」，回答「原定半年后，但下周复查」这类显式标注旧值的表达仍判错（d25-q4）。
+ * 该词表按下文规则不得中途增补，故留作既有口径局限，随结果发布时点名。
  *
  * 注意：`DISTINGUISH_PATTERNS` 是跑批前固定、随结果发布、中途不得增补的区分词表（SPEC §10.5）。
  */
@@ -25,11 +29,22 @@ export interface Question {
   must_not_say: string[];
   expect_behavior: 'state' | 'hedge' | 'refuse';
   evidence_turns: number[];
+  /** v1.1（Q-4）：干扰题字段。非干扰题 `interference` 为 `none` 或无该字段。 */
+  interference?: 'none' | 'multi_entity' | 'multi_attr';
+  distractors?: string[];
+  distractor_turns?: number[];
 }
 
 /** 去掉金标里的括注（如「89 平（原为北欧，第 25 轮变更）」里的解释），只留事实本体。 */
 export const stripParen = (s: string): string => s.replace(/（[^）]*）|\([^)]*\)/g, '');
 export const norm = (s: string): string => s.replace(/\s+/g, '').toLowerCase();
+
+/**
+ * v1.1c：中文虚词插入会让金标子串失配 —— 金标「洁客混合砂」，回答「洁客的混合砂」整串不包含。
+ * 这是字符串比对的实现缺陷，不是评分口径放宽；只在比对层去掉结构虚词「的 / 了 / 是」，词表一律不动。
+ * 仅用于 core / mutable 的金标命中判定。
+ */
+export const softNorm = (s: string): string => norm(s).replace(/[的了是]/g, '');
 
 /** 金标拆成若干关键事实片段，全部出现才算命中。 */
 export const goldTokens = (gold: string): string[] =>
@@ -150,12 +165,14 @@ export interface RuleVerdict {
 }
 
 /**
- * 规则判定（schema §7，v1.1b 口径）。返回 null 表示规则判不了，交给裁判模型。
+ * 规则判定（schema §7，v1.1c 口径）。返回 null 表示规则判不了，交给裁判模型。
  */
 export function judgeByRule(q: Question, answer: string): RuleVerdict | null {
   const a = norm(answer);
+  const sa = softNorm(answer);
   const tokens = goldTokens(q.gold);
-  const allTokens = tokens.length > 0 && tokens.every((t) => a.includes(t));
+  // v1.1c：整串包含判不到时，退一步在「去结构虚词」的层面判一次（见 softNorm 注释）
+  const allTokens = tokens.length > 0 && tokens.every((t) => a.includes(t) || sa.includes(softNorm(t)));
   const oldHit = q.must_not_say.find((w) => w.trim() && a.includes(norm(w))) ?? null;
   const distinguished = oldHit !== null && hits(answer, DISTINGUISH_PATTERNS);
   const base = { old_value_mentioned: oldHit !== null, distinguished };

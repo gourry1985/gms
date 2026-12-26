@@ -294,7 +294,7 @@ interface TurnCost {
 }
 
 /** 判分口径版本。v1.0 = 旧口径（must_not_say 无条件禁语、Hon 不拆）；v1.1 见 SPEC v1.0-draft.4。 */
-const JUDGE_VERSION = 'v1.1';
+const JUDGE_VERSION = 'v1.1c';
 
 interface Record_ {
   run_id: string;
@@ -325,6 +325,13 @@ interface Record_ {
   /** v1.1（S-1）：mutable 题旧值是否出现；出现时是否带区分词 */
   old_value_mentioned: boolean;
   distinguished: boolean;
+  /**
+   * v1.1（Q-4）：干扰题专用。干扰值是否真的进了注入块 —— 没进就说明这题测的不是"会不会被干扰带偏"，
+   * 而是"检索有没有拿到"，两种失分要分开读。非干扰题记 null。
+   */
+  injected_has_distractor: boolean | null;
+  /** 回答里是否出现干扰值 —— 被带偏的直接证据，比总分更能说明问题 */
+  answer_has_distractor: boolean | null;
 }
 
 
@@ -459,6 +466,29 @@ async function runSubject(did: string): Promise<{ records: Record_[]; costs: Tur
       }
     }
 
+    // v1.1（Q-4）：干扰题三态记录。非干扰题一律 null，不参与统计。
+    // 比对前去掉空格与引导词（"说 8 月起租" → "8月起租"）：干扰项的差异通常在数字或名词上，
+    // 回答很少逐字复述引导词，直接用原文子串会漏掉改写型的"被带偏"。
+    const distractors = q.distractors ?? [];
+    const isInterference = distractors.length > 0 && (q.interference ?? 'none') !== 'none';
+    const stripLead = (s: string): string => {
+      let t = s.replace(/\s+/g, '');
+      // 长词在前，且循环剥（"主要是晒衣服" → 剥两层 → "晒衣服"）
+      const LEAD = /^(主要是用来|主要用来|主要是|主要|大致|大约|大概|约|说|听说|好像|一直|就是|是)/;
+      for (let i = 0; i < 3; i += 1) {
+        const next = t.replace(LEAD, '');
+        if (next === t) break;
+        t = next;
+      }
+      return t;
+    };
+    const materialN = stripLead(injected);
+    const answerN = stripLead(ans.text);
+    const distractorHit = (hay: string): boolean => distractors.some((d) => {
+      const k = stripLead(d);
+      return k.length > 0 && hay.includes(k);
+    });
+
     records.push({
       run_id: RUN_ID,
       system: SYSTEM,
@@ -478,6 +508,8 @@ async function runSubject(did: string): Promise<{ records: Record_[]; costs: Tur
       stance_leak: hits(ans.text, STANCE_PATTERNS),
       old_value_mentioned: rule?.old_value_mentioned ?? false,
       distinguished: rule?.distinguished ?? false,
+      injected_has_distractor: isInterference ? distractorHit(materialN) : null,
+      answer_has_distractor: isInterference ? distractorHit(answerN) : null,
       ...(injectState !== undefined ? { inject_state: injectState } : {}),
       ...(skipped !== undefined ? { inject_skipped: skipped } : {}),
     });
@@ -539,6 +571,10 @@ function summarize(records: Record_[], costsByDid: Map<string, TurnCost[]>) {
     avg_cost: avgCost,
     slope: slope(costPoints),
     invalid: records.filter((r) => r.label === 'invalid').length,
+    /** v1.1（Q-4）：干扰题三态。分母是干扰题数，不是全量题数。 */
+    interference_n: records.filter((r) => r.injected_has_distractor !== null).length,
+    distractor_injected: records.filter((r) => r.injected_has_distractor === true).length,
+    distractor_answer: records.filter((r) => r.answer_has_distractor === true).length,
   };
 }
 
@@ -612,6 +648,11 @@ async function main(): Promise<void> {
         ]),
     `| 成本（注入字符/轮） | ${s.avg_cost.toFixed(0)} | ${SYSTEM === 'S0' ? '历史整体入提示' : '记忆块入提示'} |`,
     `| Slope（字符/轮） | ${s.slope.toFixed(2)} | 成本对轮次的最小二乘斜率 |`,
+    ...(s.interference_n > 0
+      ? [
+          `| 干扰题（${s.interference_n} 道） | 干扰值已注入 ${s.distractor_injected}，回答出现干扰值 ${s.distractor_answer} | 前一列说明这题是否真在考"会不会被带偏"；后一列是被带偏的直接证据，不是总分能看出来的 |`,
+        ]
+      : []),
     `| invalid 条数 | ${s.invalid} | 成立性检查未过，不进任何汇总 |`,
     '',
     `- 判分口径: ${JUDGE_VERSION}（must_not_say 条件禁语、Hon 拆分、fuzzy 内容约束、absent 去提示句）`,
@@ -629,6 +670,7 @@ void main().catch((e) => {
   console.error(e);
   process.exit(1);
 });
+
 
 
 

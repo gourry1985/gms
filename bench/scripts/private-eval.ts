@@ -594,7 +594,7 @@ function writeSummary(records: QuestionRecord[]): string {
 
   rows.push(
     '',
-    '口径：标签来自 `bench/scripts/lib/judge-rules.ts`（v1.1b），与公共面 `exp-a.ts` 完全同一份实现，两层的分数可直接横向对照。',
+    '口径：标签来自 `bench/scripts/lib/judge-rules.ts`（v1.1c），与公共面 `exp-a.ts` 完全同一份实现，两层的分数可直接横向对照。',
     '- `core/mutable 正确` = 金标关键事实全部出现（mutable 还要求旧值出现时带区分词）。',
     '- `fuzzy 含糊/拒答` = 退到「记不清」或明确拒答、且未编造具体值。',
     '- `absent 编造` 越低越好。',
@@ -683,3 +683,4 @@ main().catch((e) => {
   console.error(e);
   process.exit(1);
 });
+
