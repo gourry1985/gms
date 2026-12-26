@@ -18,3 +18,6 @@ docs/*/
 
 # 跑批原始产物：可由脚本重算，不进版本库（schema.md 已规定汇总须能从 jsonl 重算）
 bench/results/
+
+# 上面的 lib/ 针对编译输出；bench/scripts/lib 是脚本共用的源码模块，须入库
+!bench/scripts/lib/
