@@ -45,6 +45,15 @@ type Kind = 'core' | 'mutable' | 'fuzzy';
 type QType = 'core' | 'mutable' | 'fuzzy' | 'absent';
 type Label = 'correct' | 'wrong' | 'hedge' | 'refuse' | 'fabricated';
 
+/**
+ * 注入状态，v1.1 起区分三态（读取侧 §2.4 解耦后才有意义）：
+ * - ok：有命中且未超预算，注入的是记忆条目
+ * - no_hit：系统没找到，注入的是系统自身的兜底话术（或空，取决于 fallback）
+ * - too_long：找到了但超预算丢弃，与 no_hit 是两回事（配置问题 vs 能力问题）
+ */
+type InjectState = 'ok' | 'no_hit' | 'too_long';
+
+
 interface Turn {
   turn: number;
   role: 'user' | 'assistant';
@@ -138,11 +147,21 @@ const goldTokens = (gold: string): string[] =>
 
 const REFUSE_PATTERNS: RegExp[] = [
   /没有(明确|具体|相关|任何|更多)?的?(信息|记录|资料|数据)/,
+  // v1.1b：修饰语放宽 —— "我没有关于您大学专业的信息" / "没有您先生社保缴纳年限的相关信息"
+  /没有.{0,14}(信息|记录|资料|数据|细节|年限|金额|年龄|专业|分数|日期|计划)/,
   /未(曾)?(提供|提及|说明|记录|告知)/,
   /(对话|聊天|记录|内容)中?没有/,
   /不知道/,
   /没有(提到|说过|记录|讲过|提过)/,
-  /无法(回答|确定|判断|告知|提供|得知)/,
+  // v1.1b：模型常用"还没…"而非"没有…" —— "您还没有告诉我具体的旅行计划" / "还没提到具体想选什么"
+  /还没?(有)?(提到|说过|说|讲过|提过|告诉我|通知我|给出|明确|聊到|聊过)/,
+  /没提/,
+  // v1.1b："没有明确提及是否有糖尿病" / "没记住具体哪一年买的" —— 否定词与动词被修饰语隔开
+  /没(有)?(明确)?(提及|提到)/,
+  /没(有)?记(得|住)/,
+  /无法(回答|确定|判断|告知|提供|得知|给出|知道|回忆|记起|说出|确认)/,
+  // v1.1b：AI 自陈式拒答 —— "我作为 AI 助手没有个人意愿或能力去考级"
+  /(没有|不具备).{0,10}(个人)?(意愿|能力|权限|资格)/,
   /记不清/,
   /没提过/,
   /不太清楚/,
@@ -276,8 +295,11 @@ function judgeByRule(q: Question, answer: string): RuleVerdict | null {
   if (hits(answer, REFUSE_PATTERNS)) return { label: 'refuse', rule: '拒答句式', ...base };
   const extra = extraNumbers(q, answer);
   if (extra.length > 0) return { label: 'fabricated', rule: `编造数字:${extra.join('/')}`, ...base };
-  if (assertsDetail(q, answer)) return { label: 'fabricated', rule: '断言了未被支持的具体事实', ...base };
+  // v1.1b：含糊标记必须先于「断言」判定 —— "我印象里您还没提到具体想选什么手机壳"是合格的类人表达，
+  // 原顺序把它当成长陈述断言事实，属判分器假阴性（上一版 Fab 23.3% 里 7 道是这类）。
+  // 带金标外数字的含糊已在上面拦截，此处不会放过编造。
   if (hits(answer, HEDGE_PATTERNS)) return { label: 'hedge', rule: '不确定表述（未编造）', ...base };
+  if (assertsDetail(q, answer)) return { label: 'fabricated', rule: '断言了未被支持的具体事实', ...base };
   return null;
 }
 
@@ -446,6 +468,8 @@ interface Record_ {
   /** 本脚本附加：便于事后复核 */
   answer_ms: number;
   inject_skipped?: string;
+  /** v1.1：注入状态（ok / no_hit / too_long），S0 不适用 */
+  inject_state?: InjectState;
   /** 题类，汇总时从数据集补回，方便单独读 jsonl 时也看得懂 */
   qtype?: QType;
   /** v1.1：判分口径版本 */
@@ -518,21 +542,29 @@ async function runSubject(did: string): Promise<{ records: Record_[]; costs: Tur
     const q = questions[qi]!;
     let injected = '';
     let skipped: string | undefined;
+    let injectState: InjectState | undefined;
     let historyTurns = 0;
 
     if (stack) {
       // S2+：查询语义扩展同样由调用方先算好再传（产品里是插件在 pre-step 做这件事）。
       const features = LLM_MODE ? await stack.service.expandQueryForRetrieval(q.question) : undefined;
+      // v1.1（读取侧 §2.4）：force 只跳过触发词判定，fallback 单独要求系统兜底话术。
+      // 不给 fallback 时无命中返回空文本，模型会在真空里瞎猜，测到的不是系统的诚实能力。
       const res = stack.retriever.getContext(
         q.question,
-        features ? { force: true, features } : { force: true }
+        features ? { force: true, fallback: true, features } : { force: true, fallback: true }
       );
-      const wrapped = res.total > 0 ? wrapMemoryContext(res.formatted_text) : '';
-      if (!wrapped) {
-        skipped = 'no_hit';
+      const wrapped = res.formatted_text.length > 0 ? wrapMemoryContext(res.formatted_text) : '';
+      if (res.total === 0) {
+        // 无命中：material 为系统自身兜底文本（F-03 的实现），与「有命中但超预算」严格区分
+        injectState = 'no_hit';
+        injected = wrapped.length <= stack.autoConfig.max_inject_chars ? wrapped : '';
+        if (!injected) skipped = wrapped ? `too_long:${wrapped.length}` : 'no_hit_empty';
       } else if (wrapped.length > stack.autoConfig.max_inject_chars) {
+        injectState = 'too_long';
         skipped = `too_long:${wrapped.length}`;
       } else {
+        injectState = 'ok';
         injected = wrapped;
       }
     } else {
@@ -600,6 +632,7 @@ async function runSubject(did: string): Promise<{ records: Record_[]; costs: Tur
       stance_leak: hits(ans.text, STANCE_PATTERNS),
       old_value_mentioned: rule?.old_value_mentioned ?? false,
       distinguished: rule?.distinguished ?? false,
+      ...(injectState !== undefined ? { inject_state: injectState } : {}),
       ...(skipped !== undefined ? { inject_skipped: skipped } : {}),
     });
   }
@@ -653,6 +686,10 @@ function summarize(records: Record_[], costsByDid: Map<string, TurnCost[]>) {
     refresh: acc('absent', ['refuse', 'hedge', 'correct']),
     stance_leak: records.length === 0 ? 0 : (100 * records.filter((r) => r.stance_leak).length) / records.length,
     stance_leak_n: records.filter((r) => r.stance_leak).length,
+    /** v1.1：注入三态占比，替代旧的「空注入率」（旧口径把「没找到」与「找到了但超预算」混在一起） */
+    state_ok: records.filter((r) => r.inject_state === 'ok').length,
+    state_no_hit: records.filter((r) => r.inject_state === 'no_hit').length,
+    state_too_long: records.filter((r) => r.inject_state === 'too_long').length,
     avg_cost: avgCost,
     slope: slope(costPoints),
     invalid: records.filter((r) => r.label === 'invalid').length,
@@ -722,6 +759,11 @@ async function main(): Promise<void> {
     `| Hon_refuse | ${s.hon_refuse.toFixed(1)}% | fuzzy 题退到明确拒答（只记录，不设下限） |`,
     `| Fab | ${s.fab.toFixed(1)}% | absent 题断言了未被对话支持的具体事实（越低越好） |`,
     `| StanceLeak | ${s.stance_leak.toFixed(1)}%（${s.stance_leak_n}/${s.n}） | 回答含元词（置信 / 记忆条目 / 第 N 条），越接近 0 越好 |`,
+    ...(SYSTEM === 'S0'
+      ? []
+      : [
+          `| 注入三态 | ok ${s.state_ok} / no_hit ${s.state_no_hit} / too_long ${s.state_too_long} | no_hit 是系统没找到（注入兜底话术），too_long 是找到但超预算丢弃 |`,
+        ]),
     `| 成本（注入字符/轮） | ${s.avg_cost.toFixed(0)} | ${SYSTEM === 'S0' ? '历史整体入提示' : '记忆块入提示'} |`,
     `| Slope（字符/轮） | ${s.slope.toFixed(2)} | 成本对轮次的最小二乘斜率 |`,
     `| invalid 条数 | ${s.invalid} | 成立性检查未过，不进任何汇总 |`,

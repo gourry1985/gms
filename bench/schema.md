@@ -322,7 +322,7 @@ Cost_t   = 第 t 轮注入字符数；Slope = 线性回归斜率
 | # | 改动 | 说明 |
 | --- | --- | --- |
 | Q-1 | 新增 `answer_form` 字段，取值 `state` / `state_new` / `state_revision` / `hedge` / `refuse` / `admit_forget` | 现 `expect_behavior` 只有三值，无法表达“修订表述”与“承认遗忘” |
-| Q-2 | 新增题型 `forgotten`：问“确实说过、且已被容量淘汰或提纯丢失”的事，`answer_form = admit_forget` | 现在 absent 全是“从未提及”，DfF 的“可遗忘”无对话数据承载 |
+| Q-2 | ~~新增题型 `forgotten`~~ **移出 v1.1**：出题须先证明"这条确实说过、确实已被淘汰"，而当前实现没有被动淘汰的持久记录（2026-12-26 工程侧回执 §6.3：`evictLowest` 物理删除、`audit_log` 默认关闭且只打 console、无 tombstone）。无法证明的题会出成假题。改由**实验 C**（主动遗忘：写入 → 触发遗忘 → 再问）覆盖"可遗忘"，不依赖被动淘汰记录 | 详见 `handoff/2026-12-26-eval-adaptation-readside.md` §7.2 |
 | Q-3 | 可选新增题型 `challenged`（用户说“你记错了”后的核对反应）与 `time_ref`（“上个月你说的是…”） | 人类记忆的常见形态，当前零覆盖 |
 
 ### 12.3 记忆条目侧的态度字段（供私有面材料与注入块使用）
