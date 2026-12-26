@@ -63,6 +63,17 @@ export interface SearchResult {
 }
 
 /**
+ * T-04（v0.8.5 / SPEC SHOULD）：时间点历史查询结果
+ * - as_of: 查询的绝对时间点（毫秒时间戳）
+ * - historical: true 表示这是历史视图（非现状）；是否注入/如何提示由调用方决定
+ * - 条目保留 valid_from / invalidated_at 原值，由调用方按需判断
+ */
+export type AsOfSearchResult = SearchResult & {
+  as_of: number;
+  historical: true;
+};
+
+/**
  * 全量容量快照
  * 动态适配所有配置层级，自动统计每层状态
  */

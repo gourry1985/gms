@@ -36,7 +36,41 @@ import type {
   ListConflictsParams,
   ListInvalidatedParams,
   InvalidatedMemoryItem,
+  AsOfSearchResult,
 } from '../types/gradient-memory.types.js';
+
+/** T-04（v0.8.5）：asOf 非法（非有限数字 / 非法日期 / 非绝对时间字符串）时抛出，不静默返回空结果 */
+export class InvalidAsOfError extends Error {
+  readonly input: unknown;
+  constructor(input: unknown, message?: string) {
+    super(message ?? `Invalid asOf time: ${String(input)}`);
+    this.name = 'InvalidAsOfError';
+    this.input = input;
+  }
+}
+
+/**
+ * 解析 asOf 为毫秒时间戳（只收绝对时间：number(ms) / Date / 可被 Date.parse 识别的字符串）。
+ * 非法 → 抛 InvalidAsOfError。
+ */
+export function parseAsOfTimestamp(asOf: number | string | Date): number {
+  let ms: number;
+  if (typeof asOf === 'number') {
+    ms = asOf;
+  } else if (asOf instanceof Date) {
+    ms = asOf.getTime();
+  } else if (typeof asOf === 'string') {
+    const s = asOf.trim();
+    if (!s) throw new InvalidAsOfError(asOf, 'Invalid asOf time: empty string');
+    ms = Date.parse(s);
+  } else {
+    throw new InvalidAsOfError(asOf);
+  }
+  if (!Number.isFinite(ms)) {
+    throw new InvalidAsOfError(asOf, `Invalid asOf time: ${String(asOf)}`);
+  }
+  return ms;
+}
 
 /**
  * 梯度记忆业务层：配置驱动的多层级写入、检索、迁移、权重管理
@@ -281,6 +315,54 @@ export class GradientMemoryService {
   }
 
   // ========== X-02（DfF-Spec，W15）：结构化矛盾对 ==========
+
+  // ========== T-04（v0.8.5 / SPEC SHOULD）：时间点历史查询 ==========
+
+  /**
+   * 查询某个绝对时间点 asOf 的有效事实（历史视图）。
+   * 有效区间 [from, to)：from = valid_from ?? create_time，to = invalidated_at ?? ∞；
+   * asOf == from 视为有效，asOf == to 视为已失效（不返回）。
+   * 返回 SearchResult + as_of + historical:true；条目保留 valid_from / invalidated_at 原值。
+   * 非法 asOf 抛 InvalidAsOfError；检索过程异常仍按既有风格返回空结果（带 as_of/historical）。
+   * 只做通用域；options.features 透传给检索（查询扩展特征不丢）。
+   */
+  searchAsOf(
+    query: string,
+    asOf: number | string | Date,
+    options?: {
+      top_n?: number;
+      only_bottom?: boolean;
+      filter_role?: 'user' | 'assistant';
+      features?: MatchQueryFeatures;
+    }
+  ): AsOfSearchResult {
+    // 非法 asOf 必须抛出（不能被下面的整体 catch 吞成空结果）
+    const asOfTs = parseAsOfTimestamp(asOf);
+    try {
+      const start = performance.now();
+      const searchOptions: {
+        top_n?: number;
+        only_bottom?: boolean;
+        filter_role?: 'user' | 'assistant';
+        features?: MatchQueryFeatures;
+        as_of: number;
+      } = { as_of: asOfTs };
+      if (options?.top_n !== undefined) searchOptions.top_n = options.top_n;
+      if (options?.only_bottom !== undefined) searchOptions.only_bottom = options.only_bottom;
+      if (options?.filter_role !== undefined) searchOptions.filter_role = options.filter_role;
+      if (options?.features !== undefined) searchOptions.features = options.features;
+      const result = searchAcrossLayers(this.store, query, searchOptions);
+      const conflicts = this.detectSearchConflicts(result.items);
+      if (conflicts) result.conflicts = conflicts;
+      this.metrics.inc('search_general');
+      this.metrics.recordSearch(performance.now() - start);
+      return { ...result, as_of: asOfTs, historical: true };
+    } catch (err) {
+      this.metrics.inc('internal_error');
+      console.error('[GradientMemory] searchAsOf 异常:', err);
+      return { total: 0, items: [], layer_counts: {}, as_of: asOfTs, historical: true };
+    }
+  }
 
   /** 仅对检索命中条目做两两冲突检测；无冲突返回 undefined（不输出 conflicts 键） */
   private detectSearchConflicts(items: GradientLayerItem[]): ConflictPair[] | undefined {

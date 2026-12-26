@@ -139,6 +139,13 @@ export function searchAcrossLayers(
      * true = 历史取回（同时包含已失效条目），条目保留 valid_from / invalidated_at 原值
      */
     include_invalidated?: boolean;
+    /**
+     * T-04（v0.8.5 / SPEC SHOULD）：时间点历史查询的绝对时间（ms）。
+     * 给定后仅返回有效区间 [from, to) 覆盖 as_of 的条目：
+     * from = valid_from ?? create_time；to = invalidated_at ?? ∞；
+     * as_of == from 有效，as_of == to 已失效。此时不再走 include_invalidated 的默认排除分支。
+     */
+    as_of?: number;
   }
 ): SearchResult {
   const config = store.getConfig();
@@ -170,16 +177,24 @@ export function searchAcrossLayers(
 
   const filterRole = options?.filter_role;
   const includeInvalidated = options?.include_invalidated === true;
+  const asOf = options?.as_of;
   const filtered = allScored.filter((item) => {
     if (item.score < config.min_relevance_score) return false;
     if (filterRole && item.memory.role !== filterRole) return false;
-    // W17（DfF T-02）：默认排除已失效条目（invalidated_at 非空）；include_invalidated=true 时保留
-    if (
-      !includeInvalidated &&
-      item.memory.invalidated_at !== undefined &&
-      item.memory.invalidated_at !== null
-    ) {
-      return false;
+    if (asOf !== undefined) {
+      // T-04：时间点有效区间 [from, to)；旧数据无字段时 valid_from ?? create_time、to=∞
+      const from = item.memory.valid_from ?? item.memory.create_time;
+      const to = item.memory.invalidated_at ?? null;
+      if (!(from <= asOf && (to === null || asOf < to))) return false;
+    } else {
+      // W17（DfF T-02）：默认排除已失效条目（invalidated_at 非空）；include_invalidated=true 时保留
+      if (
+        !includeInvalidated &&
+        item.memory.invalidated_at !== undefined &&
+        item.memory.invalidated_at !== null
+      ) {
+        return false;
+      }
     }
     return true;
   });
