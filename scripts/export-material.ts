@@ -12,8 +12,11 @@
  * 说明：
  * - 逻辑零改动：不修改 src 检索、注入文案或配置默认值；仅调用现有服务。
  * - S2 纯规则，离线可复现；S2+ 会按 exp-a 同口径经 Ollama 做标签提取/查询扩展/迁移提纯（需要 Ollama 与模型）。
- * - 输出 JSON 至少含 material_raw / material_sha256 / empty_injection / items / injected_chars /
- *   config_snapshot / git_commit。
+ * - 输出 JSON 至少含 material_raw / material_sha256 / empty_injection / inject_state(ok|no_hit|too_long) /
+ *   items / injected_chars / config_snapshot / git_commit。
+ * - 读取侧 §2.4：getContext 传 force:true, fallback:true —— 强制检索且无命中时保留 GMS 自身兜底话术；
+ *   无命中时 material_raw 为兜底文本，inject_state='no_hit'（empty_injection=false）；有命中但超预算 →
+ *   inject_state='too_long'（material_raw 记空串，与 exp-a 一致）；有命中且未超预算 → 'ok'。
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -251,22 +254,28 @@ async function main(): Promise<void> {
   }
 
   // 提问阶段：与 exp-a 相同：S2+ 先语义扩展 features 再 getContext；再 wrapMemoryContext 得到 material_raw
+  // eval 读取侧 §2.4：强制检索 + 要求系统自身兜底话术（fallback:true），两者与 force 解耦。
   const features = LLM_MODE
     ? await stack.service.expandQueryForRetrieval(question.question)
     : undefined;
   const res = stack.retriever.getContext(
     question.question,
-    features ? { force: true, features } : { force: true }
+    features ? { force: true, fallback: true, features } : { force: true, fallback: true }
   );
-  const wrapped = res.total > 0 ? wrapMemoryContext(res.formatted_text) : '';
+  const wrapped = res.formatted_text ? wrapMemoryContext(res.formatted_text) : '';
   let materialRaw = wrapped;
+  let injectState: 'ok' | 'no_hit' | 'too_long' = 'ok';
   let skipped: string | undefined;
-  if (!wrapped) {
-    skipped = 'no_hit';
-    materialRaw = '';
+  if (res.total === 0) {
+    // 无命中：fallback:true 时 wrapped 是系统兜底文本；仍以 no_hit 标明“系统没找到”，与 ok（有命中）区分。
+    injectState = 'no_hit';
   } else if (wrapped.length > stack.autoConfig.max_inject_chars) {
+    // 有命中但超预算：exp-a 同口径 material_raw 记空串（不注入），并以 too_long 区分。
+    injectState = 'too_long';
     skipped = `too_long:${wrapped.length}`;
     materialRaw = '';
+  } else if (!wrapped) {
+    injectState = 'no_hit';
   }
   const materialSha256 = sha256(materialRaw);
   const output = {
@@ -277,10 +286,11 @@ async function main(): Promise<void> {
     material_raw: materialRaw,
     material_sha256: materialSha256,
     empty_injection: materialRaw.length === 0,
+    inject_state: injectState,
     items: res.total,
     injected_chars: materialRaw.length,
     ...(skipped ? { inject_skipped: skipped } : {}),
-    config_snapshot: stack.snapshot,
+    config_snapshot: { ...stack.snapshot, fallback: true },
     git_commit: gitHead(),
   };
   const text = JSON.stringify(output, null, 2) + '\n';

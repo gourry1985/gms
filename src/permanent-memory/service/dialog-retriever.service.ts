@@ -76,15 +76,18 @@ ${adaptedResult.usage_guideline}`;
    * 对话检索统一入口
    * @param input 用户文本
    * @param options.force 为 true 时跳过触发词判定，直接检索（自动记忆 / 按需检索用）
+   * @param options.fallback eval 读取侧 §2.4：为 true 时无命中返回系统兜底文本（默认 false，
+   *   保留 force 无命中返回空文本的既有行为；不影响非 force 时正常触发后的兜底）
    * @param options.features v0.8.0：语义扩展特征，透传给检索调度
    */
   getContext(
     input: string,
-    options?: { force?: boolean; features?: MatchQueryFeatures }
+    options?: { force?: boolean; fallback?: boolean; features?: MatchQueryFeatures }
   ): MemoryContextResult {
     try {
       const config = this.gradientService.getConfig().dialog_retriever;
       const force = options?.force === true;
+      const allowFallback = options?.fallback === true;
 
       // 1. 触发判定（force 时跳过）
       if (!force && !this.shouldTrigger(input)) {
@@ -152,8 +155,10 @@ ${adaptedResult.usage_guideline}`;
 
       const adaptedResult = this.confidenceAdapter.adaptResult(searchResult);
 
-      // force 模式下无命中时返回空文本（不返回「未检索到」兜底）
-      if (force && adaptedResult.total === 0) {
+      // force 模式下无命中时默认返回空文本（不返回「未检索到」兜底）；
+      // eval 读取侧 §2.4：显式 fallback:true 时返回系统兜底文本（formatContext 的 total=0 分支），
+      // 让评测拿到 GMS 自己的 F-03 兜底话术而非被评测侧抹成空串。
+      if (force && adaptedResult.total === 0 && !allowFallback) {
         return {
           triggered: true,
           formatted_text: '',
