@@ -254,7 +254,9 @@ async function run(): Promise<void> {
       assert.equal(r.status, 'started');
       assert.equal(mock.chatCalls.length, 1, 'prewarm:true 应发一次 /api/chat');
       assert.ok(mock.chatCalls[0]!.includes('qwen3.5:4b'));
-      console.log('✅ 引导测试9通过：prewarm:true 时启动后发一次预热请求');
+      // E16：预热经统一 LLM 出口，请求体固定 think:false
+      assert.equal(JSON.parse(mock.chatCalls[0]!).think, false, '预热请求必须带 think:false');
+      console.log('✅ 引导测试9通过：prewarm:true 时启动后发一次预热请求（think:false）');
     } finally {
       await mock.close();
     }
