@@ -18,6 +18,14 @@
 - `dialog_writer.untriggered_weight_factor`、`addMemory({ weight_factor })`
 - 测试 `nollm-retrieval.test.ts`（8 项：权重打折、exclude 硬排除、gate 回退、切词/粗标签、`kw:` 前缀与不覆盖显式标签、`conflict_filter` 与永久实体交互、内部切词召回、迁移低权重先迁出）
 
+## [Unreleased]（E16，2026-12-26）
+
+本地 LLM 调用统一封装（不改默认行为；当前默认已关闭思考）。
+
+### Removed
+- 移除 `SemanticExtractorConfig.enable_thinking` 配置项（取消“使用方开启思考”的路径）；思考关闭字段只由统一出口按接口写死：OpenAI 兼容 `/v1/chat/completions` → `reasoning_effort: 'none'`，原生 `/api/chat` → `think: false`。
+- 新增 `src/utils/local-llm-client.ts` 统一出口，并加空答案保护（`EmptyAnswerError`，带 `finish_reason` / 内容长度）。
+
 ## [0.8.2] - 2026-12-25（未发布）
 
 上下文切片优化：语义特征注入（可选、默认关闭、失败降级）+ 保守同源合并（默认关闭）。本次不含 token 使用量采集（已移除，见下）。

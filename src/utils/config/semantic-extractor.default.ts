@@ -9,7 +9,6 @@ export const DEFAULT_SEMANTIC_CONFIG: SemanticExtractorConfig = {
   model_name: 'qwen3.5:4b',
   timeout_ms: 6000,
   max_chars: 700,
-  enable_thinking: false,
   emotion_enum: ['positive', 'negative', 'neutral', 'anxious', 'excited'],
 
   extract_tags_prompt: `

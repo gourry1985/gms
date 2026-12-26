@@ -15,6 +15,7 @@ import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { ollamaNativeChat } from './local-llm-client.js';
 
 export interface LocalModelBootstrapOptions {
   /** 模型服务 base_url（形如 http://127.0.0.1:11434/v1），用于判定本地与探测 */
@@ -220,25 +221,15 @@ export async function ensureLocalModel(
   }
 }
 
-/** 预热：发一次最小化 /api/chat 请求触发模型加载；失败静默（不影响 started 结论） */
+/** 预热：发一次最小化原生 chat 请求触发模型加载（E16：走统一 LLM 出口，内部固定 think:false）；失败静默（不影响 started 结论） */
 async function prewarmModel(origin: string, modelName: string, timeoutMs: number): Promise<void> {
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      await fetch(`${origin}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: modelName,
-          messages: [{ role: 'user', content: 'ping' }],
-          stream: false,
-        }),
-        signal: controller.signal,
-      });
-    } finally {
-      clearTimeout(timer);
-    }
+    await ollamaNativeChat({
+      origin,
+      model: modelName,
+      messages: [{ role: 'user', content: 'ping' }],
+      timeoutMs,
+    });
   } catch {
     // 预热失败静默；不影响主流程
   }

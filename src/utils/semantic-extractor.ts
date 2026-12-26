@@ -14,6 +14,7 @@ import {
   parsePurifyOutput,
 } from '../permanent-memory/prompt/gradient-memory-purify.prompt.js';
 import { checkPurifiedByRules } from '../permanent-memory/prompt/gradient-memory-purify.check.js';
+import { openAiCompatibleChat } from './local-llm-client.js';
 
 // ========== 类型定义 ==========
 export interface ExtractTagsResult {
@@ -52,7 +53,6 @@ export interface SemanticExtractorConfig {
   timeout_ms: number;
   max_chars: number;
   emotion_enum: string[];
-  enable_thinking: boolean;
   extract_tags_prompt: string;
   expand_query_prompt: string;
   judge_value_prompt: string;
@@ -301,15 +301,12 @@ export class SemanticExtractor {
     return headers;
   }
 
-  /** 按指定的超时毫秒数执行一次 JSON 请求（不带重试） */
+  /** 按指定的超时毫秒数执行一次 JSON 请求（不带重试；E16：走统一本地 LLM 出口） */
   private async _requestJsonOnce<T>(
     systemPrompt: string,
     userContent: string,
     timeoutMs: number
   ): Promise<T> {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
     const useJsonMode = true;
     const fullSystem =
       useJsonMode && !/json/i.test(systemPrompt)
@@ -317,51 +314,30 @@ export class SemanticExtractor {
         : systemPrompt;
 
     const requestUrl = `${this.config.base_url}/chat/completions`;
-    const requestBody: Record<string, any> = {
-      model: this.config.model_name,
-      temperature: 0.1,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: fullSystem },
-        { role: 'user', content: userContent },
-      ],
-    };
-
-    if (!this.config.enable_thinking) {
-      requestBody.reasoning_effort = 'none';
-    }
 
     try {
       console.debug(`[SemanticExtractor] 发送请求 → 地址: ${requestUrl}`);
       console.debug(
-        `[SemanticExtractor] 请求参数 → 模型: ${this.config.model_name}, 超时: ${timeoutMs}ms, 思考: ${this.config.enable_thinking}`
+        `[SemanticExtractor] 请求参数 → 模型: ${this.config.model_name}, 超时: ${timeoutMs}ms`
       );
       console.debug(`[SemanticExtractor] 用户内容长度: ${userContent.length} 字符`);
 
-      const response = await fetch(requestUrl, {
-        method: 'POST',
+      // E16：统一出口内部固定关闭思考（接口字段由出口按端点写死，调用方不可覆盖）
+      const result = await openAiCompatibleChat({
+        baseUrl: this.config.base_url,
+        model: this.config.model_name,
+        messages: [
+          { role: 'system', content: fullSystem },
+          { role: 'user', content: userContent },
+        ],
+        timeoutMs,
+        temperature: 0.1,
+        response_format: { type: 'json_object' },
         headers: this._buildHeaders(),
-        body: JSON.stringify(requestBody),
-        signal: controller.signal,
       });
+      const content = result.content;
 
-      console.debug(
-        `[SemanticExtractor] 收到响应 → 状态码: ${response.status} ${response.statusText}`
-      );
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`HTTP ${response.status}: ${errorText.slice(0, 200)}`);
-      }
-
-      const data = await response.json();
-      const content = data.choices?.[0]?.message?.content;
-
-      console.debug(`[SemanticExtractor] 模型原始回复内容: ${content?.slice(0, 300) || '空'}`);
-
-      if (!content) {
-        throw new Error('模型返回内容为空');
-      }
+      console.debug(`[SemanticExtractor] 模型原始回复内容: ${content.slice(0, 300) || '空'}`);
 
       return JSON.parse(content) as T;
     } catch (err) {
@@ -381,8 +357,6 @@ export class SemanticExtractor {
       }
 
       throw error;
-    } finally {
-      clearTimeout(timeoutId);
     }
   }
 
@@ -420,48 +394,28 @@ export class SemanticExtractor {
     });
   }
 
-  /** 按指定的超时毫秒数执行一次纯文本请求（不带重试） */
+  /** 按指定的超时毫秒数执行一次纯文本请求（不带重试；E16：走统一本地 LLM 出口） */
   private async _requestTextOnce(
     systemPrompt: string,
     userContent: string,
     timeoutMs: number
   ): Promise<string> {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.config.timeout_ms);
-
     const requestUrl = `${this.config.base_url}/chat/completions`;
-    const requestBody: Record<string, any> = {
-      model: this.config.model_name,
-      temperature: 0.1,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userContent },
-      ],
-    };
-    if (!this.config.enable_thinking) {
-      requestBody.reasoning_effort = 'none';
-    }
 
     try {
       console.debug(`[SemanticExtractor] 发送文本请求 → 地址: ${requestUrl}`);
-      const response = await fetch(requestUrl, {
-        method: 'POST',
+      const result = await openAiCompatibleChat({
+        baseUrl: this.config.base_url,
+        model: this.config.model_name,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userContent },
+        ],
+        timeoutMs,
+        temperature: 0.1,
         headers: this._buildHeaders(),
-        body: JSON.stringify(requestBody),
-        signal: controller.signal,
       });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`HTTP ${response.status}: ${errorText.slice(0, 200)}`);
-      }
-
-      const data = await response.json();
-      const content = data.choices?.[0]?.message?.content;
-      if (typeof content !== 'string' || !content.trim()) {
-        throw new Error('模型返回内容为空');
-      }
-      return content;
+      return result.content;
     } catch (err) {
       const error = err as Error;
       if (error.name === 'AbortError') {
@@ -474,8 +428,6 @@ export class SemanticExtractor {
         );
       }
       throw error;
-    } finally {
-      clearTimeout(timeoutId);
     }
   }
 
