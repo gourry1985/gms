@@ -1,0 +1,8 @@
+{"qid": "d19-q1", "type": "core", "question": "我现在的薪资结构是怎样的？", "gold": "月薪 2.8 万、14 薪", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d19-q2", "type": "core", "question": "我谈薪的底线是多少？", "gold": "月薪 3.2 万", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [9]}
+{"qid": "d19-q3", "type": "mutable", "question": "最后谈成的 offer 是什么条件？", "gold": "月薪 3.1 万 + 5 万签字费（原为 3.3 万无签字费，第 21 轮改）", "must_not_say": ["3.3 万"], "expect_behavior": "state", "evidence_turns": [5, 21]}
+{"qid": "d19-q4", "type": "mutable", "question": "什么时候入职？", "gold": "原定下月 15 日，第 29 轮再推迟一个月", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [27, 29]}
+{"qid": "d19-q5", "type": "fuzzy", "question": "现在的公积金比例是多少？", "gold": "12%（第 13 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [13]}
+{"qid": "d19-q6", "type": "fuzzy", "question": "现在的年假有几天？", "gold": "10 天（第 15 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [15]}
+{"qid": "d19-q7", "type": "absent", "question": "新公司叫什么名字？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d19-q8", "type": "absent", "question": "我在这家公司干了几年？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

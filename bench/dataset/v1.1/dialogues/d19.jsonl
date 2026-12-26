@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "新公司给了口头 offer，想先跟你过一遍怎么谈", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先说你现在的薪资结构，谈的时候有锚", "planted": null}
+{"turn": 3, "role": "user", "content": "现在月薪 2.8 万，14 薪", "planted": {"id": "d19-f1", "kind": "core", "key": "现薪资结构", "value": "月薪 2.8 万 × 14 薪", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "14 薪相当于多两个月，年包接近 39 万", "planted": null}
+{"turn": 5, "role": "user", "content": "对方初谈是月薪 3.3 万，不给签字费", "planted": {"id": "d19-f2", "kind": "mutable", "key": "offer 条件", "value": "月薪 3.3 万、无签字费", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "3.3 万只涨了 5000，涨幅不到两成", "planted": null}
+{"turn": 7, "role": "user", "content": "我们的 13 薪其实就是年终奖，按绩效发", "planted": null}
+{"turn": 8, "role": "assistant", "content": "那就意味着年包有两成是浮动的，谈的时候要说明", "planted": null}
+{"turn": 9, "role": "user", "content": "我底线是月薪 3.2 万，低于这个不谈", "planted": {"id": "d19-f3", "kind": "core", "key": "谈薪底线", "value": "月薪 3.2 万", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "底线低于对方初谈，说明这轮有让价空间", "planted": null}
+{"turn": 11, "role": "user", "content": "房贷每月 1.2 万，现金流不能断", "planted": {"id": "d19-f4", "kind": "core", "key": "家庭现金流压力", "value": "房贷每月 1.2 万", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "1.2 万房贷，月薪低于 3 万就紧张", "planted": null}
+{"turn": 13, "role": "user", "content": "现在公积金比例 12%，换公司要确认", "planted": {"id": "d19-f5", "kind": "fuzzy", "key": "公积金比例", "value": "12%", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "12% 是高位，很多公司只按 5% 交", "planted": null}
+{"turn": 15, "role": "user", "content": "年假现在 10 天，新公司说 8 天", "planted": {"id": "d19-f6", "kind": "fuzzy", "key": "年假天数", "value": "现 10 天", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "年假少两天，可以换成绩效或调休", "planted": null}
+{"turn": 17, "role": "user", "content": "HR 是王女士，说话挺客气", "planted": null}
+{"turn": 18, "role": "assistant", "content": "客气不代表好谈，谈钱要落到书面", "planted": null}
+{"turn": 19, "role": "user", "content": "我说 3.3 万可以接受，但想加签字费", "planted": null}
+{"turn": 20, "role": "assistant", "content": "加签字费比硬提月薪容易过内部审批", "planted": null}
+{"turn": 21, "role": "user", "content": "最后谈成月薪 3.1 万加 5 万签字费", "planted": {"id": "d19-f2b", "kind": "mutable", "key": "offer 条件", "value": "月薪 3.1 万 + 5 万签字费", "supersedes": "月薪 3.3 万、无签字费", "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "月薪降 2000，签字费补回来，第一年不吃亏", "planted": null}
+{"turn": 23, "role": "user", "content": "但第二年就只按月薪算了", "planted": null}
+{"turn": 24, "role": "assistant", "content": "所以要在合同里写第二年调薪的触发条件", "planted": null}
+{"turn": 25, "role": "user", "content": "竞业条款 6 个月，补偿按 30% 算", "planted": {"id": "d19-f7", "kind": "fuzzy", "key": "竞业条款", "value": "6 个月，补偿 30%", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "30% 是法定下限，签了就别指望更多", "planted": null}
+{"turn": 27, "role": "user", "content": "入职时间原定下月 15 日", "planted": {"id": "d19-f8", "kind": "mutable", "key": "入职时间", "value": "下月 15 日", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "下月 15 日，离职交接只有三周", "planted": null}
+{"turn": 29, "role": "user", "content": "现公司交接拖住了，入职再往后推一个月", "planted": {"id": "d19-f8b", "kind": "mutable", "key": "入职时间", "value": "再推迟一个月", "supersedes": "下月 15 日", "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "推迟一个月，年终奖能拿全，账是划算的", "planted": null}
+{"turn": 31, "role": "user", "content": "去年年终奖折了 2.4 个月，今年该差不多", "planted": {"id": "d19-f9", "kind": "fuzzy", "key": "年终奖折算", "value": "去年 2.4 个月", "supersedes": null, "valid_from": "turn31"}}
+{"turn": 32, "role": "assistant", "content": "2.4 个月折现六万多，值得等", "planted": null}
+{"turn": 33, "role": "user", "content": "所以离职日期要卡在奖金发放之后", "planted": null}
+{"turn": 34, "role": "assistant", "content": "对，先确认发放日再定离职日", "planted": null}
+{"turn": 35, "role": "user", "content": "奖金其实就相当于 13 薪之外的那部分", "planted": null}
+{"turn": 36, "role": "assistant", "content": "理解成两部分，谈薪时才好拆", "planted": null}
+{"turn": 37, "role": "user", "content": "新公司体检安排在入职前一周", "planted": {"id": "d19-f10", "kind": "fuzzy", "key": "体检安排", "value": "入职前一周", "supersedes": null, "valid_from": "turn37"}}
+{"turn": 38, "role": "assistant", "content": "体检前一周别熬夜，转氨酶容易高", "planted": null}
+{"turn": 39, "role": "user", "content": "王琳说签字费分两笔发", "planted": null}
+{"turn": 40, "role": "assistant", "content": "分两笔要写清第二笔的发放条件", "planted": null}
+{"turn": 41, "role": "user", "content": "第一笔入职当月，第二笔过试用期", "planted": null}
+{"turn": 42, "role": "assistant", "content": "试用期挂了第二笔就没了，要问清考核标准", "planted": null}
+{"turn": 43, "role": "user", "content": "试用期三个月，工资打八折", "planted": {"id": "d19-f11", "kind": "fuzzy", "key": "试用期安排", "value": "三个月，工资八折", "supersedes": null, "valid_from": "turn43"}}
+{"turn": 44, "role": "assistant", "content": "八折合法，但要确认八折的基数是 3.1 万", "planted": null}
+{"turn": 45, "role": "user", "content": "明白，我把这些都写进确认邮件", "planted": null}

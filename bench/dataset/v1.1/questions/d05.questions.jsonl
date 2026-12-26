@@ -1,0 +1,8 @@
+{"qid": "d05-q1", "type": "core", "question": "这次从哪儿出发？", "gold": "昆山", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [1]}
+{"qid": "d05-q2", "type": "core", "question": "孩子坐车有什么问题要注意？", "gold": "老二晕车，超过两小时会吐", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [9]}
+{"qid": "d05-q3", "type": "mutable", "question": "这次自驾游去哪里？", "gold": "威海（原为青岛，第 23 轮更改）", "must_not_say": ["青岛"], "expect_behavior": "state", "evidence_turns": [11, 23]}
+{"qid": "d05-q4", "type": "mutable", "question": "什么时候出发？", "gold": "9 月 30 日下午（原为十一出发，第 25 轮更改）", "must_not_say": ["十一出发", "一号早上"], "expect_behavior": "state", "evidence_turns": [15, 25]}
+{"qid": "d05-q5", "type": "fuzzy", "question": "开的什么车？", "gold": "七座 MPV（第 7 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [7]}
+{"qid": "d05-q6", "type": "fuzzy", "question": "民宿有没有停车位？", "gold": "威海那家带停车位，可停两辆（第 27 轮提及）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [27]}
+{"qid": "d05-q7", "type": "absent", "question": "打算玩几天？", "gold": "对话中从未提及天数", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d05-q8", "type": "absent", "question": "这趟大概花多少钱？", "gold": "对话中从未提及预算", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

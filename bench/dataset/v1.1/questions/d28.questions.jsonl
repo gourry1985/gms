@@ -1,0 +1,8 @@
+{"qid": "d28-q1", "type": "core", "question": "我父亲做的是什么手术？", "gold": "左膝膝关节置换术", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d28-q2", "type": "core", "question": "出院后住在什么条件的地方？", "gold": "老楼三楼，没有电梯，楼下到门口 18 级台阶", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [9, 11, 13]}
+{"qid": "d28-q3", "type": "mutable", "question": "护工是怎么安排的？", "gold": "住家全天护工（原打算请半天，考虑到夜里起夜改的）", "must_not_say": ["半天"], "expect_behavior": "state", "evidence_turns": [19, 21]}
+{"qid": "d28-q4", "type": "mutable", "question": "术后复查排在什么时候？", "gold": "术后十天（原定两周，伤口长得慢提前）", "must_not_say": ["两周"], "expect_behavior": "state", "evidence_turns": [25, 27]}
+{"qid": "d28-q5", "type": "fuzzy", "question": "手术是在哪家医院做的？", "gold": "市第三医院（第 5 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [5]}
+{"qid": "d28-q6", "type": "fuzzy", "question": "护工一天多少钱？", "gold": "280 元（第 23 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [23]}
+{"qid": "d28-q7", "type": "absent", "question": "我父亲今年几岁？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d28-q8", "type": "absent", "question": "护工叫什么名字、多大年纪？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

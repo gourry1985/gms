@@ -1,0 +1,30 @@
+{"turn": 1, "role": "user", "content": "我家狗是柯基，叫豆豆，今年一岁半", "planted": {"id": "d08-f1", "kind": "core", "key": "犬种年龄", "value": "柯基，一岁半", "supersedes": null, "valid_from": "turn1"}}
+{"turn": 2, "role": "assistant", "content": "一岁半的柯基精力正旺，运动量不够就容易在家闹。", "planted": null}
+{"turn": 3, "role": "user", "content": "柯基就是威尔士柯基犬，短腿那个品种", "planted": null}
+{"turn": 4, "role": "assistant", "content": "柯基关节和脊柱要留意，尽量别让它频繁上下楼梯和跳沙发。", "planted": null}
+{"turn": 5, "role": "user", "content": "有个问题挺头疼，它护食的时候会咬人，上个月咬了我一次", "planted": {"id": "d08-f2", "kind": "core", "key": "咬人问题", "value": "护食时咬人，上个月咬过主人", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "护食咬人要先停掉在它进食时靠近的习惯，改成分餐后用玩具换食，逐步脱敏。", "planted": null}
+{"turn": 7, "role": "user", "content": "家里还有个三岁的孩子，之前被它扑倒过一次", "planted": {"id": "d08-f3", "kind": "core", "key": "家庭成员", "value": "有一个三岁孩子，曾被扑倒", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "有小孩的家庭，狗和孩子不要单独相处，进食和睡觉时物理隔开。", "planted": null}
+{"turn": 9, "role": "user", "content": "它自己在家会拆家，沙发角都咬烂了", "planted": {"id": "d08-f6", "kind": "fuzzy", "key": "独处表现", "value": "拆家，咬沙发", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "拆家常见原因是独处焦虑或者精力没消耗完，先加遛狗时长再看有没有改善。", "planted": null}
+{"turn": 11, "role": "user", "content": "训练现在用的是奖励法，做对给零食", "planted": {"id": "d08-f4", "kind": "mutable", "key": "训练方法", "value": "奖励法，做对给零食", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "奖励法对柯基有效，但护食这类问题要配合脱敏，单靠奖励不够。", "planted": null}
+{"turn": 13, "role": "user", "content": "上课是在小区旁边那家训犬学校，每周六上午", "planted": {"id": "d08-f5", "kind": "mutable", "key": "上课时间", "value": "每周六上午", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "集体课能练服从，但咬人问题最好加一两节一对一，针对性更强。", "planted": null}
+{"turn": 15, "role": "user", "content": "教练说它其实不算凶，是分离焦虑，一离开人就叫", "planted": {"id": "d08-f7", "kind": "fuzzy", "key": "行为判断", "value": "分离焦虑，离开就吠叫", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "分离焦虑可以练短时间离开再回来，从三十秒开始逐渐延长。", "planted": null}
+{"turn": 17, "role": "user", "content": "平时喂的是皇家的小型犬粮，一天两顿", "planted": {"id": "d08-f8", "kind": "fuzzy", "key": "犬粮", "value": "皇家小型犬粮", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "一天两顿合适，护食训练期间可以把一部分粮改成训练奖励用。", "planted": null}
+{"turn": 19, "role": "user", "content": "它打过芯片，疫苗本在抽屉里", "planted": {"id": "d08-f9", "kind": "fuzzy", "key": "登记情况", "value": "已打芯片", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "有芯片和疫苗本能证明免疫状态，去训犬学校一般都要看。", "planted": null}
+{"turn": 21, "role": "user", "content": "遛狗每天两次，早上二十分钟，晚上半小时", "planted": {"id": "d08-f10", "kind": "fuzzy", "key": "遛狗时长", "value": "每天两次，共约 50 分钟", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "柯基建议每天累计一小时以上，可以把晚上那次再加十分钟。", "planted": null}
+{"turn": 23, "role": "user", "content": "训练方法换了，现在主要用忽略法，不听话就不理它", "planted": {"id": "d08-f4b", "kind": "mutable", "key": "训练方法", "value": "忽略法", "supersedes": "奖励法，做对给零食", "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "忽略法对求关注的吠叫有效，对护食不管用，两类问题要分开处理。", "planted": null}
+{"turn": 25, "role": "user", "content": "上课时间也改了，改到周日下午", "planted": {"id": "d08-f5b", "kind": "mutable", "key": "上课时间", "value": "每周日下午", "supersedes": "每周六上午", "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "下午上课狗容易犯困，出门前先带它跑一会儿，注意力会好。", "planted": null}
+{"turn": 27, "role": "user", "content": "孩子现在会主动喂它，我不知道该不该拦", "planted": {"id": "d08-f11", "kind": "fuzzy", "key": "孩子喂食", "value": "三岁孩子会主动喂狗", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "有护食史的话，孩子喂食要在大人全程在场、狗被牵着的情况下进行。", "planted": null}
+{"turn": 29, "role": "user", "content": "最近又拆了一次，把垃圾桶翻了个遍", "planted": null}
+{"turn": 30, "role": "assistant", "content": "翻垃圾桶是觅食行为，把垃圾桶换成带盖的，同时增加嗅闻游戏消耗精力。", "planted": null}

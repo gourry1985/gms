@@ -1,0 +1,11 @@
+{
+  "did": "d24",
+  "theme": "亲子阅读习惯",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [9, 33] },
+    "paraphrase": { "turns": [31, 39] }
+  },
+  "license": "CC-BY-4.0"
+}

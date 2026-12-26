@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "决定考省考了，想先把备考的事定下来", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先定岗位再定计划，岗位限制条件决定你能报哪些", "planted": null}
+{"turn": 3, "role": "user", "content": "我想报县财政局的会计岗", "planted": {"id": "d14-f1", "kind": "core", "key": "报考岗位", "value": "县财政局会计岗", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "会计岗一般要求财务类专业，你的专业能对上吗", "planted": null}
+{"turn": 5, "role": "user", "content": "本科会计学，专业没问题", "planted": {"id": "d14-f2", "kind": "core", "key": "学历专业", "value": "本科会计学", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "那学历门槛也过了，接下来看地区和户籍限制", "planted": null}
+{"turn": 7, "role": "user", "content": "我只考虑省内的岗位，跨省的不去", "planted": {"id": "d14-f3", "kind": "core", "key": "可报地区", "value": "只报省内", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "省内岗位选择多，但要看清是否限本县户籍", "planted": null}
+{"turn": 9, "role": "user", "content": "现在每天能学 2 小时，下班后学", "planted": {"id": "d14-f4", "kind": "mutable", "key": "备考计划", "value": "每天 2 小时", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "两小时够打基础，行测要练速度，申论要练结构", "planted": null}
+{"turn": 11, "role": "user", "content": "买了本行测教材，第 5 版的", "planted": {"id": "d14-f5", "kind": "fuzzy", "key": "教材版本", "value": "第 5 版", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "教材一版一版改，题型变化不大，够用", "planted": null}
+{"turn": 13, "role": "user", "content": "网课花了 1200 元，行测加申论一起", "planted": {"id": "d14-f6", "kind": "fuzzy", "key": "网课价格", "value": "1200 元", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "网课看一遍就够，重点是刷题和复盘", "planted": null}
+{"turn": 15, "role": "user", "content": "我一般去市图书馆自习，晚上 21 点闭馆", "planted": {"id": "d14-f7", "kind": "fuzzy", "key": "图书馆闭馆时间", "value": "21 点", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "闭馆前那半小时效率最高，别浪费", "planted": null}
+{"turn": 17, "role": "user", "content": "真题我打算刷近 5 年的，再往前参考价值不大", "planted": {"id": "d14-f8", "kind": "fuzzy", "key": "真题范围", "value": "近 5 年", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "近五年够了，题型变化快的年份要单独看", "planted": null}
+{"turn": 19, "role": "user", "content": "老刘说他去年就是这么刷的", "planted": null}
+{"turn": 20, "role": "assistant", "content": "有上岸的人给路径，能省很多试错", "planted": null}
+{"turn": 21, "role": "user", "content": "报名费是 100 元，网上缴", "planted": {"id": "d14-f9", "kind": "fuzzy", "key": "报名费", "value": "100 元", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "缴费别拖到最后一天，系统经常堵", "planted": null}
+{"turn": 23, "role": "user", "content": "笔试时间原来说是 3 月", "planted": {"id": "d14-f10", "kind": "mutable", "key": "考试时间", "value": "3 月", "supersedes": null, "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "3 月笔试的话，现在开始正好四个月", "planted": null}
+{"turn": 25, "role": "user", "content": "后来公告出来，笔试改到 4 月了", "planted": {"id": "d14-f10b", "kind": "mutable", "key": "考试时间", "value": "4 月", "supersedes": "3 月", "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "多出一个月，行测可以多刷两轮", "planted": null}
+{"turn": 27, "role": "user", "content": "我把计划改成每天 3 小时，早上挤一小时", "planted": {"id": "d14-f4b", "kind": "mutable", "key": "备考计划", "value": "每天 3 小时", "supersedes": "每天 2 小时", "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "早上一小时背常识和申论素材，晚上做题", "planted": null}
+{"turn": 29, "role": "user", "content": "考点在第二中学，离家骑车十分钟", "planted": {"id": "d14-f11", "kind": "fuzzy", "key": "考点学校", "value": "第二中学", "supersedes": null, "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "十分钟路程很理想，考试那天不折腾", "planted": null}
+{"turn": 31, "role": "user", "content": "刘振国说他去年行测就是栽在数量关系上", "planted": null}
+{"turn": 32, "role": "assistant", "content": "数量关系性价比低，先把资料分析和判断推理做稳", "planted": null}
+{"turn": 33, "role": "user", "content": "我现在资料分析正确率只有六成", "planted": null}
+{"turn": 34, "role": "assistant", "content": "六成说明是速度问题，限时练二十题一组", "planted": null}
+{"turn": 35, "role": "user", "content": "申论最怕没话写，凑不够字数", "planted": null}
+{"turn": 36, "role": "assistant", "content": "先练概括题，把材料里的要点抄全，再练结构", "planted": null}
+{"turn": 37, "role": "user", "content": "我打算每周写一篇完整申论，找人看", "planted": null}
+{"turn": 38, "role": "assistant", "content": "有人改比自己闷头写强，重点是看别人的批注逻辑", "planted": null}
+{"turn": 39, "role": "user", "content": "单位那边暂时不知道我在准备省级公务员考试，先不说", "planted": null}
+{"turn": 40, "role": "assistant", "content": "笔试过了再说更稳妥，避免不必要的压力", "planted": null}
+{"turn": 41, "role": "user", "content": "如果 4 月笔试，面试大概在 6 月", "planted": null}
+{"turn": 42, "role": "assistant", "content": "面试准备留一个月，别等成绩出来才开始", "planted": null}
+{"turn": 43, "role": "user", "content": "行，我先按 3 小时这个节奏跑两周看看", "planted": null}
+{"turn": 44, "role": "assistant", "content": "两周后看正确率和完成度，再决定要不要动计划", "planted": null}
+{"turn": 45, "role": "user", "content": "好，这周先把资料分析的限时练起来", "planted": null}

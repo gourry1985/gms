@@ -1,0 +1,11 @@
+{
+  "did": "d20",
+  "theme": "房屋出租",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [23, 35] },
+    "paraphrase": { "turns": [17, 41] }
+  },
+  "license": "CC-BY-4.0"
+}

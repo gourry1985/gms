@@ -1,0 +1,11 @@
+{
+  "did": "d26",
+  "theme": "跨城搬家",
+  "rounds": 60,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [13, 15, 45] },
+    "paraphrase": { "turns": [1, 43] }
+  },
+  "license": "CC-BY-4.0"
+}

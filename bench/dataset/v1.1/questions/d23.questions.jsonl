@@ -1,0 +1,8 @@
+{"qid": "d23-q1", "type": "core", "question": "要改造的房子在哪？", "gold": "建新路那套，90 年代老房", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d23-q2", "type": "core", "question": "老房子的电路是什么情况？", "gold": "2.5 平方老线，空调和烤箱同开就跳闸", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5]}
+{"qid": "d23-q3", "type": "mutable", "question": "最后用的是哪家施工队？", "gold": "恒通水电（原为老周水电，第 27 轮换）", "must_not_say": ["老周水电"], "expect_behavior": "state", "evidence_turns": [9, 27]}
+{"qid": "d23-q4", "type": "mutable", "question": "什么时候开工？", "gold": "本周六（原定下月 5 日，第 33 轮提前）", "must_not_say": ["下月 5 日"], "expect_behavior": "state", "evidence_turns": [31, 33]}
+{"qid": "d23-q5", "type": "fuzzy", "question": "老周报的价是多少？", "gold": "1.8 万含材料人工（第 11 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [11]}
+{"qid": "d23-q6", "type": "fuzzy", "question": "物业押金交多少？", "gold": "2000 元（第 15 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [15]}
+{"qid": "d23-q7", "type": "absent", "question": "这套房子现在有人住吗？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d23-q8", "type": "absent", "question": "这套房的房产证写的是谁的名字？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

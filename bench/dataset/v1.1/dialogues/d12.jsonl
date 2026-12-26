@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "最近在考虑跳槽，先来把自己这边的条件捋一下", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先说现在的职位和年限，跳槽的定价基本由这两项定", "planted": null}
+{"turn": 3, "role": "user", "content": "高级产品经理，在这家做 B 端软件的干了 6 年", "planted": {"id": "d12-f1", "kind": "core", "key": "现职位", "value": "高级产品经理（B 端软件，6 年）", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "6 年同一家，稳定性是加分项，面试一定会问为什么不早动", "planted": null}
+{"turn": 5, "role": "user", "content": "主要是业务到顶了，产品线三年没新增，做的都是维护", "planted": null}
+{"turn": 6, "role": "assistant", "content": "那目标公司看哪一类，是同赛道还是换赛道", "planted": null}
+{"turn": 7, "role": "user", "content": "猎头 Amy 推了几家，先看云枢科技", "planted": {"id": "d12-f2", "kind": "mutable", "key": "目标公司", "value": "云枢科技", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "云枢做数据中台，和你现在的方向接近，面试好讲", "planted": null}
+{"turn": 9, "role": "user", "content": "我的期望年包是 65 万，现在拿 52 万", "planted": {"id": "d12-f3", "kind": "core", "key": "期望薪资", "value": "年包 65 万（现 52 万）", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "65 万在这个岗位算中位偏上，要看你能讲出多少增量", "planted": null}
+{"turn": 11, "role": "user", "content": "有个硬条件，我不能出差，孩子放学要接", "planted": {"id": "d12-f4", "kind": "core", "key": "不能出差的原因", "value": "孩子放学要接", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "那就必须在面试里问清岗位出差频率，别等 offer 才说", "planted": null}
+{"turn": 13, "role": "user", "content": "现在公司去年营收两个多亿，涨薪空间确实不大", "planted": {"id": "d12-f5", "kind": "fuzzy", "key": "现公司营收规模", "value": "两个多亿", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "盘子两个多亿，产品线的投入很难再加", "planted": null}
+{"turn": 15, "role": "user", "content": "手上那条线还有个 2016 年上线的老系统在维护，客户离不开", "planted": {"id": "d12-f6", "kind": "fuzzy", "key": "老系统上线年份", "value": "2016 年", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "老系统是包袱，也是你熟悉客户场景的底气", "planted": null}
+{"turn": 17, "role": "user", "content": "云枢那边一面已经过了，现在等二面", "planted": null}
+{"turn": 18, "role": "assistant", "content": "一面过了一般考的是业务理解，二面会往深度和落地压", "planted": null}
+{"turn": 19, "role": "user", "content": "二面说是和 VP 聊，可能会出 case", "planted": null}
+{"turn": 20, "role": "assistant", "content": "准备一个你主导过的完整案例，重点讲取舍和结果", "planted": null}
+{"turn": 21, "role": "user", "content": "前同事说内推奖有 8000 元，让我走他的链接", "planted": {"id": "d12-f7", "kind": "fuzzy", "key": "内推奖金额", "value": "8000 元", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "走内推能少一轮筛简历，顺水人情也做了", "planted": null}
+{"turn": 23, "role": "user", "content": "但云枢这个岗位要背区域指标，可能得跑客户", "planted": null}
+{"turn": 24, "role": "assistant", "content": "那就和不能出差直接冲突，先问清楚再投入准备", "planted": null}
+{"turn": 25, "role": "user", "content": "云枢先放一放，现在主攻星野数据，他们是 B+ 轮", "planted": {"id": "d12-f2b", "kind": "mutable", "key": "目标公司", "value": "星野数据", "supersedes": "云枢科技", "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "B+ 轮节奏快，现金给得紧，期权占比会高", "planted": null}
+{"turn": 27, "role": "user", "content": "李静（就是 Amy）帮我约的星野，说团队二十来人", "planted": {"id": "d12-f11", "kind": "fuzzy", "key": "星野团队规模", "value": "二十来人", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "二十来人的团队，要的是能自己落地的人，不带团队也正常", "planted": null}
+{"turn": 29, "role": "user", "content": "星野给的岗位不带人，只管一条产品线", "planted": null}
+{"turn": 30, "role": "assistant", "content": "不带人但线清晰，看你看重管理还是看重产品本身", "planted": null}
+{"turn": 31, "role": "user", "content": "云枢那边二面一直没定时间，我也不追了", "planted": null}
+{"turn": 32, "role": "assistant", "content": "时间拖着通常意味着岗位在内部调整，别等", "planted": null}
+{"turn": 33, "role": "user", "content": "星野给的总包谈到 60 万，比我期望低 5 万", "planted": null}
+{"turn": 34, "role": "assistant", "content": "差 5 万可以谈，也可以要签字费或提前调薪", "planted": null}
+{"turn": 35, "role": "user", "content": "我说底线 63 万，再低就不动", "planted": {"id": "d12-f8", "kind": "mutable", "key": "底线薪资", "value": "63 万", "supersedes": null, "valid_from": "turn35"}}
+{"turn": 36, "role": "assistant", "content": "底线清楚，谈起来反而简单，别在中途自己松口", "planted": null}
+{"turn": 37, "role": "user", "content": "现在进到谈薪阶段了，HR 说本周给答复", "planted": null}
+{"turn": 38, "role": "assistant", "content": "谈薪阶段就别再面别家，容易把自己谈乱", "planted": null}
+{"turn": 39, "role": "user", "content": "星野在张江，通勤单程 40 分钟", "planted": {"id": "d12-f9", "kind": "fuzzy", "key": "通勤时长", "value": "单程 40 分钟", "supersedes": null, "valid_from": "turn39"}}
+{"turn": 40, "role": "assistant", "content": "40 分钟可接受，比跨城或者换城市强得多", "planted": null}
+{"turn": 41, "role": "user", "content": "入职前要体检，安排在园区的体检中心", "planted": {"id": "d12-f10", "kind": "fuzzy", "key": "体检地点", "value": "园区体检中心", "supersedes": null, "valid_from": "turn41"}}
+{"turn": 42, "role": "assistant", "content": "体检报告一般一周出，入职时间要留出这个余量", "planted": null}
+{"turn": 43, "role": "user", "content": "底线我降到 61 万，家里最近要用钱，不想再拖", "planted": {"id": "d12-f8b", "kind": "mutable", "key": "底线薪资", "value": "61 万", "supersedes": "63 万", "valid_from": "turn43"}}
+{"turn": 44, "role": "assistant", "content": "降到底线 61 万就要和 65 万的期望对齐口径，别在 HR 面前自相矛盾", "planted": null}
+{"turn": 45, "role": "user", "content": "明白，我先把 offer 条件和离职时间对齐", "planted": null}

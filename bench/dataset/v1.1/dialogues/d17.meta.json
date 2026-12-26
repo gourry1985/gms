@@ -1,0 +1,11 @@
+{
+  "did": "d17",
+  "theme": "孩子编程课",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [9, 37] },
+    "paraphrase": { "turns": [5, 31] }
+  },
+  "license": "CC-BY-4.0"
+}

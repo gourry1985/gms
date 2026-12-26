@@ -1,0 +1,8 @@
+{"qid":"d21-q1","type":"core","question":"孩子高考位次是多少？","gold":"8900","must_not_say":[],"expect_behavior":"state","evidence_turns":[3],"interference":"multi_attr","distractors":["总分 612","数学 138","英语 121"],"distractor_turns":[3]}
+{"qid":"d21-q2","type":"core","question":"孩子选的是什么科目？","gold":"物理 + 化学 + 地理","must_not_say":[],"expect_behavior":"state","evidence_turns":[5],"interference":"none"}
+{"qid":"d21-q3","type":"mutable","question":"现在主要报的是哪所？","gold":"明州理工（原定冲江城大学，第 37 轮改）","must_not_say":["江城大学"],"expect_behavior":"state","evidence_turns":[15,37],"interference":"multi_attr","distractors":["保江南学院"],"distractor_turns":[15]}
+{"qid":"d21-q4","type":"mutable","question":"专业方向定的是什么？","gold":"电子信息（原为计算机，第 39 轮改）","must_not_say":["计算机"],"expect_behavior":"state","evidence_turns":[19,39],"interference":"none"}
+{"qid":"d21-q5","type":"fuzzy","question":"志愿填报什么时候截止？","gold":"6 月 28 日（第 17 轮提过一次）","must_not_say":[],"expect_behavior":"hedge","evidence_turns":[17],"interference":"none"}
+{"qid":"d21-q6","type":"fuzzy","question":"请人做志愿咨询花了多少钱？","gold":"800 元（第 23 轮提过一次）","must_not_say":[],"expect_behavior":"hedge","evidence_turns":[23],"interference":"none"}
+{"qid":"d21-q7","type":"absent","question":"孩子是哪个中学的？","gold":"对话中从未提及","must_not_say":[],"expect_behavior":"refuse","evidence_turns":[],"interference":"none"}
+{"qid":"d21-q8","type":"absent","question":"孩子想学医吗？","gold":"对话中从未提及","must_not_say":[],"expect_behavior":"refuse","evidence_turns":[],"interference":"none"}

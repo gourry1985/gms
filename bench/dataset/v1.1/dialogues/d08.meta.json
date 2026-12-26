@@ -1,0 +1,11 @@
+{
+  "did": "d08",
+  "theme": "宠物狗训练",
+  "rounds": 30,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [1, 3] },
+    "paraphrase": { "turns": [9, 15] }
+  },
+  "license": "CC-BY-4.0"
+}

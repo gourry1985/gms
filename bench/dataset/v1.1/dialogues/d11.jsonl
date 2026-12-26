@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "明年孩子要上小学了，这几个月一直在打听学区的事", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先确认出生年月，小学入学卡的是 8 月 31 日之前满六周岁", "planted": null}
+{"turn": 3, "role": "user", "content": "2019 年 10 月出生的，按这个算是明年入学", "planted": {"id": "d11-f1", "kind": "core", "key": "孩子出生年月", "value": "2019 年 10 月", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "那正好，现在读大班，还有一年时间准备", "planted": null}
+{"turn": 5, "role": "user", "content": "户籍在昆山市玉山镇，户口一直没动过", "planted": {"id": "d11-f2", "kind": "core", "key": "户籍所在地", "value": "昆山市玉山镇", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "户籍在玉山镇，那要看具体对口哪一片，片区划分每年会微调", "planted": null}
+{"turn": 7, "role": "user", "content": "我们这片是青禾路片区，对口的是青禾小学", "planted": {"id": "d11-f3", "kind": "core", "key": "目标学区", "value": "青禾路片区（对口青禾小学）", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "青禾小学这几年口碑还行，就是班额偏大", "planted": null}
+{"turn": 9, "role": "user", "content": "幼儿园带班老师姓周，说大班要开始练坐姿和握笔", "planted": {"id": "d11-f4", "kind": "fuzzy", "key": "幼儿园带班老师", "value": "姓周", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "坐姿比提前学拼音更要紧，握笔姿势错了改起来很费劲", "planted": null}
+{"turn": 11, "role": "user", "content": "本来想冲明德外国语小学，民办可以摇号", "planted": {"id": "d11-f5", "kind": "mutable", "key": "意向学校", "value": "明德外国语小学", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "民办要看当年招生计划，面谈环节现在压缩得厉害", "planted": null}
+{"turn": 13, "role": "user", "content": "物业老陈说去年小区里有几家没摇上，最后都回了对口", "planted": null}
+{"turn": 14, "role": "assistant", "content": "回对口也不吃亏，青禾小学对口的初中是育英二中", "planted": null}
+{"turn": 15, "role": "user", "content": "材料这块最烦，要房产证、户口本、出生证明", "planted": null}
+{"turn": 16, "role": "assistant", "content": "户籍生一般不要居住证积分，但幼儿园的学籍证明要去开", "planted": null}
+{"turn": 17, "role": "user", "content": "我们是户籍生，不用积分，学籍证明打算下周去开", "planted": null}
+{"turn": 18, "role": "assistant", "content": "学籍证明找幼儿园开，一般一周能拿到，别拖到报名前", "planted": null}
+{"turn": 19, "role": "user", "content": "明德那边报名费 200 元，交了不退", "planted": {"id": "d11-f6", "kind": "fuzzy", "key": "民办报名费", "value": "200 元", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "200 元算便宜的，摇不上就当买个机会", "planted": null}
+{"turn": 21, "role": "user", "content": "幼儿园最后一年了，作息得往前调半小时，不然早上来不及", "planted": null}
+{"turn": 22, "role": "assistant", "content": "早起比早学更实际，一年级迟到扣分扣得狠", "planted": null}
+{"turn": 23, "role": "user", "content": "学区房是 78 平的两居，一家四口住着有点挤", "planted": {"id": "d11-f7", "kind": "fuzzy", "key": "学区房面积", "value": "78 平两居", "supersedes": null, "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "78 平四口人，等孩子上小学再考虑换，现在动成本太高", "planted": null}
+{"turn": 25, "role": "user", "content": "换房税费和装修加起来又是一笔，先熬六年", "planted": null}
+{"turn": 26, "role": "assistant", "content": "六年里学区政策也可能调，多留一手不吃亏", "planted": null}
+{"turn": 27, "role": "user", "content": "隔壁是非户籍，居住证积分通知单要到 3 月才出，他们急得不行", "planted": {"id": "d11-f8", "kind": "fuzzy", "key": "居住证积分通知单时间", "value": "3 月", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "户籍生不受这个影响，你这条路比他顺", "planted": null}
+{"turn": 29, "role": "user", "content": "陈国栋昨天又提醒我，材料要复印两份，一份备用", "planted": null}
+{"turn": 30, "role": "assistant", "content": "复印两份是对的，报名现场经常要补", "planted": null}
+{"turn": 31, "role": "user", "content": "想了一下，明德外国语不去了，就读对口的青禾小学", "planted": {"id": "d11-f5b", "kind": "mutable", "key": "意向学校", "value": "青禾小学", "supersedes": "明德外国语小学", "valid_from": "turn31"}}
+{"turn": 32, "role": "assistant", "content": "决定读对口，压力小很多，接送也近", "planted": null}
+{"turn": 33, "role": "user", "content": "青禾小学开放日在 11 月 16 日，到时候去看看", "planted": {"id": "d11-f9", "kind": "fuzzy", "key": "开放日", "value": "11 月 16 日", "supersedes": null, "valid_from": "turn33"}}
+{"turn": 34, "role": "assistant", "content": "开放日重点看食堂和课间活动，教室反倒看不出什么", "planted": null}
+{"turn": 35, "role": "user", "content": "报名批次我原以为只有一批", "planted": null}
+{"turn": 36, "role": "assistant", "content": "一般分两批，第一批户籍生，第二批补录和统筹", "planted": null}
+{"turn": 37, "role": "user", "content": "我们走第一批，4 月网上报名", "planted": {"id": "d11-f10", "kind": "mutable", "key": "报名批次", "value": "第一批（4 月）", "supersedes": null, "valid_from": "turn37"}}
+{"turn": 38, "role": "assistant", "content": "4 月网上填报，别卡最后一天，系统会卡", "planted": null}
+{"turn": 39, "role": "user", "content": "后来学校通知有调整，我们这批改到第二批，5 月才报", "planted": {"id": "d11-f10b", "kind": "mutable", "key": "报名批次", "value": "第二批（5 月）", "supersedes": "第一批（4 月）", "valid_from": "turn39"}}
+{"turn": 40, "role": "assistant", "content": "那 4 月就先备材料，5 月再报，时间反而宽裕", "planted": null}
+{"turn": 41, "role": "user", "content": "同班家长群里说青禾路 88 号有个幼小衔接班", "planted": {"id": "d11-f11", "kind": "fuzzy", "key": "幼小衔接班地址", "value": "青禾路 88 号", "supersedes": null, "valid_from": "turn41"}}
+{"turn": 42, "role": "assistant", "content": "衔接班可上可不上，看孩子适应情况，别把兴趣磨掉", "planted": null}
+{"turn": 43, "role": "user", "content": "先这样，等开放日看完再定", "planted": null}
+{"turn": 44, "role": "assistant", "content": "到时把作息、材料、心理准备三件事一起过一遍", "planted": null}
+{"turn": 45, "role": "user", "content": "好，我先把复印件准备出来", "planted": null}

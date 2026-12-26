@@ -1,0 +1,60 @@
+{"turn": 1, "role": "user", "content": "要跨城搬家了，得把流程捋一遍", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先定去哪、什么时候走，再谈怎么搬", "planted": null}
+{"turn": 3, "role": "user", "content": "从上海搬到成都，落脚在高新区", "planted": {"id": "d26-c1", "kind": "core", "key": "搬迁目的地", "value": "成都高新区", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "上海到成都跨省搬，货运周期按五天算", "planted": null}
+{"turn": 5, "role": "user", "content": "租的是两居室，月租 5500", "planted": null}
+{"turn": 6, "role": "assistant", "content": "5500 在成都是正常水平", "planted": null}
+{"turn": 7, "role": "user", "content": "先说清楚，房子租的是两居室 89 平，月租 5500，押一付三", "planted": {"id": "d26-c2", "kind": "core", "key": "新住处", "value": "两居室 89 平，月租 5500，押一付三", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "押一付三意味着要先掏 22000", "planted": null}
+{"turn": 9, "role": "user", "content": "押金就是一个月房租", "planted": {"id": "d26-f1", "kind": "fuzzy", "key": "押金", "value": "一个月房租", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "对得上，押一付三合计四个月", "planted": null}
+{"turn": 11, "role": "user", "content": "搬家公司找的是顺捷搬家", "planted": {"id": "d26-c3", "kind": "core", "key": "搬家公司", "value": "顺捷搬家", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "让他们先上门看一眼，估价才准", "planted": null}
+{"turn": 13, "role": "user", "content": "老陈来看过了", "planted": null}
+{"turn": 14, "role": "assistant", "content": "老陈给了什么口径", "planted": null}
+{"turn": 15, "role": "user", "content": "老陈说车用 4.2 米厢车", "planted": {"id": "d26-f2", "kind": "fuzzy", "key": "货车车型", "value": "4.2 米厢车", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "两居室的量，4.2 米厢车差不多", "planted": null}
+{"turn": 17, "role": "user", "content": "全程大概 1900 公里", "planted": {"id": "d26-f3", "kind": "fuzzy", "key": "里程", "value": "1900 公里", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "1900 公里这个距离按整车算比按立方算便宜", "planted": null}
+{"turn": 19, "role": "user", "content": "搬运工来三个人", "planted": {"id": "d26-f4", "kind": "fuzzy", "key": "搬运人数", "value": "三名工人", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "三个人卸货上六楼没有电梯，得加钱", "planted": null}
+{"turn": 21, "role": "user", "content": "成都那边是电梯房，不爬楼", "planted": null}
+{"turn": 22, "role": "assistant", "content": "那省了上楼费，上海这边六楼是重点", "planted": null}
+{"turn": 23, "role": "user", "content": "旧家具不搬，送同事", "planted": {"id": "d26-f5", "kind": "fuzzy", "key": "旧家具处置", "value": "送给同事", "supersedes": null, "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "只搬衣服、书和小家电，货量能压下来", "planted": null}
+{"turn": 25, "role": "user", "content": "孩子转学上三年级", "planted": {"id": "d26-f6", "kind": "fuzzy", "key": "孩子转学年级", "value": "三年级", "supersedes": null, "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "三年级转学要提前联系学校要学籍材料", "planted": null}
+{"turn": 27, "role": "user", "content": "搬家日子原本定在 5 月 10 日", "planted": {"id": "d26-m1", "kind": "mutable", "key": "搬家日期", "value": "5 月 10 日", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "5 月 10 日是周六，方便收房", "planted": null}
+{"turn": 29, "role": "user", "content": "后来房东提前交房，改到 5 月 3 日", "planted": {"id": "d26-m1b", "kind": "mutable", "key": "搬家日期", "value": "5 月 3 日", "supersedes": "5 月 10 日", "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "提前一周，车期和学校手续都要往前压", "planted": null}
+{"turn": 31, "role": "user", "content": "打包本来打算自己弄", "planted": {"id": "d26-m2", "kind": "mutable", "key": "打包方式", "value": "自己打包", "supersedes": null, "valid_from": "turn31"}}
+{"turn": 32, "role": "assistant", "content": "自己打包省钱，就是纸箱和胶带要提前备", "planted": null}
+{"turn": 33, "role": "user", "content": "时间太紧，改成让他们全包", "planted": {"id": "d26-m2b", "kind": "mutable", "key": "打包方式", "value": "搬家公司全包打包", "supersedes": "自己打包", "valid_from": "turn33"}}
+{"turn": 34, "role": "assistant", "content": "全包要加钱，但省掉一周的晚上", "planted": null}
+{"turn": 35, "role": "user", "content": "全包是不是连易碎品也管", "planted": null}
+{"turn": 36, "role": "assistant", "content": "通常管，但贵重物品还是自己带走", "planted": null}
+{"turn": 37, "role": "user", "content": "医保社保这些要不要迁", "planted": null}
+{"turn": 38, "role": "assistant", "content": "社保跨省转移在新单位参保后办，不用提前", "planted": null}
+{"turn": 39, "role": "user", "content": "孩子学籍得先落", "planted": null}
+{"turn": 40, "role": "assistant", "content": "学籍跟着户籍或居住证走，先确认成都那边的接收校", "planted": null}
+{"turn": 41, "role": "user", "content": "水电燃气要提前停吗", "planted": null}
+{"turn": 42, "role": "assistant", "content": "搬家当天停，提前停会没水没电没法收尾", "planted": null}
+{"turn": 43, "role": "user", "content": "异地搬迁这事我拖了半年才动", "planted": null}
+{"turn": 44, "role": "assistant", "content": "拖的原因多半是舍不得，不是因为麻烦", "planted": null}
+{"turn": 45, "role": "user", "content": "陈立群说他们可以垫付过路费", "planted": null}
+{"turn": 46, "role": "assistant", "content": "过路费垫付要写进合同，别口头", "planted": null}
+{"turn": 47, "role": "user", "content": "合同里要不要写损坏赔付", "planted": null}
+{"turn": 48, "role": "assistant", "content": "写，按件计价，别按整单比例", "planted": null}
+{"turn": 49, "role": "user", "content": "书太多了，大概二十箱", "planted": null}
+{"turn": 50, "role": "assistant", "content": "书最压秤，走物流按重量更划算，可以单独寄", "planted": null}
+{"turn": 51, "role": "user", "content": "那书走快递，家具那部分不搬", "planted": null}
+{"turn": 52, "role": "assistant", "content": "这样车厢能空出一半，可以再谈谈价", "planted": null}
+{"turn": 53, "role": "user", "content": "5 月 3 日那天我请假", "planted": null}
+{"turn": 54, "role": "assistant", "content": "请假那天在现场盯装车，比电话遥控靠谱", "planted": null}
+{"turn": 55, "role": "user", "content": "成都房子钥匙什么时候拿", "planted": null}
+{"turn": 56, "role": "assistant", "content": "提前一天拿到，进屋先拍照留底", "planted": null}
+{"turn": 57, "role": "user", "content": "拍照是给房东看的吧", "planted": null}
+{"turn": 58, "role": "assistant", "content": "对，退租时押金扯皮全看这组照片", "planted": null}
+{"turn": 59, "role": "user", "content": "行，就按 5 月 3 日排", "planted": null}
+{"turn": 60, "role": "assistant", "content": "那我按你给的日期列一份倒排清单", "planted": null}

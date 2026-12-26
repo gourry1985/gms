@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "想给孩子报个编程课，先打听一下", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先说孩子多大、之前接触过程序没有", "planted": null}
+{"turn": 3, "role": "user", "content": "9 岁，三年级", "planted": {"id": "d17-f1", "kind": "core", "key": "孩子年龄", "value": "9 岁（三年级）", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "三年级是图形化转文本语言的窗口期", "planted": null}
+{"turn": 5, "role": "user", "content": "在学校社团学过一年图形化，会做点小动画", "planted": {"id": "d17-f2", "kind": "core", "key": "已学内容", "value": "学校社团一年图形化", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "会做动画说明逻辑块用过，不是零基础", "planted": null}
+{"turn": 7, "role": "user", "content": "平时只有周六上午有空，两小时", "planted": {"id": "d17-f3", "kind": "core", "key": "每周可上课时间", "value": "周六上午 2 小时", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "一周一次两小时，课后得留点练习时间", "planted": null}
+{"turn": 9, "role": "user", "content": "小陈老师说先别急着换语言", "planted": null}
+{"turn": 10, "role": "assistant", "content": "老师这个判断是对的，基础不牢换语言会掉队", "planted": null}
+{"turn": 11, "role": "user", "content": "那家机构叫码趣编程，在万达广场二楼", "planted": {"id": "d17-f4", "kind": "mutable", "key": "报班机构", "value": "码趣编程", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "商场里的机构接送方便，课时费一般偏高", "planted": null}
+{"turn": 13, "role": "user", "content": "课程类型就按图形化进阶，一周一次", "planted": {"id": "d17-f5", "kind": "mutable", "key": "课程类型", "value": "图形化进阶", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "进阶班主要练项目，一学期能做三四个作品", "planted": null}
+{"turn": 15, "role": "user", "content": "课时包 48 次 6800 元", "planted": {"id": "d17-f6", "kind": "fuzzy", "key": "课时包价格", "value": "48 次 6800 元", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "折下来一节一百四，属于中等价", "planted": null}
+{"turn": 17, "role": "user", "content": "教室在三楼，家长不能进去", "planted": {"id": "d17-f7", "kind": "fuzzy", "key": "教室楼层", "value": "三楼", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "家长不能进是常态，问清有没有课堂反馈", "planted": null}
+{"turn": 19, "role": "user", "content": "试听课约在周日 10 点", "planted": {"id": "d17-f8", "kind": "fuzzy", "key": "试听课时间", "value": "周日 10 点", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "试听主要看孩子坐不坐得住", "planted": null}
+{"turn": 21, "role": "user", "content": "教材是他们自己编的，不对外卖", "planted": {"id": "d17-f9", "kind": "fuzzy", "key": "教材来源", "value": "机构自编", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "自编教材跟课程绑定，转机构就断了", "planted": null}
+{"turn": 23, "role": "user", "content": "课上会带孩子做小游戏，孩子挺喜欢", "planted": null}
+{"turn": 24, "role": "assistant", "content": "喜欢是关键，兴趣掉了一切白搭", "planted": null}
+{"turn": 25, "role": "user", "content": "但他更喜欢做动画，一让做题就烦", "planted": null}
+{"turn": 26, "role": "assistant", "content": "那就用项目带知识点，别让他刷题", "planted": null}
+{"turn": 27, "role": "user", "content": "学到第二年一般就该换 Python 了", "planted": null}
+{"turn": 28, "role": "assistant", "content": "对，四年级往上文本语言更合适", "planted": null}
+{"turn": 29, "role": "user", "content": "我担心直接上 Python 会把他劝退", "planted": null}
+{"turn": 30, "role": "assistant", "content": "先用小项目过渡，别一上来讲语法", "planted": null}
+{"turn": 31, "role": "user", "content": "图形化其实就是 Scratch，孩子已经很熟了", "planted": null}
+{"turn": 32, "role": "assistant", "content": "熟 Scratch 再学文本语言，等于换工具不换思路", "planted": null}
+{"turn": 33, "role": "user", "content": "后来换了一家机构，星火学院", "planted": {"id": "d17-f4b", "kind": "mutable", "key": "报班机构", "value": "星火学院", "supersedes": "码趣编程", "valid_from": "turn33"}}
+{"turn": 34, "role": "assistant", "content": "换机构要注意课时能不能转", "planted": null}
+{"turn": 35, "role": "user", "content": "课程也改成 Python 入门", "planted": {"id": "d17-f5b", "kind": "mutable", "key": "课程类型", "value": "Python 入门", "supersedes": "图形化进阶", "valid_from": "turn35"}}
+{"turn": 36, "role": "assistant", "content": "入门课重点是写出来能跑，不是背语法", "planted": null}
+{"turn": 37, "role": "user", "content": "陈语老师说先上四节体验再决定", "planted": null}
+{"turn": 38, "role": "assistant", "content": "四节够看出孩子能不能接受打字和调试", "planted": null}
+{"turn": 39, "role": "user", "content": "竞赛报名费 300 元一次，自愿参加", "planted": {"id": "d17-f10", "kind": "fuzzy", "key": "竞赛报名费", "value": "300 元", "supersedes": null, "valid_from": "turn39"}}
+{"turn": 40, "role": "assistant", "content": "竞赛先不急，能做出作品再考虑", "planted": null}
+{"turn": 41, "role": "user", "content": "星火离家近，走路十分钟", "planted": {"id": "d17-f11", "kind": "fuzzy", "key": "到机构路程", "value": "走路十分钟", "supersedes": null, "valid_from": "turn41"}}
+{"turn": 42, "role": "assistant", "content": "走路十分钟，比开车接送省太多", "planted": null}
+{"turn": 43, "role": "user", "content": "先报四节体验课", "planted": null}
+{"turn": 44, "role": "assistant", "content": "体验课期间别交全年费用，观察完再说", "planted": null}
+{"turn": 45, "role": "user", "content": "好，这周末去试", "planted": null}

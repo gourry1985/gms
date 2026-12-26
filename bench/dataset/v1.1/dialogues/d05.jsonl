@@ -1,0 +1,30 @@
+{"turn": 1, "role": "user", "content": "十一想带家里出去玩，从昆山出发，开车过去", "planted": {"id": "d05-f1", "kind": "core", "key": "出发地", "value": "昆山", "supersedes": null, "valid_from": "turn1"}}
+{"turn": 2, "role": "assistant", "content": "昆山出发往北或往南都方便，先定方向再定路线，国庆高速免费但会堵。", "planted": null}
+{"turn": 3, "role": "user", "content": "这次小舅子一家也一起去，人多热闹", "planted": null}
+{"turn": 4, "role": "assistant", "content": "两家人一起走，车和房间都要按人数重新算，最好提前订。", "planted": null}
+{"turn": 5, "role": "user", "content": "一共六个人，两个大人四个小孩", "planted": {"id": "d05-f2", "kind": "core", "key": "同行人数", "value": "六人（两个大人四个小孩）", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "六个人至少七座，五座车坐不下，超员被查很麻烦。", "planted": null}
+{"turn": 7, "role": "user", "content": "开的是辆七座 MPV，第三排能坐两个小孩", "planted": {"id": "d05-f6", "kind": "fuzzy", "key": "车辆类型", "value": "七座 MPV", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "七座够用，第三排坐小孩合适，长途要让大人隔段时间换着坐。", "planted": null}
+{"turn": 9, "role": "user", "content": "老二坐车容易晕，超过两小时就会吐", "planted": {"id": "d05-f3", "kind": "core", "key": "孩子晕车", "value": "老二晕车，超过两小时会吐", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "晕车的孩子尽量坐中间排靠窗，出发前别吃太饱，两小时停一次。", "planted": null}
+{"turn": 11, "role": "user", "content": "本来定的是去青岛，海边孩子喜欢", "planted": {"id": "d05-f4", "kind": "mutable", "key": "目的地", "value": "青岛", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "昆山到青岛六百多公里，中途要住一晚，不然孩子扛不住。", "planted": null}
+{"turn": 13, "role": "user", "content": "青岛那边已经订了民宿，就在海边", "planted": {"id": "d05-f7", "kind": "fuzzy", "key": "住宿", "value": "青岛海边民宿", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "海边民宿注意看有没有停车位，国庆期间停车比房间还难找。", "planted": null}
+{"turn": 15, "role": "user", "content": "出行日期定在十一出发，一号早上走", "planted": {"id": "d05-f5", "kind": "mutable", "key": "出行日期", "value": "十一出发", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "一号早上是最堵的时段，考虑提前一晚出发或者走夜路。", "planted": null}
+{"turn": 17, "role": "user", "content": "车上装了两个儿童安全座椅，后排挤一挤还能坐", "planted": {"id": "d05-f8", "kind": "fuzzy", "key": "安全座椅", "value": "两个", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "两个安全座椅占位不小，第三排上下车会不方便，尽量安排小孩坐中间排。", "planted": null}
+{"turn": 19, "role": "user", "content": "小舅子叫李伟，他开车比较稳", "planted": null}
+{"turn": 20, "role": "assistant", "content": "两个人轮着开，长途安全很多，每人两小时一换。", "planted": null}
+{"turn": 21, "role": "user", "content": "导航一直用高德，能看实时路况", "planted": {"id": "d05-f9", "kind": "fuzzy", "key": "导航软件", "value": "高德", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "实时路况在国庆很有用，出发前把备选路线也存好。", "planted": null}
+{"turn": 23, "role": "user", "content": "目的地改了，不去青岛了，改成威海", "planted": {"id": "d05-f4b", "kind": "mutable", "key": "目的地", "value": "威海", "supersedes": "青岛", "valid_from": "turn23"}}
+{"turn": 24, "role": "assistant", "content": "威海比青岛远一些，但人相对少，海边更安静，适合带小孩。", "planted": null}
+{"turn": 25, "role": "user", "content": "出行日期也改了，改成 9 月 30 日下午走，避开一号早高峰", "planted": {"id": "d05-f5b", "kind": "mutable", "key": "出行日期", "value": "9 月 30 日下午", "supersedes": "十一出发", "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "提前半天走能省不少时间，30 号下午出发，晚上到中途城市住一晚正好。", "planted": null}
+{"turn": 27, "role": "user", "content": "威海那家民宿带停车位，老板说可以停两辆车", "planted": {"id": "d05-f10", "kind": "fuzzy", "key": "威海住宿", "value": "带停车位的民宿", "supersedes": null, "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "有停车位省心，确认一下是否需要提前登记车牌。", "planted": null}
+{"turn": 29, "role": "user", "content": "国庆假期高速免费，但估计还是会堵", "planted": {"id": "d05-f11", "kind": "fuzzy", "key": "高速政策", "value": "国庆免费", "supersedes": null, "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "免费时段车流集中，把每天的出发时间往早或往晚挪，能避开大半拥堵。", "planted": null}

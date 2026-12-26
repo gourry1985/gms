@@ -1,0 +1,11 @@
+{
+  "did": "d25",
+  "theme": "体检异常复查",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [21, 33] },
+    "paraphrase": { "turns": [31, 39] }
+  },
+  "license": "CC-BY-4.0"
+}

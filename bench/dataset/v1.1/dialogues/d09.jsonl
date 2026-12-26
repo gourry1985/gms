@@ -1,0 +1,30 @@
+{"turn":1,"role":"user","content":"想换手机，预算 5000 以内，不能再超","planted":{"id":"d09-f1","kind":"core","key":"预算","value":"5000 以内","supersedes":null,"valid_from":"turn1"}}
+{"turn":2,"role":"assistant","content":"5000 这个价位段竞争最激烈，旗舰次一档和上代旗舰都能覆盖。","planted":null}
+{"turn":3,"role":"user","content":"我在门店问的是小李，他对参数比较熟","planted":null}
+{"turn":4,"role":"assistant","content":"熟参数的店员有用，但让他直接演示实拍样张，别只听描述。","planted":null}
+{"turn":5,"role":"user","content":"主要用来拍照，视频也拍得多，游戏基本不玩","planted":{"id":"d09-f2","kind":"core","key":"主要用途","value":"拍照与拍视频为主，不玩大型游戏","supersedes":null,"valid_from":"turn5"}}
+{"turn":6,"role":"assistant","content":"不玩游戏那处理器可以降一档，把预算放到影像和存储上更划算。","planted":null}
+{"turn":7,"role":"user","content":"现在用的是 P40，用了五年了，电池不太行","planted":{"id":"d09-f3","kind":"core","key":"旧机型号","value":"华为 P40","supersedes":null,"valid_from":"turn7"}}
+{"turn":8,"role":"assistant","content":"用了五年，换新后拍照和续航都会有明显提升，值得换。","planted":null}
+{"turn":9,"role":"user","content":"我比较看重夜景和人像，孩子小，晚上也拍","planted":{"id":"d09-f6","kind":"fuzzy","key":"拍摄侧重","value":"夜景与人像","supersedes":null,"valid_from":"turn9"}}
+{"turn":10,"role":"assistant","content":"夜景看大底和算法，人像看长焦和肤色处理，几千块的机器差别主要在长焦。","planted":null}
+{"turn":11,"role":"user","content":"目标是小米 15，店员说影像调校不错","planted":{"id":"d09-f4","kind":"mutable","key":"目标机型","value":"小米 15","supersedes":null,"valid_from":"turn11"}}
+{"turn":12,"role":"assistant","content":"小米 15 的主摄和长焦在这一档算均衡，重量也合适。","planted":null}
+{"turn":13,"role":"user","content":"购买渠道打算走线上，门店只当体验用","planted":{"id":"d09-f5","kind":"mutable","key":"购买渠道","value":"线上购买","supersedes":null,"valid_from":"turn13"}}
+{"turn":14,"role":"assistant","content":"线上买记得选支持七天无理由的，到货先拍几组样张再决定留不留。","planted":null}
+{"turn":15,"role":"user","content":"店员说这台是 1/1.3 英寸的传感器，比上一代大","planted":{"id":"d09-f7","kind":"fuzzy","key":"传感器规格","value":"1/1.3 英寸","supersedes":null,"valid_from":"turn15"}}
+{"turn":16,"role":"assistant","content":"底大一级进光量差别明显，暗光下噪点会少一档。","planted":null}
+{"turn":17,"role":"user","content":"家里人都用安卓，换机迁移方便","planted":{"id":"d09-f8","kind":"fuzzy","key":"生态","value":"全家用安卓","supersedes":null,"valid_from":"turn17"}}
+{"turn":18,"role":"assistant","content":"同生态迁移省事，聊天记录和相册用官方工具一次就过去了。","planted":null}
+{"turn":19,"role":"user","content":"小李全名李佳，他说月底可能有活动","planted":null}
+{"turn":20,"role":"assistant","content":"月底冲量时点常有平台券，能等到就等，等不到也别为了几百块拖太久。","planted":null}
+{"turn":21,"role":"user","content":"现在每天都要充两次电，出门必须带充电宝","planted":{"id":"d09-f9","kind":"fuzzy","key":"续航现状","value":"一天两充","supersedes":null,"valid_from":"turn21"}}
+{"turn":22,"role":"assistant","content":"五年电池衰减到这种程度属正常，新机 5000mAh 级别一天够用。","planted":null}
+{"turn":23,"role":"user","content":"机型又看了下，决定选 vivo X200，长焦更强","planted":{"id":"d09-f4b","kind":"mutable","key":"目标机型","value":"vivo X200","supersedes":"小米 15","valid_from":"turn23"}}
+{"turn":24,"role":"assistant","content":"X200 的长焦确实更强，人像风格偏讨喜，拍孩子合适。","planted":null}
+{"turn":25,"role":"user","content":"购买渠道也改了，还是走门店，能现场验机","planted":{"id":"d09-f5b","kind":"mutable","key":"购买渠道","value":"门店购买","supersedes":"线上购买","valid_from":"turn25"}}
+{"turn":26,"role":"assistant","content":"门店买可以当场验屏幕和摄像头，注意发票和保修卡要齐全。","planted":null}
+{"turn":27,"role":"user","content":"512G 的版本比 256G 贵 600，不知道值不值","planted":{"id":"d09-f10","kind":"fuzzy","key":"存储版本","value":"512G 贵 600","supersedes":null,"valid_from":"turn27"}}
+{"turn":28,"role":"assistant","content":"拍视频的人 512G 基本要上，一段 4K 视频几分钟就一两个 G。","planted":null}
+{"turn":29,"role":"user","content":"影像这块我要求就是拍照好，其他都能将就；我老婆也要换，她说 3000 左右就行","planted":{"id":"d09-f11","kind":"fuzzy","key":"次要要求","value":"其他都能将就","supersedes":null,"valid_from":"turn29"}}
+{"turn":30,"role":"assistant","content":"把要求收敛到影像，选择面反而清楚，重点看长焦和暗光成片率。","planted":null}

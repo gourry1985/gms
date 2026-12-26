@@ -1,0 +1,11 @@
+{
+  "did": "d07",
+  "theme": "学吉他",
+  "rounds": 30,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [3, 19] },
+    "paraphrase": { "turns": [7, 27] }
+  },
+  "license": "CC-BY-4.0"
+}

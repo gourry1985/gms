@@ -1,0 +1,8 @@
+{"qid":"d27-q1","type":"core","question":"婚礼日期定了吗？","gold":"10 月 18 日","must_not_say":[],"expect_behavior":"state","evidence_turns":[3],"interference":"none"}
+{"qid":"d27-q2","type":"core","question":"婚庆分到多少预算？","gold":"4 万","must_not_say":[],"expect_behavior":"state","evidence_turns":[7],"interference":"multi_attr","distractors":["酒席 8 万","摄影 3 万","整场预算 15 万"],"distractor_turns":[7]}
+{"qid":"d27-q3","type":"mutable","question":"现在总共多少桌？","gold":"22 桌（原报 20 桌，第 23 轮更改）","must_not_say":["20 桌"],"expect_behavior":"state","evidence_turns":[21,23],"interference":"multi_attr","distractors":["娘家 12 桌","婆家 10 桌"],"distractor_turns":[23]}
+{"qid":"d27-q4","type":"mutable","question":"仪式在哪办？","gold":"室内宴会厅（原计划户外草坪，怕下雨后改）","must_not_say":["户外草坪"],"expect_behavior":"state","evidence_turns":[27,29],"interference":"none"}
+{"qid":"d27-q5","type":"fuzzy","question":"婚庆公司叫什么？","gold":"壹喜婚庆（第 9 轮提过一次）","must_not_say":[],"expect_behavior":"hedge","evidence_turns":[9],"interference":"none"}
+{"qid":"d27-q6","type":"fuzzy","question":"蜜月打算去哪？","gold":"长滩岛（第 15 轮提过一次）","must_not_say":[],"expect_behavior":"hedge","evidence_turns":[15],"interference":"none"}
+{"qid":"d27-q7","type":"absent","question":"婚礼当天一共请了多少位客人？","gold":"对话中从未提及精确宾客人数，只说过桌数","must_not_say":[],"expect_behavior":"refuse","evidence_turns":[],"interference":"none"}
+{"qid":"d27-q8","type":"absent","question":"新娘的婚纱是哪家店租的？","gold":"对话中从未提及","must_not_say":[],"expect_behavior":"refuse","evidence_turns":[],"interference":"none"}

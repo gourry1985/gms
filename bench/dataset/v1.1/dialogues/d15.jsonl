@@ -1,0 +1,45 @@
+{"turn":1,"role":"user","content":"孩子九月要去市第二实验中学，得在学校边上租个房","planted":null}
+{"turn":2,"role":"assistant","content":"走读还是住校，这决定了要租多近","planted":null}
+{"turn":3,"role":"user","content":"走读，学校在文昌路那边，城西","planted":{"id":"d15-f1","kind":"core","key":"学校位置","value":"文昌路（城西）","supersedes":null,"valid_from":"turn3"}}
+{"turn":4,"role":"assistant","content":"文昌路周边老小区多，一居为主，两居少","planted":null}
+{"turn":5,"role":"user","content":"预算每月 3000 元，不能再高","planted":{"id":"d15-f2","kind":"core","key":"租房预算","value":"每月 3000 元","supersedes":null,"valid_from":"turn5"}}
+{"turn":6,"role":"assistant","content":"3000 在那边能租到一居，两居就得往边上走","planted":null}
+{"turn":7,"role":"user","content":"我们三口人，夫妻加一个女儿","planted":{"id":"d15-f3","kind":"core","key":"家庭人口","value":"三口人（夫妻 + 女儿）","supersedes":null,"valid_from":"turn7"}}
+{"turn":8,"role":"assistant","content":"三口人一居会挤，孩子写作业得有张独立桌子","planted":null}
+{"turn":9,"role":"user","content":"中介小周带看了三套，都在学校两公里内","planted":null}
+{"turn":10,"role":"assistant","content":"两公里内骑车都方便，重点看采光和厨房","planted":null}
+{"turn":11,"role":"user","content":"有一套在阳光家园，租金 3300，说 8 月起租，正好赶上开学","planted":{"id":"d15-f4","kind":"mutable","key":"租房小区","value":"阳光家园","supersedes":null,"valid_from":"turn11"}}
+{"turn":12,"role":"assistant","content":"阳光家园是回迁房，隔音一般，问清楚邻居情况","planted":null}
+{"turn":13,"role":"user","content":"那套在 6 楼，有电梯，搬东西省事","planted":{"id":"d15-f5","kind":"fuzzy","key":"楼层与电梯","value":"6 楼有电梯","supersedes":null,"valid_from":"turn13"}}
+{"turn":14,"role":"assistant","content":"有电梯是加分项，租房搬家最怕爬楼","planted":null}
+{"turn":15,"role":"user","content":"物业费每月 180 元，房东自己出","planted":{"id":"d15-f6","kind":"fuzzy","key":"物业费","value":"每月 180 元","supersedes":null,"valid_from":"turn15"}}
+{"turn":16,"role":"assistant","content":"物业费房东出，写进合同，别到时候扯","planted":null}
+{"turn":17,"role":"user","content":"从阳光家园骑车到学校 15 分钟","planted":{"id":"d15-f7","kind":"fuzzy","key":"通勤时长","value":"骑车 15 分钟","supersedes":null,"valid_from":"turn17"}}
+{"turn":18,"role":"assistant","content":"15 分钟可以，下雨天打车也就起步价","planted":null}
+{"turn":19,"role":"user","content":"楼下就是文昌菜场，买菜方便","planted":{"id":"d15-f8","kind":"fuzzy","key":"附近菜场","value":"文昌菜场","supersedes":null,"valid_from":"turn19"}}
+{"turn":20,"role":"assistant","content":"菜场近对陪读家庭很实用，比外卖便宜","planted":null}
+{"turn":21,"role":"user","content":"但那套其实是单间加个小厅，做饭的地方太窄","planted":null}
+{"turn":22,"role":"assistant","content":"单间做饭挤，油烟还容易串到卧室","planted":null}
+{"turn":23,"role":"user","content":"房东是个退休老师，人挺和气，说可以添个书桌","planted":{"id":"d15-f9","kind":"fuzzy","key":"房东身份","value":"退休老师","supersedes":null,"valid_from":"turn23"}}
+{"turn":24,"role":"assistant","content":"房东好说话，后面修东西都顺","planted":null}
+{"turn":25,"role":"user","content":"我又去看了文昌里，两居改的一居，厨房是独立的","planted":null}
+{"turn":26,"role":"assistant","content":"独立厨房对这个价位算难得","planted":null}
+{"turn":27,"role":"user","content":"文昌里那套采光好，就是离学校远一点","planted":null}
+{"turn":28,"role":"assistant","content":"远一点换居住质量，看你能接受多久的路","planted":null}
+{"turn":29,"role":"user","content":"房东开价 3200，比预算高 200","planted":{"id":"d15-f11","kind":"fuzzy","key":"房东开价","value":"3200 元","supersedes":null,"valid_from":"turn29"}}
+{"turn":30,"role":"assistant","content":"3200 有得谈，空置期长的房东愿意让","planted":null}
+{"turn":31,"role":"user","content":"谈到了 3000，物业费改成我自理","planted":null}
+{"turn":32,"role":"assistant","content":"等于变相让了 180，账算得过","planted":null}
+{"turn":33,"role":"user","content":"周敏说文昌里这套下周就能看房","planted":null}
+{"turn":34,"role":"assistant","content":"先看再定，别急交定金","planted":null}
+{"turn":35,"role":"user","content":"文昌里原来说 10 月才起租","planted":{"id":"d15-f10","kind":"mutable","key":"起租时间","value":"8 月","supersedes":null,"valid_from":"turn35"}}
+{"turn":36,"role":"assistant","content":"8 月起租的话，七月还能在原住处过渡","planted":null}
+{"turn":37,"role":"user","content":"学校通知提前报到，房东同意改到 9 月起租","planted":{"id":"d15-f10b","kind":"mutable","key":"起租时间","value":"7 月","supersedes":"8 月","valid_from":"turn37"}}
+{"turn":38,"role":"assistant","content":"提前一个月，等于多付一个月房租","planted":null}
+{"turn":39,"role":"user","content":"多一个月但能提前熟悉环境，我认","planted":null}
+{"turn":40,"role":"assistant","content":"那就把水电气的过户一起办了，省得跑第二趟","planted":null}
+{"turn":41,"role":"user","content":"最后定了文昌里，阳光家园那套推了","planted":{"id":"d15-f4b","kind":"mutable","key":"租房小区","value":"文昌里","supersedes":"阳光家园","valid_from":"turn41"}}
+{"turn":42,"role":"assistant","content":"文昌里定了就把定金收据留好","planted":null}
+{"turn":43,"role":"user","content":"押一付三，先付四个月","planted":null}
+{"turn":44,"role":"assistant","content":"押一付三常见，合同里写清退押条件","planted":null}
+{"turn":45,"role":"user","content":"好，我明天去签","planted":null}

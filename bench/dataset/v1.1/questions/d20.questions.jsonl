@@ -1,0 +1,8 @@
+{"qid": "d20-q1", "type": "core", "question": "要出租的房子在哪、多大？", "gold": "湖滨花园，两居 89 平", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d20-q2", "type": "core", "question": "租金底线是多少？", "gold": "每月 3800 元", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [7]}
+{"qid": "d20-q3", "type": "mutable", "question": "最后定的租金是多少？", "gold": "3800 元/月（原挂 4000，第 31 轮让价）", "must_not_say": ["4000"], "expect_behavior": "state", "evidence_turns": [5, 31]}
+{"qid": "d20-q4", "type": "mutable", "question": "租期定了多久？", "gold": "两年（原定一年，第 33 轮改）", "must_not_say": ["一年"], "expect_behavior": "state", "evidence_turns": [25, 33]}
+{"qid": "d20-q5", "type": "fuzzy", "question": "中介费怎么算？", "gold": "半月租金、租客出（第 11 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [11]}
+{"qid": "d20-q6", "type": "fuzzy", "question": "车位一个月多少钱？", "gold": "200 元/月（第 19 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [19]}
+{"qid": "d20-q7", "type": "absent", "question": "租客是做什么工作的？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d20-q8", "type": "absent", "question": "这套房子是哪一年买的？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

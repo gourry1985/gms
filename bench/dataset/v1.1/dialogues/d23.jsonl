@@ -1,0 +1,45 @@
+{"turn": 1, "role": "user", "content": "老城区那套老房要改水电，先定方案", "planted": null}
+{"turn": 2, "role": "assistant", "content": "先说房龄和现在的电路情况", "planted": null}
+{"turn": 3, "role": "user", "content": "建新路那套，90 年代的老房子", "planted": {"id": "d23-f1", "kind": "core", "key": "房屋位置", "value": "建新路，90 年代老房", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "90 年代的房子，线径和回路都不够用", "planted": null}
+{"turn": 5, "role": "user", "content": "老线是 2.5 平方的，空调和烤箱一起开就跳闸", "planted": {"id": "d23-f2", "kind": "core", "key": "电路负荷", "value": "2.5 平方老线，空调加烤箱同开跳闸", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "2.5 平方带大功率电器肯定不够", "planted": null}
+{"turn": 7, "role": "user", "content": "电工说必须增容到 10 千瓦", "planted": {"id": "d23-f3", "kind": "core", "key": "是否需要增容", "value": "需要增容到 10 千瓦", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "10 千瓦够三台空调加厨房电器", "planted": null}
+{"turn": 9, "role": "user", "content": "老周先来看了现场", "planted": {"id": "d23-f4", "kind": "mutable", "key": "施工队", "value": "老周水电", "supersedes": null, "valid_from": "turn9"}}
+{"turn": 10, "role": "assistant", "content": "老电工看老房子准，知道哪里能开槽", "planted": null}
+{"turn": 11, "role": "user", "content": "报价 1.8 万，含材料和人工", "planted": {"id": "d23-f5", "kind": "fuzzy", "key": "报价", "value": "1.8 万", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "1.8 万含料算中等，要看清线材品牌", "planted": null}
+{"turn": 13, "role": "user", "content": "工期说 12 天", "planted": {"id": "d23-f6", "kind": "fuzzy", "key": "工期", "value": "12 天", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "12 天做完整屋水电算紧，要盯进度", "planted": null}
+{"turn": 15, "role": "user", "content": "物业要收 2000 押金，装修完退", "planted": {"id": "d23-f7", "kind": "fuzzy", "key": "物业押金", "value": "2000 元", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "押金要写进装修协议，退的时候凭验收单", "planted": null}
+{"turn": 17, "role": "user", "content": "电表箱在楼道，换表要报供电所", "planted": {"id": "d23-f8", "kind": "fuzzy", "key": "电表箱位置", "value": "楼道", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "报装要提前，等审批会拖工期", "planted": null}
+{"turn": 19, "role": "user", "content": "水管用日丰的", "planted": {"id": "d23-f9", "kind": "fuzzy", "key": "水管品牌", "value": "日丰", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "日丰是常见选择，打压试验要做满 30 分钟", "planted": null}
+{"turn": 21, "role": "user", "content": "开关面板要 46 个", "planted": {"id": "d23-f10", "kind": "fuzzy", "key": "面板数量", "value": "46 个", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "46 个对两居偏多，说明回路分得细", "planted": null}
+{"turn": 23, "role": "user", "content": "增容其实就是换总表加粗线", "planted": null}
+{"turn": 24, "role": "assistant", "content": "对，核心是进户线和总表容量", "planted": null}
+{"turn": 25, "role": "user", "content": "老周档期排满了，得等一个月", "planted": null}
+{"turn": 26, "role": "assistant", "content": "等一个月，房租和过渡成本都要算", "planted": null}
+{"turn": 27, "role": "user", "content": "我另找了恒通水电", "planted": {"id": "d23-f4b", "kind": "mutable", "key": "施工队", "value": "恒通水电", "supersedes": "老周水电", "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "换队伍要重新交底，图纸得重画", "planted": null}
+{"turn": 29, "role": "user", "content": "恒通报价 2.1 万，比老周贵 3000", "planted": null}
+{"turn": 30, "role": "assistant", "content": "贵 3000 换一个月工期，看你更缺哪个", "planted": null}
+{"turn": 31, "role": "user", "content": "原定下月 5 日开工", "planted": {"id": "d23-f11", "kind": "mutable", "key": "开工时间", "value": "下月 5 日", "supersedes": null, "valid_from": "turn31"}}
+{"turn": 32, "role": "assistant", "content": "下月 5 日开工，年前能收尾", "planted": null}
+{"turn": 33, "role": "user", "content": "恒通本周六就能进场", "planted": {"id": "d23-f11b", "kind": "mutable", "key": "开工时间", "value": "本周六", "supersedes": "下月 5 日", "valid_from": "turn33"}}
+{"turn": 34, "role": "assistant", "content": "提前三周进场，后面家具也好安排", "planted": null}
+{"turn": 35, "role": "user", "content": "周德海说线管要走顶，别在墙上开横槽", "planted": null}
+{"turn": 36, "role": "assistant", "content": "走顶贵一点，但以后检修不用砸墙", "planted": null}
+{"turn": 37, "role": "user", "content": "走顶多花两千，我觉得值", "planted": null}
+{"turn": 38, "role": "assistant", "content": "老房子墙体不能随便开槽，走顶是稳妥做法", "planted": null}
+{"turn": 39, "role": "user", "content": "换总表要提前三天报供电所", "planted": null}
+{"turn": 40, "role": "assistant", "content": "三天是下限，遇上节假要更早", "planted": null}
+{"turn": 41, "role": "user", "content": "我明天去物业办施工许可", "planted": null}
+{"turn": 42, "role": "assistant", "content": "许可和押金一起办，少跑一趟", "planted": null}
+{"turn": 43, "role": "user", "content": "拆旧的时候把旧线都拉出来看看", "planted": null}
+{"turn": 44, "role": "assistant", "content": "旧线如果发脆，说明整屋都得换", "planted": null}
+{"turn": 45, "role": "user", "content": "好，周六进场我盯着", "planted": null}

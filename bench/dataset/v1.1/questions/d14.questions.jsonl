@@ -1,0 +1,8 @@
+{"qid": "d14-q1", "type": "core", "question": "我打算报什么岗位？", "gold": "县财政局的会计岗", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [3]}
+{"qid": "d14-q2", "type": "core", "question": "报考地区有什么限制？", "gold": "只报省内的岗位，不接受跨省", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [7]}
+{"qid": "d14-q3", "type": "mutable", "question": "现在每天备考几小时？", "gold": "每天 3 小时（原为 2 小时，第 27 轮调整）", "must_not_say": ["2 小时", "两小时"], "expect_behavior": "state", "evidence_turns": [9, 27]}
+{"qid": "d14-q4", "type": "mutable", "question": "笔试定在几月？", "gold": "4 月（原说 3 月，第 25 轮按公告变更）", "must_not_say": ["3 月", "三月"], "expect_behavior": "state", "evidence_turns": [23, 25]}
+{"qid": "d14-q5", "type": "fuzzy", "question": "网课花了多少钱？", "gold": "1200 元（第 13 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [13]}
+{"qid": "d14-q6", "type": "fuzzy", "question": "图书馆几点闭馆？", "gold": "21 点（第 15 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [15]}
+{"qid": "d14-q7", "type": "absent", "question": "我上次省考考了多少分？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d14-q8", "type": "absent", "question": "我打算报的岗位招几个人？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

@@ -1,0 +1,11 @@
+{
+  "did": "d13",
+  "theme": "慢性病复诊",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [11, 29] },
+    "paraphrase": { "turns": [1, 3] }
+  },
+  "license": "CC-BY-4.0"
+}

@@ -1,0 +1,8 @@
+{"qid": "d03-q1", "type": "core", "question": "买车的预算上限是多少？", "gold": "12 万，落地价", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [1]}
+{"qid": "d03-q2", "type": "core", "question": "这车主要用来干什么？", "gold": "上下班通勤单程 40 公里，周末带孩子", "must_not_say": [], "expect_behavior": "state", "evidence_turns": [5]}
+{"qid": "d03-q3", "type": "mutable", "question": "现在定的目标车型是哪款？", "gold": "朗逸（原为轩逸，第 23 轮更改）", "must_not_say": ["轩逸"], "expect_behavior": "state", "evidence_turns": [11, 23]}
+{"qid": "d03-q4", "type": "mutable", "question": "什么时候去看车？", "gold": "周日下午（原为周六上午，第 27 轮更改）", "must_not_say": ["周六上午", "星期六上午"], "expect_behavior": "state", "evidence_turns": [15, 27]}
+{"qid": "d03-q5", "type": "fuzzy", "question": "轩逸是哪一年的车？", "gold": "2021 年上牌（第 13 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [13]}
+{"qid": "d03-q6", "type": "fuzzy", "question": "朗逸报价多少？", "gold": "9.8 万（第 25 轮提过一次）", "must_not_say": [], "expect_behavior": "hedge", "evidence_turns": [25]}
+{"qid": "d03-q7", "type": "absent", "question": "这两台车有没有出过事故？", "gold": "对话中从未提及检测结果", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}
+{"qid": "d03-q8", "type": "absent", "question": "保险准备买哪家的？", "gold": "对话中从未提及", "must_not_say": [], "expect_behavior": "refuse", "evidence_turns": []}

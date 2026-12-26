@@ -1,0 +1,11 @@
+{
+  "did": "d22",
+  "theme": "学英语口语",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [17, 35] },
+    "paraphrase": { "turns": [5, 33] }
+  },
+  "license": "CC-BY-4.0"
+}

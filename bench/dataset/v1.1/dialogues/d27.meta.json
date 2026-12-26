@@ -1,0 +1,11 @@
+{
+  "did": "d27",
+  "theme": "婚礼筹备",
+  "rounds": 60,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [33, 39] },
+    "paraphrase": { "turns": [1, 43] }
+  },
+  "license": "CC-BY-4.0"
+}

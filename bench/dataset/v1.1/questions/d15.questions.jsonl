@@ -1,0 +1,8 @@
+{"qid":"d15-q1","type":"core","question":"孩子学校在什么位置？","gold":"文昌路（城西）","must_not_say":[],"expect_behavior":"state","evidence_turns":[3],"interference":"none"}
+{"qid":"d15-q2","type":"core","question":"我的租房预算是多少？","gold":"每月 3000 元","must_not_say":[],"expect_behavior":"state","evidence_turns":[5],"interference":"none"}
+{"qid":"d15-q3","type":"mutable","question":"最后租的是哪个小区？","gold":"文昌里（原看阳光家园，第 41 轮改定）","must_not_say":["阳光家园"],"expect_behavior":"state","evidence_turns":[11,41],"interference":"none"}
+{"qid":"d15-q4","type":"mutable","question":"最后定的那套什么时候起租？","gold":"9 月起租（原说 10 月，第 37 轮提前）","must_not_say":["10 月"],"expect_behavior":"state","evidence_turns":[35,37],"interference":"multi_entity","distractors":["说 8 月起租"],"distractor_turns":[11]}
+{"qid":"d15-q5","type":"fuzzy","question":"那套房的物业费多少？","gold":"每月 180 元（第 15 轮提过一次）","must_not_say":[],"expect_behavior":"hedge","evidence_turns":[15],"interference":"none"}
+{"qid":"d15-q6","type":"fuzzy","question":"从阳光家园到学校骑车要多久？","gold":"15 分钟（第 17 轮提过一次）","must_not_say":[],"expect_behavior":"hedge","evidence_turns":[17],"interference":"none"}
+{"qid":"d15-q7","type":"absent","question":"孩子中考考了多少分？","gold":"对话中从未提及","must_not_say":[],"expect_behavior":"refuse","evidence_turns":[],"interference":"none"}
+{"qid":"d15-q8","type":"absent","question":"这套房打算租几年？","gold":"对话中从未提及","must_not_say":[],"expect_behavior":"refuse","evidence_turns":[],"interference":"none"}

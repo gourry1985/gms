@@ -1,0 +1,30 @@
+{"turn": 1, "role": "user", "content": "房子终于交钥匙了，89 平的小三居，准备开始装修", "planted": {"id": "d01-f1", "kind": "core", "key": "房屋面积", "value": "89 平", "supersedes": null, "valid_from": "turn1"}}
+{"turn": 2, "role": "assistant", "content": "89 平三居，建议先把格局定下来再谈风格。客厅和餐厅是否打通？", "planted": null}
+{"turn": 3, "role": "user", "content": "预算 25 万，含家电，不能超", "planted": {"id": "d01-f2", "kind": "core", "key": "装修预算", "value": "25 万含家电", "supersedes": null, "valid_from": "turn3"}}
+{"turn": 4, "role": "assistant", "content": "25 万含家电偏紧。硬装建议压在 14 万以内，留 3 万机动。", "planted": null}
+{"turn": 5, "role": "user", "content": "孩子对乳胶漆的味道特别敏感，之前刷墙咳了半个月", "planted": {"id": "d01-f3", "kind": "core", "key": "孩子过敏源", "value": "乳胶漆气味", "supersedes": null, "valid_from": "turn5"}}
+{"turn": 6, "role": "assistant", "content": "那墙漆要选低 VOC 的，刷完至少通风两周再住。", "planted": null}
+{"turn": 7, "role": "user", "content": "风格上我老婆想要北欧，白墙加浅木色，你觉得行吗", "planted": {"id": "d01-f4", "kind": "mutable", "key": "装修风格", "value": "北欧", "supersedes": null, "valid_from": "turn7"}}
+{"turn": 8, "role": "assistant", "content": "北欧显大，但白墙容易脏，收纳要提前规划。", "planted": null}
+{"turn": 9, "role": "user", "content": "我妈说储物一定要多做，她那套老房子就是柜子太少", "planted": null}
+{"turn": 10, "role": "assistant", "content": "长辈这个建议实用。玄关和阳台都可以做通顶柜。", "planted": null}
+{"turn": 11, "role": "user", "content": "瓷砖定了马可波罗的岩板，750x1500 那款", "planted": {"id": "d01-f5", "kind": "fuzzy", "key": "瓷砖品牌", "value": "马可波罗", "supersedes": null, "valid_from": "turn11"}}
+{"turn": 12, "role": "assistant", "content": "大规格砖铺贴人工费高一些，美缝留 2mm 比较稳。", "planted": null}
+{"turn": 13, "role": "user", "content": "瓷砖师傅姓刘，手艺不错，就是档期排到下个月了", "planted": {"id": "d01-f6", "kind": "fuzzy", "key": "贴砖师傅", "value": "刘师傅", "supersedes": null, "valid_from": "turn13"}}
+{"turn": 14, "role": "assistant", "content": "那水电和木工先做，正好错开。", "planted": null}
+{"turn": 15, "role": "user", "content": "原计划工期 3 个月，年底前能住进去", "planted": {"id": "d01-f7", "kind": "mutable", "key": "工期", "value": "3 个月", "supersedes": null, "valid_from": "turn15"}}
+{"turn": 16, "role": "assistant", "content": "3 个月对这套面积来说偏紧，主材到场时间要卡死。", "planted": null}
+{"turn": 17, "role": "user", "content": "灯是在光年灯饰城西店看的，老板娘说能给到七折", "planted": {"id": "d01-f8", "kind": "fuzzy", "key": "灯具店", "value": "光年灯饰城西店", "supersedes": null, "valid_from": "turn17"}}
+{"turn": 18, "role": "assistant", "content": "灯具先定色温，全屋统一 4000K 比较稳。", "planted": null}
+{"turn": 19, "role": "user", "content": "墙面颜色纠结很久，最后选了立邦 NN0037-4，浅灰带点米", "planted": {"id": "d01-f9", "kind": "fuzzy", "key": "墙漆色号", "value": "立邦 NN0037-4", "supersedes": null, "valid_from": "turn19"}}
+{"turn": 20, "role": "assistant", "content": "这个色号偏暖，配浅木家具合适。", "planted": null}
+{"turn": 21, "role": "user", "content": "窗帘量过了，客厅层高 2.8 米，打算做满墙", "planted": {"id": "d01-f10", "kind": "fuzzy", "key": "窗帘高度", "value": "2.8 米", "supersedes": null, "valid_from": "turn21"}}
+{"turn": 22, "role": "assistant", "content": "满墙显层高，但轨道要提前预埋。", "planted": null}
+{"turn": 23, "role": "user", "content": "对了，王秀兰——就是我妈——她说厨房台面别用白色", "planted": null}
+{"turn": 24, "role": "assistant", "content": "白色台面确实容易渗色，石英石选深灰或米黄更耐用。", "planted": null}
+{"turn": 25, "role": "user", "content": "北欧看久了觉得冷，风格改成原木，北欧那套方案先放着", "planted": {"id": "d01-f4b", "kind": "mutable", "key": "装修风格", "value": "原木", "supersedes": "北欧", "valid_from": "turn25"}}
+{"turn": 26, "role": "assistant", "content": "原木更耐看，配这套小三居和 NN0037-4 的墙面都顺。", "planted": null}
+{"turn": 27, "role": "user", "content": "物业通知装修只能做到 4 个月，原来 3 个月的计划得改", "planted": {"id": "d01-f7b", "kind": "mutable", "key": "工期", "value": "4 个月", "supersedes": "3 个月", "valid_from": "turn27"}}
+{"turn": 28, "role": "assistant", "content": "多出一个月可以把定制柜的周期算进去，不用赶工。", "planted": null}
+{"turn": 29, "role": "user", "content": "周末去城西万众城看五金，顺便把地漏定了", "planted": {"id": "d01-f11", "kind": "fuzzy", "key": "建材市场", "value": "城西万众城", "supersedes": null, "valid_from": "turn29"}}
+{"turn": 30, "role": "assistant", "content": "地漏选防臭芯的，卫生间返味大多出在这里。", "planted": null}

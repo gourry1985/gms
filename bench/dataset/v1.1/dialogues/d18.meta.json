@@ -1,0 +1,11 @@
+{
+  "did": "d18",
+  "theme": "老人医保报销",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [23, 39] },
+    "paraphrase": { "turns": [11, 37] }
+  },
+  "license": "CC-BY-4.0"
+}

@@ -1,0 +1,11 @@
+{
+  "did": "d21",
+  "theme": "高考志愿咨询",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [9, 35] },
+    "paraphrase": { "turns": [3, 33] }
+  },
+  "license": "CC-BY-4.0"
+}

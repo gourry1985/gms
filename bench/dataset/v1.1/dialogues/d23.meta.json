@@ -1,0 +1,11 @@
+{
+  "did": "d23",
+  "theme": "第二处房产水电改造",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [9, 35] },
+    "paraphrase": { "turns": [23, 39] }
+  },
+  "license": "CC-BY-4.0"
+}

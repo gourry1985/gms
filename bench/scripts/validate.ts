@@ -39,6 +39,10 @@ interface Question {
   must_not_say: string[];
   expect_behavior: Behavior;
   evidence_turns: number[];
+  /** v1.1 干扰题字段（schema §11 Q 类） */
+  interference?: 'none' | 'multi_entity' | 'multi_attr';
+  distractors?: string[];
+  distractor_turns?: number[];
 }
 
 interface DeviceHit {
@@ -115,6 +119,57 @@ const dialogueFiles = existsSync(dialoguesDir)
 
 const plantedIds = new Set<string>();
 const questionIds = new Set<string>();
+const normText = (s: string): string => s.replace(/\s+/g, '');
+
+/**
+ * v1.1 干扰题三查（生产清单 §6.3）：
+ * 1. 每个 distractor 必须能在该段对话里找到原文（去空白后子串匹配）——否则判分时核对不了「是否串了对象」
+ * 2. distractor_turns 里的每一轮必须真的含至少一个 distractor
+ * 3. 跨轮主体题：干扰轮与该题证据轮的最近距离 ≥15；同句题（干扰轮与证据轮有交集）不查间隔
+ */
+function checkInterference(q: Question, turns: { turn: number; content: string }[]): void {
+  const inter = q.interference;
+  if (!inter || inter === 'none') {
+    // 非干扰题也可能带 distractors：那是「gold 只承载一个问题的事实、附带信息单列」（清单 §5.1），不是干扰结构
+    if (q.distractors && q.distractors.length > 0)
+      notes.push(`${q.qid} interference=none，distractors 按附带信息处理（不参与干扰校验）`);
+    return;
+  }
+  if (inter !== 'multi_entity' && inter !== 'multi_attr') {
+    err(`${q.qid} interference=${inter} 非法`);
+    return;
+  }
+  const ds = q.distractors ?? [];
+  if (ds.length === 0) {
+    err(`${q.qid} 标为干扰题但 distractors 为空`);
+    return;
+  }
+  const allText = normText(turns.map((t) => t.content).join('\n'));
+  for (const d of ds) {
+    if (normText(d).length === 0) {
+      err(`${q.qid} 含空的 distractor`);
+      continue;
+    }
+    if (!allText.includes(normText(d)))
+      err(`${q.qid} 干扰项「${d}」在本段对话里找不到原文`);
+  }
+  const dts = q.distractor_turns ?? [];
+  for (const n of dts) {
+    const t = turns.find((x) => x.turn === n);
+    if (!t) {
+      err(`${q.qid} distractor_turns 含不存在的轮次 ${n}`);
+      continue;
+    }
+    const txt = normText(t.content);
+    if (!ds.some((d) => txt.includes(normText(d))))
+      err(`${q.qid} 声明干扰在 turn ${n}，但该轮文本里没有对应干扰项`);
+  }
+  const sameTurn = dts.some((d) => q.evidence_turns.includes(d));
+  if (!sameTurn && dts.length > 0 && q.evidence_turns.length > 0) {
+    const gap = Math.min(...dts.map((d) => Math.min(...q.evidence_turns.map((e) => Math.abs(d - e)))));
+    if (gap < 15) err(`${q.qid} 跨轮干扰与证据轮最近相隔 ${gap} 轮，要求 ≥15`);
+  }
+}
 let questionTotal = 0;
 
 for (const file of dialogueFiles) {
@@ -255,6 +310,8 @@ for (const file of dialogueFiles) {
       // 规则 7：absent 的 gold 必须写明从未提及
       if (q.type === 'absent' && !/从未提及/.test(q.gold))
         err(`${q.qid} 为 absent，gold 必须包含「从未提及」`);
+      // 规则 8（v1.1）：干扰题三查 —— 干扰事实存在于对话、distractor_turns 对得上、跨轮主体间隔够远
+      checkInterference(q, turns, where);
       checkPrivacy(q.qid, `${q.question} ${q.gold}`);
     }
     (['core', 'mutable', 'fuzzy', 'absent'] as QType[]).forEach((k) => {

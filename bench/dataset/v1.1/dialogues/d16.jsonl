@@ -1,0 +1,45 @@
+{"turn":1,"role":"user","content":"想下班后搞个淘宝店，做点副业","planted":null}
+{"turn":2,"role":"assistant","content":"先定类目，类目定错后面全白费","planted":null}
+{"turn":3,"role":"user","content":"主营家居收纳，主要是收纳盒和置物架","planted":{"id":"d16-f1","kind":"core","key":"主营类目","value":"家居收纳（收纳盒、置物架）","supersedes":null,"valid_from":"turn3"}}
+{"turn":4,"role":"assistant","content":"收纳类目客单价低、复购弱，靠走量","planted":null}
+{"turn":5,"role":"user","content":"启动资金 3 万，包括货款和推广","planted":{"id":"d16-f2","kind":"core","key":"启动资金","value":"3 万元","supersedes":null,"valid_from":"turn5"}}
+{"turn":6,"role":"assistant","content":"3 万不算多，推广别一开始就砸","planted":null}
+{"turn":7,"role":"user","content":"供应商是老李，在义乌做收纳做了十几年","planted":null}
+{"turn":8,"role":"assistant","content":"义乌的货源优势是款式多、起订量低","planted":null}
+{"turn":9,"role":"user","content":"老李说可以先拿二十款试水","planted":null}
+{"turn":10,"role":"assistant","content":"二十款够测出哪几个能出单","planted":null}
+{"turn":11,"role":"user","content":"店铺保证金 1000 元，一次交清","planted":{"id":"d16-f3","kind":"fuzzy","key":"店铺保证金","value":"1000 元","supersedes":null,"valid_from":"turn11"}}
+{"turn":12,"role":"assistant","content":"1000 是基础类目的档，交了就锁店","planted":null}
+{"turn":13,"role":"user","content":"白天上班，晚上只有 2 小时能弄店","planted":{"id":"d16-f4","kind":"core","key":"每日可投入时间","value":"晚上 2 小时","supersedes":null,"valid_from":"turn13"}}
+{"turn":14,"role":"assistant","content":"两小时只能做一件事，选品和上新二选一","planted":null}
+{"turn":15,"role":"user","content":"一开始想自己囤货，家里车库能放","planted":{"id":"d16-f5","kind":"mutable","key":"供应链方案","value":"自己囤货","supersedes":null,"valid_from":"turn15"}}
+{"turn":16,"role":"assistant","content":"车库存货要防潮，纸箱最怕回南天","planted":null}
+{"turn":17,"role":"user","content":"收纳盒又占地方，二十款堆起来车库就满了","planted":null}
+{"turn":18,"role":"assistant","content":"那不如先走代发，把资金留在推广上","planted":null}
+{"turn":19,"role":"user","content":"后来改一件代发，先不压货","planted":{"id":"d16-f5b","kind":"mutable","key":"供应链方案","value":"一件代发","supersedes":"自己囤货","valid_from":"turn19"}}
+{"turn":20,"role":"assistant","content":"代发的好处是现金流不占，坏处是发货质量不可控","planted":null}
+{"turn":21,"role":"user","content":"代发毛利薄，一款只赚 8 块","planted":{"id":"d16-f6","kind":"fuzzy","key":"单品毛利","value":"8 元","supersedes":null,"valid_from":"turn21"}}
+{"turn":22,"role":"assistant","content":"8 块毛利，退货一单就吃掉三单利润","planted":null}
+{"turn":23,"role":"user","content":"所以我把退货率压到 2% 以内","planted":{"id":"d16-f11","kind":"fuzzy","key":"目标退货率","value":"2% 以内","supersedes":null,"valid_from":"turn23"}}
+{"turn":24,"role":"assistant","content":"压退货率靠详情页写清楚尺寸","planted":null}
+{"turn":25,"role":"user","content":"快递首重谈到 3.5 元，比官网便宜","planted":{"id":"d16-f7","kind":"fuzzy","key":"快递首重","value":"3.5 元","supersedes":null,"valid_from":"turn25"}}
+{"turn":26,"role":"assistant","content":"3.5 的首重说明量还没起来，谈的是合作价","planted":null}
+{"turn":27,"role":"user","content":"上架时间原打算 6 月","planted":{"id":"d16-f8","kind":"mutable","key":"上架时间","value":"6 月","supersedes":null,"valid_from":"turn27"}}
+{"turn":28,"role":"assistant","content":"6 月上架，旺季已经过一半了","planted":null}
+{"turn":29,"role":"user","content":"买了生意参谋，一年 1200 元","planted":{"id":"d16-f9","kind":"fuzzy","key":"数据工具费用","value":"一年 1200 元","supersedes":null,"valid_from":"turn29"}}
+{"turn":30,"role":"assistant","content":"看关键词和竞品就够，别被数据牵着走","planted":null}
+{"turn":31,"role":"user","content":"客服想外包，一个月 800","planted":{"id":"d16-f10","kind":"fuzzy","key":"客服外包费用","value":"每月 800 元","supersedes":null,"valid_from":"turn31"}}
+{"turn":32,"role":"assistant","content":"单量少的时候自己回，外包反而生硬","planted":null}
+{"turn":33,"role":"user","content":"前两周每天只有五六单","planted":null}
+{"turn":34,"role":"assistant","content":"五六单正常，先看转化率再看单量","planted":null}
+{"turn":35,"role":"user","content":"李建军说可以给个活动价，把量拉起来","planted":null}
+{"turn":36,"role":"assistant","content":"活动价要算清是不是赔本冲量","planted":null}
+{"turn":37,"role":"user","content":"上架提前到 4 月，赶春夏旺季","planted":{"id":"d16-f8b","kind":"mutable","key":"上架时间","value":"4 月","supersedes":"6 月","valid_from":"turn37"}}
+{"turn":38,"role":"assistant","content":"早两个月上架，等于多两个月试错","planted":null}
+{"turn":39,"role":"user","content":"试错成本主要在主图和价格上","planted":null}
+{"turn":40,"role":"assistant","content":"主图换三轮基本能看出哪个卖得动","planted":null}
+{"turn":41,"role":"user","content":"无库存最大的好处是不怕压款","planted":null}
+{"turn":42,"role":"assistant","content":"对，压款是新手最容易死的地方","planted":null}
+{"turn":43,"role":"user","content":"一个月算下来赚了两千多","planted":null}
+{"turn":44,"role":"assistant","content":"两千多说明模式跑通了，先别急着扩","planted":null}
+{"turn":45,"role":"user","content":"先按这个跑三个月再看；文姐说她投 2 万，我这 3 万主要垫货款","planted":null}

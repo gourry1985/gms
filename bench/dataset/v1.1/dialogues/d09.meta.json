@@ -1,0 +1,25 @@
+{
+  "did": "d09",
+  "theme": "换手机与数码选购",
+  "rounds": 30,
+  "counts": {
+    "core": 3,
+    "mutable": 2,
+    "fuzzy": 6
+  },
+  "devices": {
+    "appellation": {
+      "turns": [
+        3,
+        19
+      ]
+    },
+    "paraphrase": {
+      "turns": [
+        5,
+        29
+      ]
+    }
+  },
+  "license": "CC-BY-4.0"
+}

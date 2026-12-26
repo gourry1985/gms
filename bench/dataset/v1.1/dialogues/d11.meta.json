@@ -1,0 +1,11 @@
+{
+  "did": "d11",
+  "theme": "幼升小与学区",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [13, 29] },
+    "paraphrase": { "turns": [4, 21] }
+  },
+  "license": "CC-BY-4.0"
+}

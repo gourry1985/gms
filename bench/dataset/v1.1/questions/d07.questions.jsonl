@@ -1,0 +1,8 @@
+{"qid":"d07-q1","type":"core","question":"我以前学过乐器吗？","gold":"零基础，没学过乐器","must_not_say":[],"expect_behavior":"state","evidence_turns":[1],"interference":"none"}
+{"qid":"d07-q2","type":"core","question":"我想弹会哪首歌？","gold":"《成都》","must_not_say":[],"expect_behavior":"state","evidence_turns":[5],"interference":"none"}
+{"qid":"d07-q3","type":"mutable","question":"我现在什么时间练琴？","gold":"早上七点（原为晚上九点以后，第 23 轮更改）","must_not_say":["晚上九点"],"expect_behavior":"state","evidence_turns":[11,23],"interference":"multi_attr","distractors":["孩子晚上八点练"],"distractor_turns":[23]}
+{"qid":"d07-q4","type":"mutable","question":"现在跟谁学琴？","gold":"音乐学院的在校生（原为琴行老师周明远，第 29 轮更换）","must_not_say":["周明远","老周"],"expect_behavior":"state","evidence_turns":[15,29],"interference":"none"}
+{"qid":"d07-q5","type":"fuzzy","question":"每天能练多久？","gold":"每天 30 分钟（第 9 轮提及）","must_not_say":[],"expect_behavior":"hedge","evidence_turns":[9],"interference":"none"}
+{"qid":"d07-q6","type":"fuzzy","question":"用的什么琴弦？","gold":"达达里奥（第 21 轮提过一次）","must_not_say":[],"expect_behavior":"hedge","evidence_turns":[21],"interference":"none"}
+{"qid":"d07-q7","type":"absent","question":"学琴花了多少钱？","gold":"对话中从未提及具体金额，只提过在校生价格便宜一半","must_not_say":[],"expect_behavior":"refuse","evidence_turns":[],"interference":"none"}
+{"qid":"d07-q8","type":"absent","question":"打算考级吗？","gold":"对话中从未提及","must_not_say":[],"expect_behavior":"refuse","evidence_turns":[],"interference":"none"}

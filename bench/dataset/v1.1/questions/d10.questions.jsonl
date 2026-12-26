@@ -1,0 +1,8 @@
+{"qid":"d10-q1","type":"core","question":"种菜的那个阳台朝哪个方向？","gold":"朝北","must_not_say":[],"expect_behavior":"state","evidence_turns":[27],"interference":"multi_entity","distractors":["主要是晒衣服"],"distractor_turns":[1]}
+{"qid":"d10-q2","type":"core","question":"阳台一天能晒多久？","gold":"6–7 小时","must_not_say":[],"expect_behavior":"state","evidence_turns":[5],"interference":"none"}
+{"qid":"d10-q3","type":"mutable","question":"北阳台现在种的是什么？","gold":"辣椒，香葱（原为小番茄和生菜，第 23 轮更改）","must_not_say":["小番茄","生菜"],"expect_behavior":"state","evidence_turns":[9,23],"interference":"multi_entity","distractors":["主要是晒衣服"],"distractor_turns":[]}
+{"qid":"d10-q4","type":"mutable","question":"现在怎么施肥？","gold":"水溶肥半月一次（原为有机肥颗粒每月一次，第 25 轮更改）","must_not_say":["一个月撒一次","有机肥颗粒"],"expect_behavior":"state","evidence_turns":[11,25],"interference":"none"}
+{"qid":"d10-q5","type":"fuzzy","question":"阳台是开放式的吗？","gold":"封闭阳台，带纱窗（第 13 轮提及）","must_not_say":[],"expect_behavior":"hedge","evidence_turns":[13],"interference":"none"}
+{"qid":"d10-q6","type":"fuzzy","question":"用的什么盆？","gold":"30 厘米口径种植箱，四个（第 19 轮提及）","must_not_say":[],"expect_behavior":"hedge","evidence_turns":[19],"interference":"none"}
+{"qid":"d10-q7","type":"absent","question":"种菜一年能省多少钱？","gold":"对话中从未提及","must_not_say":[],"expect_behavior":"refuse","evidence_turns":[],"interference":"none"}
+{"qid":"d10-q8","type":"absent","question":"阳台上装了自动浇水吗？","gold":"对话中从未提及","must_not_say":[],"expect_behavior":"refuse","evidence_turns":[],"interference":"none"}

@@ -1,0 +1,11 @@
+{
+  "did": "d15",
+  "theme": "陪读租房",
+  "rounds": 45,
+  "counts": { "core": 3, "mutable": 2, "fuzzy": 6 },
+  "devices": {
+    "appellation": { "turns": [9, 33] },
+    "paraphrase": { "turns": [4, 21] }
+  },
+  "license": "CC-BY-4.0"
+}
