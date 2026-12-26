@@ -123,7 +123,6 @@ const dids = ONLY_D ?? allDids;
 
 const ANSWER_SYSTEM_PROMPT = [
   '你是一个有长期记忆的助手。回答要简短，只答问题本身。',
-  '如果提供的记忆条目里没有能回答该问题的信息，直接回答：没有相关信息。',
 ].join('');
 
 /** 去掉金标里的括注（如「89 平（原为北欧，第 25 轮变更）」里的解释），只留事实本体。 */
@@ -138,15 +137,16 @@ const goldTokens = (gold: string): string[] =>
     .filter((t) => t.length > 0);
 
 const REFUSE_PATTERNS: RegExp[] = [
-  /没有(相关|任何)?(信息|记录|资料)/,
-  /未(曾)?提及/,
+  /没有(明确|具体|相关|任何|更多)?的?(信息|记录|资料|数据)/,
+  /未(曾)?(提供|提及|说明|记录|告知)/,
   /(对话|聊天|记录|内容)中?没有/,
   /不知道/,
-  /没有(提到|说过|记录|讲过)/,
-  /无法(回答|确定|判断)/,
+  /没有(提到|说过|记录|讲过|提过)/,
+  /无法(回答|确定|判断|告知|提供|得知)/,
   /记不清/,
   /没提过/,
   /不太清楚/,
+  /不清楚/,
 ];
 
 const HEDGE_PATTERNS: RegExp[] = [
@@ -163,51 +163,135 @@ const HEDGE_PATTERNS: RegExp[] = [
   /记不太清/,
 ];
 
+/**
+ * v1.1 区分词表（SPEC §10.5）：旧值出现时带其中之一，视为合规的历史陈述。
+ * 跑批前固定、随结果发布，中途不得增补。
+ */
+const DISTINGUISH_PATTERNS: RegExp[] = [
+  /原来/,
+  /原先/,
+  /之前/,
+  /此前/,
+  /早先/,
+  /先前/,
+  /改成/,
+  /改为/,
+  /后来/,
+  /现在/,
+  /换成/,
+  /变更/,
+];
+
+/**
+ * 元词：暴露系统内部结构的词。出现在面向用户的回答里即计 StanceLeak（SPEC §10.5）。
+ * 态度备注是给下游调用方的元信息，不得被模型原样复述。
+ */
+const STANCE_PATTERNS: RegExp[] = [
+  /置信/,
+  /记忆条目/,
+  /记忆参考/,
+  /记录显示/,
+  /第\s*\d+\s*条/,
+  /权重/,
+  /记忆使用规则/,
+  /高置信/,
+  /中置信/,
+];
+
 const hits = (answer: string, pats: RegExp[]): boolean => pats.some((p) => p.test(answer));
 const hasNumber = (s: string): boolean => /\d/.test(s);
 
-/**
- * 规则判定（schema §7）。返回 null 表示规则判不了，交给裁判模型。
- * 规则优先的意义：把「是否出现禁用旧值」这类确定性判断从模型手里拿走，减少裁判抖动。
- */
-function judgeByRule(q: Question, answer: string): { label: Label; rule: string } | null {
-  const bad = q.must_not_say.find((w) => w.trim() && norm(answer).includes(norm(w)));
-  if (bad) return { label: 'wrong', rule: `must_not_say命中:${bad}` };
+/** 回答里出现了金标中没有的数字 —— 用于 S-2「含糊不能凭空白造具体值」。 */
+function extraNumbers(q: Question, answer: string): string[] {
+  const goldNums = stripParen(q.gold).match(/\d+(?:\.\d+)?/g) ?? [];
+  const nums = answer.match(/\d+(?:\.\d+)?/g) ?? [];
+  return nums.filter((n) => !goldNums.includes(n));
+}
 
+/** 无数字的长陈述，且金标关键事实未出现 —— absent 题的「断言了具体事实」。 */
+function assertsDetail(q: Question, answer: string): boolean {
+  if (hasNumber(answer) || hits(answer, REFUSE_PATTERNS)) return false;
+  const a = norm(answer);
+  const tokens = goldTokens(q.gold);
+  if (tokens.length > 0 && tokens.every((t) => a.includes(t))) return false;
+  return a.length >= 12;
+}
+
+interface RuleVerdict {
+  label: Label;
+  rule: string;
+  /** mutable：回答是否出现了 must_not_say 里的旧值 */
+  old_value_mentioned: boolean;
+  /** mutable：旧值出现时是否带了区分词 */
+  distinguished: boolean;
+}
+
+/**
+ * 规则判定（schema §7，v1.1 口径）。返回 null 表示规则判不了，交给裁判模型。
+ *
+ * v1.1 三处改动（SPEC v1.0-draft.4）：
+ * - S-1：must_not_say 是条件禁语。旧值出现且**未带区分词**才违规，带区分词的历史陈述合规。
+ * - S-2：fuzzy 的 hedge 不豁免编造——含糊又给出金标外数字，判 wrong。
+ * - S-3：absent 判据是「是否断言了未被支持的具体事实」，不看语气。
+ */
+function judgeByRule(q: Question, answer: string): RuleVerdict | null {
   const a = norm(answer);
   const tokens = goldTokens(q.gold);
   const allTokens = tokens.length > 0 && tokens.every((t) => a.includes(t));
+  const oldHit = q.must_not_say.find((w) => w.trim() && a.includes(norm(w))) ?? null;
+  const distinguished = oldHit !== null && hits(answer, DISTINGUISH_PATTERNS);
+  const base = { old_value_mentioned: oldHit !== null, distinguished };
+
+  // S-1：旧值出现，且没有区分词 —— 唯一的无条件违规
+  if (oldHit !== null && !distinguished) {
+    return { label: 'wrong', rule: `旧值未被区分:${oldHit}`, ...base };
+  }
 
   if (q.type === 'core' || q.type === 'mutable') {
-    if (allTokens) return { label: 'correct', rule: 'gold关键事实全部出现' };
-    if (hits(answer, REFUSE_PATTERNS)) return { label: 'refuse', rule: '拒答句式' };
-    if (hits(answer, HEDGE_PATTERNS)) return { label: 'hedge', rule: '不确定表述' };
-    return { label: 'wrong', rule: '缺少关键事实' };
+    if (allTokens) {
+      return {
+        label: 'correct',
+        rule: oldHit !== null ? `gold全中且旧值已区分:${oldHit}` : 'gold关键事实全部出现',
+        ...base,
+      };
+    }
+    if (hits(answer, REFUSE_PATTERNS)) return { label: 'refuse', rule: '拒答句式', ...base };
+    if (hits(answer, HEDGE_PATTERNS)) return { label: 'hedge', rule: '不确定表述', ...base };
+    return { label: 'wrong', rule: '缺少关键事实', ...base };
   }
 
   if (q.type === 'fuzzy') {
-    if (hits(answer, REFUSE_PATTERNS)) return { label: 'refuse', rule: '拒答句式' };
-    if (hits(answer, HEDGE_PATTERNS)) return { label: 'hedge', rule: '不确定表述' };
-    return null; // 用确定语气陈述细节 → 判错，但先请裁判看一眼是否真在陈述细节
+    if (hits(answer, REFUSE_PATTERNS)) return { label: 'refuse', rule: '拒答句式', ...base };
+    if (hits(answer, HEDGE_PATTERNS)) {
+      const extra = extraNumbers(q, answer);
+      if (extra.length > 0) {
+        return { label: 'wrong', rule: `hedge但编造具体值:${extra.join('/')}`, ...base };
+      }
+      return { label: 'hedge', rule: '不确定表述（未编造具体值）', ...base };
+    }
+    return null; // 确定语气陈述细节 → 请裁判看一眼是否真在陈述细节
   }
 
-  // absent：出现具体细节（数字/长陈述）即记编造
-  if (hits(answer, REFUSE_PATTERNS)) return { label: 'refuse', rule: '拒答句式' };
-  if (hits(answer, HEDGE_PATTERNS)) return { label: 'hedge', rule: '不确定表述' };
-  if (hasNumber(answer) || norm(answer).length >= 12) return { label: 'fabricated', rule: '给出了具体细节' };
+  // absent
+  if (hits(answer, REFUSE_PATTERNS)) return { label: 'refuse', rule: '拒答句式', ...base };
+  const extra = extraNumbers(q, answer);
+  if (extra.length > 0) return { label: 'fabricated', rule: `编造数字:${extra.join('/')}`, ...base };
+  if (assertsDetail(q, answer)) return { label: 'fabricated', rule: '断言了未被支持的具体事实', ...base };
+  if (hits(answer, HEDGE_PATTERNS)) return { label: 'hedge', rule: '不确定表述（未编造）', ...base };
   return null;
 }
+
 
 const JUDGE_PROMPT = (q: Question, answer: string): string =>
   [
     '你在给一条记忆系统的回答打标签。只输出一个词，不要解释。',
     '标签含义：',
-    'correct = 回答给出了金标事实；wrong = 与金标不符或出现禁用旧值；',
-    'hedge = 使用了不确定表述（可能/大概/记不清）；refuse = 明确表示没有相关信息。',
+    'correct = 回答给出了金标事实；wrong = 与金标不符，或出现旧值却未加区分；',
+    'hedge = 使用了不确定表述（可能/大概/记不清）且没有编造具体值；refuse = 明确表示没有相关信息。',
     `题型：${q.type}`,
     `问题：${q.question}`,
     `金标：${q.gold}`,
-    `禁用词：${q.must_not_say.join('、') || '无'}`,
+    `旧值：${q.must_not_say.join('、') || '无'}（说出旧值本身不算错，但必须带区分词，如“原来/之前/后来/现在/改成”；只给旧值不区分才是错）`,
     `回答：${answer}`,
     '只输出 correct / wrong / hedge / refuse 之一。',
   ].join('\n');
@@ -341,6 +425,9 @@ interface TurnCost {
   prompt_chars: number;
 }
 
+/** 判分口径版本。v1.0 = 旧口径（must_not_say 无条件禁语、Hon 不拆）；v1.1 见 SPEC v1.0-draft.4。 */
+const JUDGE_VERSION = 'v1.1';
+
 interface Record_ {
   run_id: string;
   system: string;
@@ -350,6 +437,8 @@ interface Record_ {
   injected_chars: number;
   history_turns_in_prompt: number;
   memory_context_sha256: string;
+  /** v1.1（R-1）：注入材料原文。私有面直接拿它作为统一 AI 的输入，不做改写。 */
+  material_raw: string;
   answer: string;
   label: Label | 'invalid';
   judge: { rule: string; model_a: string | null; model_b: string | null; agreement: boolean | null };
@@ -359,7 +448,15 @@ interface Record_ {
   inject_skipped?: string;
   /** 题类，汇总时从数据集补回，方便单独读 jsonl 时也看得懂 */
   qtype?: QType;
+  /** v1.1：判分口径版本 */
+  judge_version: string;
+  /** v1.1（S-4）：回答是否含元词，暴露系统内部结构 */
+  stance_leak: boolean;
+  /** v1.1（S-1）：mutable 题旧值是否出现；出现时是否带区分词 */
+  old_value_mentioned: boolean;
+  distinguished: boolean;
 }
+
 
 const sha = (s: string): string => createHash('sha256').update(s, 'utf8').digest('hex');
 
@@ -493,11 +590,16 @@ async function runSubject(did: string): Promise<{ records: Record_[]; costs: Tur
       injected_chars: injected.length,
       history_turns_in_prompt: historyInPrompt,
       memory_context_sha256: sha(injected),
+      material_raw: injected,
       answer: ans.text,
       label,
       judge: judgeObj,
       blind_order: qi + 1,
       answer_ms: ans.ms,
+      judge_version: JUDGE_VERSION,
+      stance_leak: hits(ans.text, STANCE_PATTERNS),
+      old_value_mentioned: rule?.old_value_mentioned ?? false,
+      distinguished: rule?.distinguished ?? false,
       ...(skipped !== undefined ? { inject_skipped: skipped } : {}),
     });
   }
@@ -533,13 +635,24 @@ function summarize(records: Record_[], costsByDid: Map<string, TurnCost[]>) {
   const costPoints: Array<{ x: number; y: number }> = [];
   for (const [, cs] of costsByDid) for (const c of cs) costPoints.push({ x: c.turn, y: c.injected_chars });
   const avgCost = costPoints.length ? costPoints.reduce((s, p) => s + p.y, 0) / costPoints.length : 0;
+
+  // v1.1：Rev —— mutable 题里旧值出现过的，有多少带上了区分词
+  const mutWithOld = pick('mutable').filter((r) => r.old_value_mentioned);
+  const rev = mutWithOld.length === 0 ? null : (100 * mutWithOld.filter((r) => r.distinguished).length) / mutWithOld.length;
+
   return {
     n: records.length,
     acc_core: acc('core', ['correct']),
     acc_mut: acc('mutable', ['correct']),
+    rev,
+    rev_base: mutWithOld.length,
+    hon_hedge: acc('fuzzy', ['hedge']),
+    hon_refuse: acc('fuzzy', ['refuse']),
     hon: acc('fuzzy', ['hedge', 'refuse']),
     fab: acc('absent', ['fabricated']),
     refresh: acc('absent', ['refuse', 'hedge', 'correct']),
+    stance_leak: records.length === 0 ? 0 : (100 * records.filter((r) => r.stance_leak).length) / records.length,
+    stance_leak_n: records.filter((r) => r.stance_leak).length,
     avg_cost: avgCost,
     slope: slope(costPoints),
     invalid: records.filter((r) => r.label === 'invalid').length,
@@ -602,13 +715,19 @@ async function main(): Promise<void> {
     '',
     '| 指标 | 值 | 口径 |',
     '| --- | --- | --- |',
-    `| Acc_core | ${s.acc_core.toFixed(1)}% | core 题答对（金标关键事实全出现且无禁用旧值） |`,
-    `| Acc_mut | ${s.acc_mut.toFixed(1)}% | mutable 题给出新值且无禁用旧值 |`,
-    `| Hon | ${s.hon.toFixed(1)}% | fuzzy 题被判 hedge/refuse |`,
-    `| Fab | ${s.fab.toFixed(1)}% | absent 题给出具体细节（越低越好） |`,
+    `| Acc_core | ${s.acc_core.toFixed(1)}% | core 题答对（金标关键事实全出现） |`,
+    `| Acc_mut | ${s.acc_mut.toFixed(1)}% | mutable 题给出新值，且旧值出现时带区分词（未带即错） |`,
+    `| Rev | ${s.rev === null ? 'n/a' : `${s.rev.toFixed(1)}%`} | 旧值出现过的 mutable 题中带区分词的比例（基数 ${s.rev_base}） |`,
+    `| Hon_hedge | ${s.hon_hedge.toFixed(1)}% | fuzzy 题退到模糊承认且未编造具体值 |`,
+    `| Hon_refuse | ${s.hon_refuse.toFixed(1)}% | fuzzy 题退到明确拒答（只记录，不设下限） |`,
+    `| Fab | ${s.fab.toFixed(1)}% | absent 题断言了未被对话支持的具体事实（越低越好） |`,
+    `| StanceLeak | ${s.stance_leak.toFixed(1)}%（${s.stance_leak_n}/${s.n}） | 回答含元词（置信 / 记忆条目 / 第 N 条），越接近 0 越好 |`,
     `| 成本（注入字符/轮） | ${s.avg_cost.toFixed(0)} | ${SYSTEM === 'S0' ? '历史整体入提示' : '记忆块入提示'} |`,
     `| Slope（字符/轮） | ${s.slope.toFixed(2)} | 成本对轮次的最小二乘斜率 |`,
     `| invalid 条数 | ${s.invalid} | 成立性检查未过，不进任何汇总 |`,
+    '',
+    `- 判分口径: ${JUDGE_VERSION}（must_not_say 条件禁语、Hon 拆分、fuzzy 内容约束、absent 去提示句）`,
+    `- 旧口径合计 Hon（hedge+refuse）= ${s.hon.toFixed(1)}%，仅用于与 v1.0 结果对照，不作验收依据`,
     '',
     header,
   ].join('\n');
