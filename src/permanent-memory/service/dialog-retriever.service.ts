@@ -7,6 +7,7 @@ import type { ConfidenceAdapterService } from './confidence-adapter.service.js';
 import type { GradientMemoryService } from './gradient-memory.service.js';
 import { tokenizeQuery } from './query-tokenizer.js';
 import { expandQuerySynonyms } from '../config/retrieval-synonyms.js';
+import { buildRetrievalQueryFeatures } from './query-feature-merge.js';
 
 export class DialogRetrieverService {
   private gradientService: GradientMemoryService;
@@ -97,15 +98,18 @@ ${adaptedResult.usage_guideline}`;
       }
 
       // 2. 执行统一检索 + 置信度适配
-      // W18（v0.8.4 / 零 LLM 路径）：未提供语义 features 时，系统内部用切词构造 core_keywords
-      // （评测/纯规则不要求调用方传词表；LLM 路径传入的 features 优先，不覆盖）
-      const baseTokens = tokenizeQuery(input);
-      const baseFeatures: MatchQueryFeatures = options?.features ?? {
-        raw_keyword: input,
-        core_keywords: baseTokens,
-        synonyms: [],
-        related_entities: [],
-      };
+      // W18（v0.8.4 / 零 LLM 路径）：系统内部用切词构造 core_keywords。
+      // W19（查询扩展方案 A）：传入 LLM features 时，core_keywords 取「切词 ∪ 经 input.includes 过滤的 LLM 词」，
+      // 扩展只做加法；synonyms 保留在 synonyms 字段（只进实体/分类维度，不进内容分母）。
+      const tokens = tokenizeQuery(input);
+      const merged = buildRetrievalQueryFeatures(input, options?.features);
+      const baseTokens = tokens;
+      const baseFeatures: MatchQueryFeatures = merged.features;
+      if (options?.features) {
+        console.debug(
+          `[DialogRetriever] query-keyword-merge tokens=${merged.stats.tokenCount} llm_requested=${merged.stats.requestedLlmCount} llm_kept=${merged.stats.keptLlmCount} union=${merged.stats.unionCount} growth=${(merged.stats.growthRatio * 100).toFixed(1)}%`
+        );
+      }
       let searchResult = this.scheduler.search(input, config.default_recall_count, baseFeatures);
       // L1 近义映射：仅在切词检索无命中时作为兜底（避免把同义组塞进 core_keywords 摊薄分母）；
       // 只做同义词组的扩展检索，不做动词推断/不改阈值。

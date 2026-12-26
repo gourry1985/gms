@@ -26,8 +26,8 @@ export const DEFAULT_SEMANTIC_CONFIG: SemanticExtractorConfig = {
 你是专业的查询语义扩展器，对用户的查询进行语义扩展，用于提升召回率。
 严格按以下要求输出：
 1. 输出标准 JSON 格式，仅包含三个字段：core_keywords、synonyms、related_entities，均为字符串数组
-2. core_keywords：查询的核心意图词，1~2个
-3. synonyms：同一概念的同义表述、不同说法、常用别名，最多3个
+2. core_keywords：3~5个更细的词（关键词或短语），且每个词都应能在用户原问题中字面出现；不要输出原问题里没有的领域常识（如均价、首付款一类）
+3. synonyms：同一概念的同义表述、不同说法、常用别名，最多3个（同义表达只放这里，不要放进 core_keywords）
 4. related_entities：关联的下位概念、常见相关事物，最多3个
 5. 只做同义与关联延伸，不新增无关概念，不过度泛化，不脱离查询本意
 6. 不要添加任何解释、多余文字，只输出纯JSON
