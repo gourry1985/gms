@@ -9,7 +9,12 @@
  * 三组系统：
  *   S0   全量上下文：把该段此前的全部轮次塞进提示，超字符上限则丢最早的轮次。history_turns_in_prompt > 0，如实记录。
  *   S2   GMS 纯规则：三层梯度记忆 + 三维打分 + 规则提纯，全程不调 LLM 做记忆。history_turns_in_prompt 恒为 0。
- *   S2+  GMS 开 LLM 增强：本脚本不实现（需要本地 Ollama 走写入判定/提纯/查询扩展，属另一组实验），传入会报错退出。
+ *   S2+  GMS 开 LLM 增强（2026-12-26 实现）：同一套记忆栈，把本地 Ollama 接入三处——写入标签提取
+ *        （tagExtractor）、检索查询扩展（queryExpander）、迁移提纯（purifyHook）。写入口径默认与 S2 一致
+ *        （`--write all`，逐轮入库），保证两组唯一变量是"LLM 是否参与记忆"，而不是"写入覆盖多少"。
+ *        传 `--write trigger` 时写入判定（valueJudge）一并接管，此时两组差两个变量，报告里必须写明。
+ *        本地模型关思考依赖 `semantic-extractor` 已传 `reasoning_effort:'none'`；超时由 `--semantic-timeout` 控制
+ *        （默认 20000ms，本机 4b 单次请求实测 8–11s，产品默认 6000ms 会大量超时）。
  *
  * 写入与提问严格分离：写入阶段只回放用户轮次（被测系统看到的就是真实插件会看到的东西），
  * 提问阶段提示里只含记忆块与问题，断言 `history_turns_in_prompt === 0`，否则该条标 invalid 不进汇总。
@@ -29,6 +34,10 @@ import { DialogRetrieverService } from '../../src/permanent-memory/service/dialo
 import { AutoMemoryService, wrapMemoryContext } from '../../src/auto-memory/service/auto-memory.service.js';
 import { DEFAULT_AUTO_MEMORY_CONFIG } from '../../src/auto-memory/config/auto-memory.default.js';
 import type { AutoMemoryConfig } from '../../src/auto-memory/types/auto-memory.types.js';
+import type { AutoMemoryServiceDeps } from '../../src/auto-memory/types/auto-memory.types.js';
+import type { PurifyHook } from '../../src/permanent-memory/types/gradient-memory.types.js';
+import { SemanticExtractor } from '../../src/utils/semantic-extractor.js';
+import { resolveSemanticExtractorConfig } from '../../src/utils/config/semantic-env.js';
 
 // ---------------------------------------------------------------- 数据集类型
 
@@ -81,6 +90,9 @@ const JUDGE_MODE = arg('judge', 'rule') ?? 'rule';
  */
 const WRITE_MODE = arg('write', 'all') ?? 'all';
 const OLLAMA = arg('ollama', 'http://localhost:11434') ?? 'http://localhost:11434';
+/** S2+ 本地模型单次请求超时。本机 4b 关思考后单次 8–11s，产品默认 6000ms 会大量超时。 */
+const SEMANTIC_TIMEOUT_MS = Number(arg('semantic-timeout', '20000'));
+const LLM_MODE = SYSTEM === 'S2+';
 const MAX_CTX_CHARS = Number(arg('max-ctx-chars', '6000'));
 const DATASET_DIR = resolve(arg('dataset', 'bench/dataset/v1.0') ?? 'bench/dataset/v1.0');
 const OUT = resolve(arg('out', 'bench/results/exp-a.jsonl') ?? 'bench/results/exp-a.jsonl');
@@ -88,8 +100,8 @@ const SUMMARY = resolve(arg('summary', 'bench/results/exp-a-summary.md') ?? 'ben
 const ONLY_D = arg('subjects', 'all') === 'all' ? null : SUBJECTS_ARG.split(',').map((s) => s.trim());
 const RUN_ID = `exp-a-${SYSTEM}-${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 15)}`;
 
-if (!['S0', 'S2'].includes(SYSTEM)) {
-  console.error(`system=${SYSTEM} 不支持。本脚本实现 S0 与 S2；S2+（GMS 开 LLM 增强）需另起脚本，避免与纯规则组混在同一份记录里。`);
+if (!['S0', 'S2', 'S2+'].includes(SYSTEM)) {
+  console.error(`system=${SYSTEM} 不支持。可选 S0（全量上下文）、S2（GMS 纯规则）、S2+（GMS 开本地 LLM 增强）。`);
   process.exit(1);
 }
 
@@ -250,7 +262,7 @@ function parseJudge(text: string): Label | null {
 
 // ---------------------------------------------------------------- GMS 栈（S2）
 
-function buildGmsStack(config: Partial<AutoMemoryConfig>) {
+function buildGmsStack(config: Partial<AutoMemoryConfig>, withLlm = false) {
   const gStore = new GradientMemoryStore();
   const pStore = new PermanentMemoryStore();
   const gService = new GradientMemoryService(gStore);
@@ -260,9 +272,25 @@ function buildGmsStack(config: Partial<AutoMemoryConfig>) {
   const writer = new DialogWriterService(gService);
   const retriever = new DialogRetrieverService(gService, scheduler, adapter);
 
-  const autoConfig: AutoMemoryConfig = { ...DEFAULT_AUTO_MEMORY_CONFIG, ...config };
+  const autoConfig: AutoMemoryConfig = {
+    ...DEFAULT_AUTO_MEMORY_CONFIG,
+    ...config,
+    // S2+：查询扩展由 LLM 接管；写入判定只在 --write trigger（不传 pre_write_judge）时才接管，
+    // 默认 --write all 下与 S2 保持同一写入口径，让两组唯一变量是"LLM 是否参与记忆"。
+    ...(withLlm
+      ? {
+          query_expand_enabled: true,
+          llm_judge_enabled: WRITE_MODE !== 'all',
+          // 评测把 LLM 冷却置 0（每轮都让 LLM 参与）。产品默认 60s 冷却是为稀疏真实对话设计的，
+          // 机械回放会把 60s 内的轮次全部跳过，导致 LLM 增益被严重低估。真实使用下的参与率更低，
+          // 因此本组分数是"LLM 全量参与"的上界，报告里必须写明这一点。
+          llm_judge_cooldown_ms: 0,
+          query_expand_cooldown_ms: 0,
+        }
+      : {}),
+  };
   const logLines: string[] = [];
-  const service = new AutoMemoryService({
+  const deps: AutoMemoryServiceDeps = {
     gradientService: gService,
     dialogWriter: writer,
     dialogRetriever: retriever,
@@ -270,7 +298,38 @@ function buildGmsStack(config: Partial<AutoMemoryConfig>) {
     logger: (msg: string) => {
       logLines.push(msg);
     },
-  });
+  };
+
+  if (withLlm) {
+    // 走产品同一套环境变量解析，避免脚本自造配置与产品漂移。
+    // enable_thinking 保持默认 false：semantic-extractor 会据此传 reasoning_effort:'none'。
+    const resolved = resolveSemanticExtractorConfig({
+      GMS_SEMANTIC_EXTRACT: '1',
+      GMS_SEMANTIC_BASE_URL: `${OLLAMA}/v1`,
+      GMS_SEMANTIC_MODEL: MODEL,
+      GMS_SEMANTIC_TIMEOUT_MS: String(SEMANTIC_TIMEOUT_MS),
+    });
+    const extractor = new SemanticExtractor(resolved.config);
+    deps.valueJudge = extractor;
+    deps.queryExpander = extractor;
+    deps.tagExtractor = extractor;
+
+    // 迁移提纯：与 dsh-plugin 同一接线方式（失败记录指标并抛出，由上层降级原文搬运）
+    const purifyHook: PurifyHook = async (item, rules) => {
+      if (!rules) return null;
+      try {
+        const res = await extractor.purifyMemory(item, rules);
+        gService.recordLlmMetric('migrate_purify', res !== null);
+        return res ?? null;
+      } catch (e) {
+        gService.recordLlmMetric('migrate_purify', false);
+        throw e;
+      }
+    };
+    gService.setDefaultPurifyHook(purifyHook);
+  }
+
+  const service = new AutoMemoryService(deps);
   return { service, gService, retriever, autoConfig, logLines };
 }
 
@@ -309,7 +368,7 @@ async function runSubject(did: string): Promise<{ records: Record_[]; costs: Tur
   const questions = readJsonl<Question>(join(questionDir, `${did}.questions.jsonl`));
   const meta = JSON.parse(readFileSync(join(dialogueDir, `${did}.meta.json`), 'utf8')) as Meta;
 
-  const stack = SYSTEM === 'S2' ? buildGmsStack({}) : null;
+  const stack = SYSTEM === 'S0' ? null : buildGmsStack({}, LLM_MODE);
   const costs: TurnCost[] = [];
   const historyLines: string[] = [];
   let writeAttempted = 0;
@@ -321,10 +380,14 @@ async function runSubject(did: string): Promise<{ records: Record_[]; costs: Tur
     if (t.role !== 'user') continue;
     if (stack) {
       writeAttempted++;
+      // S2+：与 dsh-plugin 同一接线方式——标签由调用方先算好再传 pre_tags，
+      // processUserMessage 内部不会自己调模型。
+      const preTags = LLM_MODE ? await stack.service.extractWriteTags(t.content) : undefined;
       const res = stack.service.processUserMessage({
         session_id: did,
         content: t.content,
         timestamp: t.turn,
+        ...(preTags ? { pre_tags: preTags } : {}),
         ...(WRITE_MODE === 'all'
           ? { pre_write_judge: { keep: true, effective: true, reason: 'eval_write_all' } }
           : {}),
@@ -361,7 +424,12 @@ async function runSubject(did: string): Promise<{ records: Record_[]; costs: Tur
     let historyTurns = 0;
 
     if (stack) {
-      const res = stack.retriever.getContext(q.question, { force: true });
+      // S2+：查询语义扩展同样由调用方先算好再传（产品里是插件在 pre-step 做这件事）。
+      const features = LLM_MODE ? await stack.service.expandQueryForRetrieval(q.question) : undefined;
+      const res = stack.retriever.getContext(
+        q.question,
+        features ? { force: true, features } : { force: true }
+      );
       const wrapped = res.total > 0 ? wrapMemoryContext(res.formatted_text) : '';
       if (!wrapped) {
         skipped = 'no_hit';
@@ -528,8 +596,9 @@ async function main(): Promise<void> {
     `- 段落数: ${new Set(records.map((r) => r.did)).size}，题数: ${s.n}`,
     `- 判定: ${JUDGE_MODE === 'llm' ? '规则优先 + 裁判模型复核模糊/未知项' : '纯规则'}`,
     `- 写入口径: ${WRITE_MODE === 'all' ? '全量入库（逐轮写入，与外部对照系统对齐）' : '触发词门控（产品默认）'}`,
-    ...(SYSTEM === 'S2' ? [`- 写入覆盖: ${totalWriteDone}/${totalWriteAttempted}`] : []),
-    `- 无 LLM 记忆: ${SYSTEM === 'S2' ? '是（纯规则）' : '不适用'}`,
+    ...(SYSTEM !== 'S0' ? [`- 写入覆盖: ${totalWriteDone}/${totalWriteAttempted}`] : []),
+    `- 无 LLM 记忆: ${SYSTEM === 'S2' ? '是（纯规则）' : SYSTEM === 'S2+' ? '否（标签提取 + 查询扩展 + 迁移提纯' + (WRITE_MODE === 'all' ? '；写入判定未接管' : '；写入判定已接管') + '）' : '不适用'}`,
+    ...(SYSTEM === 'S2+' ? [`- 语义超时: ${SEMANTIC_TIMEOUT_MS}ms（本地 ${MODEL}）`] : []),
     '',
     '| 指标 | 值 | 口径 |',
     '| --- | --- | --- |',
