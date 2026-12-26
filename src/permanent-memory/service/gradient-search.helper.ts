@@ -140,6 +140,12 @@ export function searchAcrossLayers(
      */
     include_invalidated?: boolean;
     /**
+     * 方案 C（双路召回）：第二套查询特征（普通路径传 tokens features，secondary 传 LLM features）。
+     * 在同一趟分层打分中对两套 features 各打一次分，按 memory_id 合并去重时取较高分；
+     * 后续阈值/时段过滤/指纹去重/三因子排序/TopN 与单路保持一致。未提供时行为与单路完全一致。
+     */
+    secondary_features?: MatchQueryFeatures;
+    /**
      * T-04（v0.8.5 / SPEC SHOULD）：时间点历史查询的绝对时间（ms）。
      * 给定后仅返回有效区间 [from, to) 覆盖 as_of 的条目：
      * from = valid_from ?? create_time；to = invalidated_at ?? ∞；
@@ -156,6 +162,9 @@ export function searchAcrossLayers(
   }
 
   const allScored: LayeredScoredItem[] = [];
+  const secondaryFeatures = options?.secondary_features
+    ? buildQueryFeatures(query, options.secondary_features)
+    : undefined;
   for (const layerConfig of config.layers as GradientLayerConfig[]) {
     const layerStore = store.getLayerStore(layerConfig.layer_id);
     if (!layerStore) continue;
@@ -165,13 +174,36 @@ export function searchAcrossLayers(
 
     // 跨层检索会统一按三因子优先级排序，内层跳过按 score 排序避免重复工作
     const scored = layerStore.searchByDimensions(features, { skip_sort: true });
-    for (const s of scored) {
-      allScored.push({
-        memory: s.item,
-        score: Number((s.score * 100).toFixed(4)),
-        fidelity_level: layerConfig.fidelity_level,
-        layer_id: layerConfig.layer_id,
-      });
+    if (!secondaryFeatures) {
+      for (const s of scored) {
+        allScored.push({
+          memory: s.item,
+          score: Number((s.score * 100).toFixed(4)),
+          fidelity_level: layerConfig.fidelity_level,
+          layer_id: layerConfig.layer_id,
+        });
+      }
+    } else {
+      // 方案 C：两路各打一次分，同一 memory_id 取较高 score（按 score 合并去重）
+      const byId = new Map<string, { item: GradientLayerItem; score: number }>();
+      for (const s of scored) {
+        const prev = byId.get(s.item.memory_id);
+        if (!prev || s.score > prev.score)
+          byId.set(s.item.memory_id, { item: s.item, score: s.score });
+      }
+      for (const s of layerStore.searchByDimensions(secondaryFeatures, { skip_sort: true })) {
+        const prev = byId.get(s.item.memory_id);
+        if (!prev || s.score > prev.score)
+          byId.set(s.item.memory_id, { item: s.item, score: s.score });
+      }
+      for (const { item, score } of byId.values()) {
+        allScored.push({
+          memory: item,
+          score: Number((score * 100).toFixed(4)),
+          fidelity_level: layerConfig.fidelity_level,
+          layer_id: layerConfig.layer_id,
+        });
+      }
     }
   }
 
